@@ -1,7 +1,17 @@
+
 {
   "realm": "rag-app",
   "enabled": true,
-  "roles": {"realm": [{"name": "rag-user"}, {"name": "rag-admin"}]},
+  "roles": {
+    "realm": [
+      {
+        "name": "rag-user"
+      },
+      {
+        "name": "rag-admin"
+      }
+    ]
+  },
   "clients": [
     {
       "clientId": "rag-frontend",
@@ -12,9 +22,15 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
-      "redirectUris": ["http://localhost:5174/*"],
-      "webOrigins": ["http://localhost:5174"],
-      "attributes": {"pkce.code.challenge.method": "S256"},
+      "redirectUris": [
+        "http://localhost:5174/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5174"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
       "protocolMappers": [
         {
           "name": "rag-api-audience",
@@ -28,6 +44,19 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "rag-api",
+      "name": "RAG Backend API",
+      "description": "Protected Django REST API",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false
     }
   ]
 }

@@ -17,7 +17,7 @@ from knowledge.models import KnowledgeChunk
 from knowledge.embeddings import embed,config
 from .models import Conversation,ChatMessage,UserMemory,ConversationSummary,MemoryPreference
 from .providers import generate,chat_settings,ChatProviderError
-
+from config.secret_manager import is_openai_configured
 
 def serialize_conversation(c):
     return {'id':c.pk,'title':c.title,'created_at':c.created_at.isoformat(),'updated_at':c.updated_at.isoformat()}
@@ -192,7 +192,7 @@ def ask_stream(request):
     selected_provider = request.data.get('provider', 'ollama')
     if selected_provider not in ('ollama', 'openai'):
         return Response({'detail': 'Unsupported AI provider'}, status=400)
-    if selected_provider == 'openai' and not os.getenv('OPENAI_API_KEY'):
+    if selected_provider == 'openai' and not is_openai_configured():
         return Response({'detail': 'OpenAI is not configured on the backend'}, status=400)
     cid = request.data.get('conversation_id')
     if isinstance(cid, str) and cid.isdecimal():

@@ -17,7 +17,7 @@ from .generator import choose_format
 from .video_builder import build_video, VideoBuildError
 from .models import CharacterProfile
 from .characters import ROLE_PROMPTS, LOCK_PROMPT
-
+from config.secret_manager import get_openai_api_key , is_openai_configured
 logger = logging.getLogger(__name__)
 
 def serialize(a):
@@ -64,7 +64,7 @@ def artifacts(request):
         return Response({'detail': 'Provider must be ollama or openai.'}, status=400)
     if not isinstance(output_format, str) or output_format not in set(FORMAT_EXT) | {'auto', 'video', 'video_clip', 'video_reel'}:
         return Response({'detail': 'Unknown artifact format.'}, status=400)
-    if provider == 'openai' and not os.getenv('OPENAI_API_KEY') and not (output_format in {'video','video_clip','video_reel'} and (request.FILES.getlist('files') or profile)):
+    if provider == 'openai' and not is_openai_configured() and not (output_format in {'video','video_clip','video_reel'} and (request.FILES.getlist('files') or profile)):
         return Response({'detail': 'OpenAI API key is not configured.'}, status=400)
     conversation = None
     if cid not in (None, ''):

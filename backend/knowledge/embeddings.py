@@ -1,7 +1,7 @@
 import os
 import requests
 from rest_framework.exceptions import ValidationError
-
+from config.secret_manager import is_openai_configured,get_openai_api_key
 # Embedding provider can be chosen independently of the future chat model.
 def config():
     provider = os.getenv('EMBEDDING_PROVIDER', 'ollama').strip().lower()
@@ -22,7 +22,7 @@ def embed(texts):
             res.raise_for_status()
             vectors = res.json()['embeddings']
         else:
-            key = os.getenv('OPENAI_API_KEY', '')
+            key = get_openai_api_key()
             if not key: raise ValidationError({'embedding': 'OPENAI_API_KEY is not configured'})
             res = requests.post('https://api.openai.com/v1/embeddings',
                 headers={'Authorization':f'Bearer {key}'},

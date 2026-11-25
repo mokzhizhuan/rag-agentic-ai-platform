@@ -13,9 +13,8 @@ from pathlib import Path
 
 import requests
 from PIL import Image, ImageOps, UnidentifiedImageError
-
+from config.secret_manager import get_openai_api_key , is_openai_configured
 from .references import ReferenceError, _extract, TEXT_SUFFIXES
-
 IMAGE = {'.png', '.jpg', '.jpeg', '.webp'}
 AUDIO = {'.mp3', '.wav', '.m4a', '.flac', '.ogg'}
 VIDEO = {'.mp4', '.mov', '.webm'}
@@ -42,7 +41,7 @@ def _request(method, url, **kwargs):
 
 
 def _key():
-    key = os.getenv('OPENAI_API_KEY', '')
+    key = get_openai_api_key()
     if not key:
         raise ReferenceError('Image/audio/video reference analysis requires OPENAI_API_KEY on the backend.')
     return key

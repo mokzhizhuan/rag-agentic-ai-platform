@@ -8,7 +8,7 @@ from pathlib import Path
 from chat.providers import stream_generate
 from .longform import generate_long_code, generate_report_sections, LongformError
 from .progress import report_progress  # PHASE77_SECTION_PROGRESS_V1
-
+from config.secret_manager import get_openai_api_key , is_openai_configured
 FORMAT_EXT = {
     'zip': 'zip',
     'python': 'py', 'typescript': 'tsx', 'javascript': 'js', 'html': 'html',
@@ -269,7 +269,7 @@ def _image(prompt):
     import os
     import base64
     import requests
-    key = os.getenv('OPENAI_API_KEY', '')
+    key = get_openai_api_key()
     if not key:
         raise ArtifactGenerationError('Image generation needs OPENAI_API_KEY on the backend.')
     model = os.getenv('OPENAI_IMAGE_MODEL', 'gpt-image-1')
@@ -288,7 +288,7 @@ def _image(prompt):
 def _image_edit(prompt, image_references):
     """Reference-guided image editing using the OpenAI Images Edits endpoint."""
     import os, base64, io, requests
-    key = os.getenv('OPENAI_API_KEY', '')
+    key = get_openai_api_key()
     if not key:
         raise ArtifactGenerationError('Image editing needs OPENAI_API_KEY on the backend.')
     files = [('image[]', (f'reference-{idx}.png', io.BytesIO(data), 'image/png')) for idx, (_, data) in enumerate(image_references[:3])]
