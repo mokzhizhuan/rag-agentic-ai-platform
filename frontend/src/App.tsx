@@ -72,6 +72,9 @@ export default function App({keycloak}:{keycloak:Keycloak}) {
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const [provider,setProvider]=useState<'ollama'|'openai'>('ollama');
+
+  const [engine,setEngine]=useState<'custom'|'langchain'>('custom');
+
   const [mode,setMode]=useState<'auto'|'rag'|'agent'>('auto');
   const [toolStatus,setToolStatus]=useState('');
   const [tab,setTab]=useState<'chat'|'documents'|'create'|'diagnostics'>('chat');
@@ -303,8 +306,12 @@ export default function App({keycloak}:{keycloak:Keycloak}) {
      let completed=false;
      try{
        await keycloak.updateToken(30);
-       const form=new FormData();
-       form.append('question',text); form.append('provider',provider);form.append('mode',mode);
+       const form = new FormData();
+
+      form.append('question', text);
+      form.append('provider', provider);
+      form.append('mode', mode);
+      form.append('engine', engine);
        if(activeId!==null) form.append('conversation_id',String(activeId));
        requestFiles.forEach(f=>form.append('files',f));
        const response=await fetch(API+'/api/chat/ask-stream/',{
@@ -414,7 +421,7 @@ export default function App({keycloak}:{keycloak:Keycloak}) {
     {tab==='chat'?<div className="chat-layout"><aside className="sidebar"><div className="action"><h3>Conversations</h3><button disabled={busy} onClick={()=>{setActiveId(null);setMessages([]);setChatFiles([]);setStreamSources([]);setStreamStatus('');setToolStatus('');setStreamText('');setPendingQuestion('');setError('');}}>+ New</button></div>
       {conversations.map(c=><div className={`chat-row ${activeId===c.id?'active':''}`} key={c.id}><button className="chat-link" disabled={busy} onClick={()=>void selectConversation(c.id)}>{c.title}</button><button className="delete-small" disabled={busy} title="Delete conversation" onClick={()=>void removeChat(c.id)}>×</button></div>)}
       {!conversations.length&&<p className="muted">No previous conversations</p>}</aside>
-      <section className="chat-panel"><h2>Conversation History & AI Memory</h2><div className="action"><label>Provider <select value={provider} disabled={busy} onChange={e=>setProvider(e.target.value as 'ollama'|'openai')}><option value="ollama">Ollama · Local</option><option value="openai">OpenAI · API</option></select></label><label>Mode <select value={mode} disabled={busy} onChange={e=>setMode(e.target.value as 'auto'|'rag'|'agent')}><option value="auto">Auto · Smart routing</option><option value="rag">Standard RAG</option><option value="agent">Agentic · Read-only</option></select></label></div><p className="muted">{mode==='auto'?'Auto chooses between general AI knowledge and your indexed documents. Web search is disabled; document citations appear when used.':mode==='rag'?'Answers use only authorized uploaded documents, with source citations.':'Agentic mode chooses a read-only tool: knowledge search or calculator.'}</p>
+      <section className="chat-panel"><h2>Conversation History & AI Memory</h2><div className="action"><label>Provider <select value={provider} disabled={busy} onChange={e=>setProvider(e.target.value as 'ollama'|'openai')}><option value="ollama">Ollama · Local</option><option value="openai">OpenAI · API</option></select></label><label>Framework <select value={engine} disabled={busy} onChange={e=>setEngine(e.target.value as 'custom'|'langchain')}><option value="custom">Custom Python</option><option value="langchain">LangChain</option></select></label><label>Mode <select value={mode} disabled={busy} onChange={e=>setMode(e.target.value as 'auto'|'rag'|'agent')}><option value="auto">Auto · Smart routing</option><option value="rag">Standard RAG</option><option value="agent">Agentic · Read-only</option></select></label></div><p className="muted">{mode==='auto'?'Auto chooses between general AI knowledge and your indexed documents. Web search is disabled; document citations appear when used.':mode==='rag'?'Answers use only authorized uploaded documents, with source citations.':'Agentic mode chooses a read-only tool: knowledge search or calculator.'}</p>
         <div className="message-list">{messages.length?messages.map(m=><div className={`message ${m.role}`} key={m.id}><div className="message-label">{m.role==='assistant'?'AI Assistant':'You'}{m.model&&<small> · {m.model}</small>}</div><p>{m.content}</p>{m.sources?.length>0&&<details><summary>Sources ({m.sources.length})</summary>{m.sources.map((s,i)=><div className="source" key={`${s.document_id}-${s.chunk_index}-${i}`}><strong>[{i+1}] {s.filename}</strong><small> · chunk {s.chunk_index}{s.page?` · page ${s.page}`:''} · similarity {s.similarity}</small><p>{s.excerpt}</p></div>)}</details>}</div>):!busy?<div className="chat-empty">Ask about your documents or request general AI help. For example: <em>Which technology handles authentication?</em></div>:null}{pendingQuestion&&<div className="message user"><div className="message-label">You</div><p>{pendingQuestion}</p></div>}{busy&&<div className="message assistant" aria-live="polite"><div className="message-label">AI Assistant · {streamStatus||'Working...'}</div><p>{streamText||'Please wait...'}{toolStatus&&<small> · Tool: {toolStatus}</small>}</p>{streamSources.length>0&&<details><summary>Sources ({streamSources.length})</summary>{streamSources.map((src,i)=><div className="source" key={i}><strong>[{i+1}] {src.filename}</strong><small> · chunk {src.chunk_index} · similarity {src.similarity}</small><p>{src.excerpt}</p></div>)}</details>}</div>}</div>
          <div style={{padding:'8px 14px',borderTop:'1px solid #dce7f0'}}>
            <label style={{display:'inline-flex',gap:8,alignItems:'center',fontSize:13}}>📎 Attach files (max 3 × 5 MB)

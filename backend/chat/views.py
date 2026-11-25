@@ -7,7 +7,10 @@ class EventStreamRenderer(BaseRenderer):
     charset = 'utf-8'
     def render(self, data, accepted_media_type=None, renderer_context=None):
         return data
-
+from ai_frameworks.engine import (
+    stream_with_engine,
+    SUPPORTED_ENGINES,
+)
 from django.shortcuts import get_object_or_404
 from pgvector.django import CosineDistance
 from rest_framework.decorators import api_view, permission_classes, renderer_classes
@@ -188,12 +191,36 @@ def ask_stream(request):
     question = question.strip()
     mode = request.data.get('mode', 'rag')
     if mode not in ('rag', 'agent', 'auto'):
-        return Response({'detail': 'Unsupported chat mode'}, status=400)
-    selected_provider = request.data.get('provider', 'ollama')
+        return Response(
+            {'detail': 'Unsupported chat mode'},
+            status=400
+        )
+    # AI provider selection
+    selected_provider = request.data.get(
+        'provider',
+        'ollama'
+    )
     if selected_provider not in ('ollama', 'openai'):
-        return Response({'detail': 'Unsupported AI provider'}, status=400)
+        return Response(
+            {'detail': 'Unsupported AI provider'},
+            status=400
+        )
+    # Docker Secrets validation
     if selected_provider == 'openai' and not is_openai_configured():
-        return Response({'detail': 'OpenAI is not configured on the backend'}, status=400)
+        return Response(
+            {'detail': 'OpenAI is not configured on the backend'},
+            status=400
+        )
+    # Phase 10.1 - AI framework selection
+    selected_engine = request.data.get(
+        'engine',
+        'custom'
+    )
+    if selected_engine not in SUPPORTED_ENGINES:
+        return Response(
+            {'detail': 'Unsupported AI framework'},
+            status=400
+        )
     cid = request.data.get('conversation_id')
     if isinstance(cid, str) and cid.isdecimal():
         cid = int(cid)
@@ -201,15 +228,19 @@ def ask_stream(request):
         cid = None
     if cid is not None and (isinstance(cid, bool) or not isinstance(cid, int)):
         return Response({'detail': 'conversation_id must be an integer'}, status=400)
-
     owner_sub = request.user.sub  # Evaluate authentication BEFORE leaving DRF wrapper.
     conversation_id = None
     if cid is not None:
         conversation_id = get_object_or_404(Conversation, pk=cid, owner_sub=owner_sub).pk
-
     # Do not use request inside the lazy generator; it runs after the view returns.
     def events():
         try:
+            stream_log.info(
+                "AI engine=%s provider=%s mode=%s",
+                selected_engine,
+                selected_provider,
+                mode,
+            )
             c = Conversation.objects.filter(pk=conversation_id, owner_sub=owner_sub).first() if conversation_id else None
             prior_grounded = _contextual_document_question(question, c) if not chat_files else None
             document_followup = prior_grounded is not None
@@ -316,7 +347,14 @@ def ask_stream(request):
                 # the new requested attribute.
                 generation_question = resolved_question if document_followup and mode in ('auto', 'rag') else question
                 generation_history = [] if document_followup and mode in ('auto', 'rag') else history
-                for token in stream_generate(generation_question, passages, generation_history, selected_provider, memory_context=extra_context):
+                for token in stream_with_engine(
+                    generation_question,
+                    passages,
+                    generation_history,
+                    provider_override=selected_provider,
+                    memory_context=extra_context,
+                    engine=selected_engine,
+                ):
                     answer += token
                     yield _sse('token', {'text': token})
                 answer = answer.strip()
@@ -325,7 +363,15 @@ def ask_stream(request):
                     return
             elif (mode == 'auto' and chosen_tool == 'general') or (mode == 'agent' and chosen_tool in ('general','web_search')):
                 yield _sse('status', {'stage':'generating','message':'Answering using available research and model knowledge...' if web_results else 'Answering from model knowledge (no web search)...'})
-                for token in stream_generate(question, [], history, selected_provider, system_override=GENERAL_PROMPT, memory_context=extra_context):
+                for token in stream_with_engine(
+                    question,
+                    [],
+                    history,
+                    provider_override=selected_provider,
+                    system_override=GENERAL_PROMPT,
+                    memory_context=extra_context,
+                    engine=selected_engine,
+                ):
                     answer += token
                     yield _sse('token', {'text': token})
                 answer = answer.strip()
