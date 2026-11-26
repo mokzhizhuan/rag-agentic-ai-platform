@@ -4,7 +4,9 @@ from docx import Document as WordDocument
 from pypdf import PdfReader
 from .embeddings import embed, config
 from .models import KnowledgeChunk
-
+from ai_frameworks.langchain_splitter import (
+    split_text_langchain,
+)
 
 def extract(filename, binary):
     suffix = Path(filename).suffix.lower()
@@ -38,22 +40,86 @@ def split_text(text, size=1000, overlap=160):
     return chunks
 
 
+
 def ingest_document(doc, binary):
-    parts=[]
-    for page,text in extract(doc.filename,binary):
-        for chunk in split_text(text): parts.append((page,chunk))
-    if not parts: raise ValueError('Document contains no extractable text (scanned PDFs require OCR)')
-    if len(parts)>500: raise ValueError('Document exceeds 500 chunks in this starter version')
-    provider, model=config()
-    idx=0
-    for batch_start in range(0,len(parts),12):
-        batch=parts[batch_start:batch_start+12]
-        vectors=embed([text for _,text in batch])
-        KnowledgeChunk.objects.bulk_create([
-            KnowledgeChunk(document=doc,index=batch_start+i,page=page,text=text,embedding=vector)
-            for i,((page,text),vector) in enumerate(zip(batch,vectors))
+
+    engine = doc.ingestion_engine
+
+    if engine not in ("custom", "langchain"):
+        raise ValueError(
+            "Unsupported ingestion framework."
+        )
+
+    parts = []
+
+    for page, text in extract(
+        doc.filename,
+        binary,
+    ):
+
+        if engine == "langchain":
+            chunks = split_text_langchain(text)
+
+        else:
+            chunks = split_text(text)
+
+        for chunk in chunks:
+            parts.append((page, chunk))
+
+    if not parts:
+        raise ValueError(
+            "Document contains no extractable text "
+            "(scanned PDFs require OCR)"
+        )
+
+    if len(parts) > 500:
+        raise ValueError(
+            "Document exceeds 500 chunks."
+        )
+
+    provider, model = config()
+
+    idx = 0
+
+    for batch_start in range(
+        0,
+        len(parts),
+        12,
+    ):
+
+        batch = parts[
+            batch_start:batch_start + 12
+        ]
+
+        vectors = embed([
+            text for _, text in batch
         ])
-        idx+=len(batch)
-    doc.chunk_count=idx;doc.embedding_provider=provider;doc.embedding_model=model
-    doc.status='ready';doc.error=''
-    doc.save(update_fields=['chunk_count','embedding_provider','embedding_model','status','error'])
+
+        KnowledgeChunk.objects.bulk_create([
+            KnowledgeChunk(
+                document=doc,
+                index=batch_start + i,
+                page=page,
+                text=text,
+                embedding=vector,
+            )
+
+            for i, ((page, text), vector)
+            in enumerate(zip(batch, vectors))
+        ])
+
+        idx += len(batch)
+
+    doc.chunk_count = idx
+    doc.embedding_provider = provider
+    doc.embedding_model = model
+    doc.status = "ready"
+    doc.error = ""
+
+    doc.save(update_fields=[
+        "chunk_count",
+        "embedding_provider",
+        "embedding_model",
+        "status",
+        "error",
+    ])

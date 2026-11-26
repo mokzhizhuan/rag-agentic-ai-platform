@@ -11,6 +11,9 @@ from ai_frameworks.engine import (
     stream_with_engine,
     SUPPORTED_ENGINES,
 )
+from ai_frameworks.langchain_rag import (
+    retrieve_passages as langchain_retrieve_passages,
+)
 from django.shortcuts import get_object_or_404
 from pgvector.django import CosineDistance
 from rest_framework.decorators import api_view, permission_classes, renderer_classes
@@ -302,21 +305,68 @@ def ask_stream(request):
                     else:
                         yield _sse('error', {'detail': 'No indexed documents for the configured embedding model. Upload a document first.'})
                         return
+                
                 if chosen_tool == 'knowledge_search':
-                    vector = embed([resolved_question])[0]
-                    chunks = list(base.select_related('document').annotate(
-                        distance=CosineDistance('embedding', vector)
-                    ).order_by('distance', 'pk')[:int(os.getenv('RAG_TOP_K', '2'))])
-                    threshold = float(os.getenv('RAG_MIN_SIMILARITY', '0.15'))
-                    passages = []
-                    for ch in chunks:
-                        similarity = 1 - float(ch.distance)
-                        if similarity >= threshold:
-                            passages.append({
-                                'document_id': ch.document_id, 'filename': ch.document.filename,
-                                'page': ch.page, 'chunk_index': ch.index, 'text': ch.text,
-                                'similarity': round(similarity, 4),
-                            })
+
+                    if selected_engine == 'langchain':
+
+                        yield _sse('status', {
+                            'stage': 'searching',
+                            'message':
+                                'Searching with LangChain...'
+                        })
+
+                        passages = langchain_retrieve_passages(
+                            resolved_question,
+                            owner_sub
+                        )
+
+                    else:
+
+                        vector = embed(
+                            [resolved_question]
+                        )[0]
+
+                        chunks = list(
+                            base.select_related('document')
+                            .annotate(
+                                distance=CosineDistance(
+                                    'embedding',
+                                    vector
+                                )
+                            )
+                            .order_by('distance', 'pk')[
+                                :int(os.getenv('RAG_TOP_K', '2'))
+                            ]
+                        )
+
+                        threshold = float(
+                            os.getenv(
+                                'RAG_MIN_SIMILARITY',
+                                '0.15'
+                            )
+                        )
+
+                        passages = []
+
+                        for ch in chunks:
+
+                            similarity = 1 - float(
+                                ch.distance
+                            )
+
+                            if similarity >= threshold:
+
+                                passages.append({
+                                    'document_id': ch.document_id,
+                                    'filename': ch.document.filename,
+                                    'page': ch.page,
+                                    'chunk_index': ch.index,
+                                    'text': ch.text,
+                                    'similarity': round(
+                                        similarity, 4
+                                    ),
+                                })
             if mode == 'auto' and chosen_tool == 'knowledge_search' and not passages:
                 chosen_tool = 'general'
                 yield _sse('status', {'stage':'routing','message':'No relevant passages; answering from general AI knowledge.'})

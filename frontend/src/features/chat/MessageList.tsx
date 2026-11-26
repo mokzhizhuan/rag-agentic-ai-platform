@@ -1,0 +1,39 @@
+import type { Workspace } from '../../hooks/useWorkspace';
+import { PipelinePanel } from './PipelinePanel';
+export function MessageList({ workspace }: {
+    workspace: Workspace;
+}) {
+    const { busy, messages, pendingQuestion, streamSources, streamStatus, streamText, toolStatus } = workspace;
+    return (<div className="message-list">
+        <PipelinePanel workspace={workspace}/>
+    {messages.length ? messages.map(m => <div className={`message ${m.role}`} key={m.id}>
+          <div className="message-label">{m.role === 'assistant' ? 'AI Assistant' : 'You'}{m.model && <small> · {m.model}</small>}</div>
+          <p>{m.content}</p>
+          {m.sources?.length > 0 && <details>
+            <summary>Sources ({m.sources.length})</summary>
+            {m.sources.map((s, i) => <div className="source" key={`${s.document_id}-${s.chunk_index}-${i}`}>
+              <strong>[{i + 1}] {s.filename}</strong>
+              <small> · chunk {s.chunk_index}{s.page ? ` · page ${s.page}` : ''} · similarity {s.similarity}</small>
+              <p>{s.excerpt}</p>
+            </div>)}
+          </details>}
+        </div>) : !busy ? <div className="chat-empty">Ask about your documents or request general AI help. For example: <em>Which technology handles authentication?</em>
+        </div> : null}
+        {pendingQuestion && <div className="message user">
+          <div className="message-label">You</div>
+          <p>{pendingQuestion}</p>
+        </div>}
+        {busy && <div className="message assistant" aria-live="polite">
+          <div className="message-label">AI Assistant · {streamStatus || 'Working...'}</div>
+          <p>{streamText || 'Please wait...'}{toolStatus && <small> · Tool: {toolStatus}</small>}</p>
+          {streamSources.length > 0 && <details>
+            <summary>Sources ({streamSources.length})</summary>
+            {streamSources.map((src, i) => <div className="source" key={i}>
+              <strong>[{i + 1}] {src.filename}</strong>
+              <small> · chunk {src.chunk_index} · similarity {src.similarity}</small>
+              <p>{src.excerpt}</p>
+            </div>)}
+          </details>}
+        </div>}
+      </div>);
+}

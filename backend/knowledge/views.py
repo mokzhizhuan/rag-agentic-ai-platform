@@ -14,10 +14,21 @@ log=logging.getLogger(__name__)
 ALLOWED={'.pdf','.docx','.txt','.md'}
 MAX_UPLOAD=10*1024*1024
 
+
 def serialize(d):
-    return {'id':d.pk,'filename':d.filename,'byte_size':d.byte_size,'status':d.status,
-            'error':d.error,'chunk_count':d.chunk_count,'embedding_provider':d.embedding_provider,
-            'embedding_model':d.embedding_model,'created_at':d.created_at.isoformat()}
+    return {
+        'id': d.pk,
+        'filename': d.filename,
+        'byte_size': d.byte_size,
+        'status': d.status,
+        'error': d.error,
+        'chunk_count': d.chunk_count,
+        'embedding_provider': d.embedding_provider,
+        'embedding_model': d.embedding_model,
+        'ingestion_engine': d.ingestion_engine,
+        'created_at': d.created_at.isoformat(),
+    }
+
 
 
 # Upload preflight checks run BEFORE a document row or stored file is created.
@@ -90,43 +101,145 @@ def _matching_document(owner_sub, binary):
             log.warning('Could not check existing document %s for duplicate upload', existing.pk)
     return None
 
-@api_view(['GET','POST'])
+
+
+@api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 def documents(request):
-    sub=request.user.sub
-    if request.method=='GET':
-        qs=KnowledgeDocument.objects.filter(owner_sub=sub).order_by('-created_at')
-        return Response({'documents':[serialize(d) for d in qs[:100]]})
-    upload=request.FILES.get('file')
-    if not upload: return Response({'detail':'Choose a file'},status=400)
-    filename=Path(upload.name).name[:255]
+
+    sub = request.user.sub
+
+    # SECTION 1 - Retrieve existing documents
+    if request.method == 'GET':
+
+        qs = KnowledgeDocument.objects.filter(
+            owner_sub=sub
+        ).order_by('-created_at')
+
+        return Response({
+            'documents': [
+                serialize(d) for d in qs[:100]
+            ]
+        })
+
+    # SECTION 2 - Validate ingestion framework
+    ingestion_engine = request.data.get(
+        'ingestion_engine',
+        'custom'
+    )
+
+    if ingestion_engine not in ('custom', 'langchain'):
+        return Response(
+            {'detail': 'Unsupported ingestion framework'},
+            status=400
+        )
+
+    # SECTION 3 - Validate uploaded file
+    upload = request.FILES.get('file')
+
+    if not upload:
+        return Response(
+            {'detail': 'Choose a file'},
+            status=400
+        )
+
+    filename = Path(upload.name).name[:255]
+
     if Path(filename).suffix.lower() not in ALLOWED:
-        return Response({'detail':'Allowed: PDF, DOCX, TXT, MD'},status=400)
-    if upload.size>MAX_UPLOAD:
-        return Response({'detail':'10 MB upload limit'},status=400)
-    binary=upload.read(MAX_UPLOAD+1)
-    if len(binary)>MAX_UPLOAD:return Response({'detail':'10 MB upload limit'},status=400)
-    invalid = _validate_uploaded_binary(filename, binary)
+        return Response(
+            {'detail': 'Allowed: PDF, DOCX, TXT, MD'},
+            status=400
+        )
+
+    if upload.size > MAX_UPLOAD:
+        return Response(
+            {'detail': '10 MB upload limit'},
+            status=400
+        )
+
+    binary = upload.read(MAX_UPLOAD + 1)
+
+    if len(binary) > MAX_UPLOAD:
+        return Response(
+            {'detail': '10 MB upload limit'},
+            status=400
+        )
+
+    # SECTION 4 - Binary validation
+    invalid = _validate_uploaded_binary(
+        filename,
+        binary
+    )
+
     if invalid:
-        return Response({'detail': invalid}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'detail': invalid},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # SECTION 5 - Duplicate document protection
     existing = _matching_document(sub, binary)
+
     if existing is not None:
         return Response({
-            'detail': 'This document already exists in your Knowledge Base.',
+            'detail':
+                'This document already exists in your Knowledge Base.',
             'existing_document_id': existing.pk,
             'existing_filename': existing.filename,
         }, status=status.HTTP_409_CONFLICT)
-    doc=KnowledgeDocument(owner_sub=sub, filename=filename, byte_size=len(binary))
+
+    # SECTION 6 - Create document record
+    doc = KnowledgeDocument(
+        owner_sub=sub,
+        filename=filename,
+        byte_size=len(binary),
+        ingestion_engine=ingestion_engine,
+    )
+
     from django.core.files.base import ContentFile
-    doc.file.save(filename,ContentFile(binary),save=True)
+
+    doc.file.save(
+        filename,
+        ContentFile(binary),
+        save=True
+    )
+
+    # SECTION 7 - Document ingestion
     try:
-        ingest_document(doc,binary)
+
+        ingest_document(doc, binary)
+
     except Exception as exc:
-        log.exception('Knowledge ingestion failed for document %s',doc.pk)
+
+        log.exception(
+            'Knowledge ingestion failed for document %s',
+            doc.pk
+        )
+
         doc.chunks.all().delete()
-        doc.status='failed';doc.error=str(exc) if isinstance(exc,ValueError) else 'Indexing failed; check backend logs and embedding model configuration'
-        doc.chunk_count=0;doc.save(update_fields=['status','error','chunk_count'])
-    return Response(serialize(doc),status=status.HTTP_201_CREATED)
+
+        doc.status = 'failed'
+
+        doc.error = (
+            str(exc)
+            if isinstance(exc, ValueError)
+            else 'Indexing failed; check backend logs and embedding model configuration'
+        )
+
+        doc.chunk_count = 0
+
+        doc.save(update_fields=[
+            'status',
+            'error',
+            'chunk_count'
+        ])
+
+    # SECTION 8 - Return upload result
+    return Response(
+        serialize(doc),
+        status=status.HTTP_201_CREATED
+    )
+
 
 @api_view(['GET','DELETE'])
 @permission_classes([IsAuthenticated])

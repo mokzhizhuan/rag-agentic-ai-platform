@@ -1,0 +1,269 @@
+
+import os
+import math
+from time import perf_counter
+
+from pgvector.django import CosineDistance
+
+from knowledge.models import KnowledgeChunk
+from knowledge.embeddings import embed, config
+
+from ai_frameworks.engine import stream_with_engine
+
+from ai_frameworks.langchain_rag import (
+    retrieve_passages as langchain_retrieve_passages,
+)
+
+from .metrics import (
+    milliseconds,
+    calculate_source_metrics,
+)
+
+
+BENCHMARK_ENGINES = (
+    "custom",
+    "langchain",
+)
+
+
+def custom_retrieve(question, owner_sub):
+    """Retrieve documents using the original Python approach."""
+
+    provider, model = config()
+
+    top_k = max(
+        1,
+        min(int(os.getenv("RAG_TOP_K", "2")), 20)
+    )
+
+    threshold = float(
+        os.getenv("RAG_MIN_SIMILARITY", "0.15")
+    )
+
+    base = KnowledgeChunk.objects.filter(
+        document__owner_sub=owner_sub,
+        document__status="ready",
+        document__embedding_provider=provider,
+        document__embedding_model=model,
+    )
+
+    if not base.exists():
+        return []
+
+    vector = embed([question])[0]
+
+    chunks = list(
+        base.select_related("document")
+        .annotate(
+            distance=CosineDistance(
+                "embedding",
+                vector
+            )
+        )
+        .order_by("distance", "pk")[:top_k]
+    )
+
+    passages = []
+
+    for chunk in chunks:
+
+        if chunk.distance is None:
+            continue
+
+        similarity = 1 - float(chunk.distance)
+
+        if not math.isfinite(similarity):
+            continue
+
+        if similarity < threshold:
+            continue
+
+        passages.append({
+            "document_id": chunk.document_id,
+            "filename": chunk.document.filename,
+            "page": chunk.page,
+            "chunk_index": chunk.index,
+            "text": chunk.text,
+            "similarity": round(similarity, 4),
+        })
+
+    return passages
+
+
+def run_benchmark(
+    question,
+    owner_sub,
+    engine,
+    provider="ollama",
+):
+    """Measure one complete document-grounded AI pipeline."""
+
+    if engine not in BENCHMARK_ENGINES:
+        raise ValueError(
+            "Unsupported benchmark engine."
+        )
+
+    if not owner_sub:
+        raise ValueError(
+            "Document owner is required."
+        )
+
+    if provider != "ollama":
+        raise ValueError(
+            "Initial benchmarks support Ollama only."
+        )
+
+    started_at = perf_counter()
+
+    retrieval_started = perf_counter()
+
+    if engine == "langchain":
+
+        passages = langchain_retrieve_passages(
+            question,
+            owner_sub,
+        )
+
+    else:
+
+        passages = custom_retrieve(
+            question,
+            owner_sub,
+        )
+
+    retrieval_finished = perf_counter()
+
+    answer_parts = []
+    first_token_at = None
+
+    generation_started = perf_counter()
+
+    if passages:
+
+        for token in stream_with_engine(
+            question=question,
+            passages=passages,
+            history=[],
+            provider_override=provider,
+            memory_context="",
+            engine=engine,
+        ):
+
+            if token:
+
+                if first_token_at is None:
+                    first_token_at = perf_counter()
+
+                answer_parts.append(token)
+
+        answer = "".join(answer_parts).strip()
+
+        if not answer:
+            raise RuntimeError(
+                "The model returned an empty answer."
+            )
+
+    else:
+
+        answer = (
+            "I could not find enough information "
+            "in your uploaded documents to answer that."
+        )
+
+    generation_finished = perf_counter()
+
+    metrics = {
+        "retrieval_ms": milliseconds(
+            retrieval_finished - retrieval_started
+        ),
+
+        "first_token_ms": (
+            milliseconds(
+                first_token_at - generation_started
+            )
+            if first_token_at is not None else None
+        ),
+
+        "end_to_end_first_token_ms": (
+            milliseconds(
+                first_token_at - started_at
+            )
+            if first_token_at is not None else None
+        ),
+
+        "generation_ms": (
+            milliseconds(
+                generation_finished - generation_started
+            )
+            if passages else None
+        ),
+
+        "total_ms": milliseconds(
+            generation_finished - started_at
+        ),
+    }
+
+    metrics.update(
+        calculate_source_metrics(
+            passages,
+            answer,
+        )
+    )
+
+    return {
+        "engine": engine,
+        "provider": provider,
+        "model": os.getenv(
+            "OLLAMA_CHAT_MODEL",
+            "llama3.2"
+        ),
+        "generation_performed": bool(passages),
+        "metrics": metrics,
+        "answer": answer,
+        "sources": [
+            {
+                "document_id": p["document_id"],
+                "filename": p["filename"],
+                "page": p["page"],
+                "chunk_index": p["chunk_index"],
+                "similarity": p["similarity"],
+                "excerpt": p["text"][:600],
+            }
+            for p in passages
+        ],
+    }
+
+
+def run_comparison(
+    question,
+    owner_sub,
+    provider="ollama",
+    reverse_order=False,
+):
+    """Compare both engines sequentially."""
+
+    engines = (
+        tuple(reversed(BENCHMARK_ENGINES))
+        if reverse_order
+        else BENCHMARK_ENGINES
+    )
+
+    results = []
+
+    for engine in engines:
+
+        results.append(
+            run_benchmark(
+                question=question,
+                owner_sub=owner_sub,
+                engine=engine,
+                provider=provider,
+            )
+        )
+
+    return {
+        "question": question,
+        "provider": provider,
+        "execution_order": list(engines),
+        "results": results,
+    }

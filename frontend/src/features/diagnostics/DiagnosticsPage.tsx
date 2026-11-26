@@ -1,0 +1,71 @@
+import type { Workspace } from '../../hooks/useWorkspace';
+export function DiagnosticsPage({ workspace }: {
+    workspace: Workspace;
+}) {
+    const { 
+        artifacts, 
+        docs, 
+        generationJobs, 
+        mode, 
+        provider, 
+        refresh, 
+        refreshArtifacts, 
+        refreshGenerationJobs, 
+        removeAllFailedGenerationJobs, 
+        removeFailedGenerationJob, 
+        setError 
+    } = workspace;
+    return (<section className="diagnostics-studio">
+      <h2>Diagnostics</h2>
+      <p className="diagnostics-intro">Account activity and artifact-generation status from existing API responses. This page does not probe infrastructure or execute generated code.</p>
+      <div className="diagnostics-actions">
+          <button type="button" onClick={() => { void Promise.all([refresh(), refreshArtifacts(), refreshGenerationJobs()]).catch(e => setError(String(e))); }}>Refresh diagnostics</button>
+          <span className="diagnostics-intro">Displayed data is a snapshot of the latest successful requests.</span>
+        </div>
+      <div className="diagnostics-grid">
+        <div className="diagnostics-stat">
+            <span>Knowledge documents</span>
+            <strong>{docs.length}</strong>
+          </div>
+        <div className="diagnostics-stat">
+            <span>Generated artifacts</span>
+            <strong>{artifacts.length}</strong>
+          </div>
+        <div className="diagnostics-stat">
+            <span>Running / queued jobs</span>
+            <strong>{generationJobs.filter(j => j.status === 'running' || j.status === 'queued').length}</strong>
+          </div>
+        <div className="diagnostics-stat">
+            <span>Failed jobs in loaded history</span>
+            <strong>{generationJobs.filter(j => j.status === 'failed').length}</strong>
+          </div>
+      </div>
+      <div className="diagnostics-cards">
+        <article className="diagnostics-card">
+            <div className="failed-cleanup-toolbar">
+              <h3>Generation activity</h3>
+              {generationJobs.some(j => j.status === 'failed') && <button type="button" className="failed-cleanup-all" onClick={() => void removeAllFailedGenerationJobs()}>Remove All Failed Jobs</button>}
+            </div>
+            <ul>{generationJobs.length === 0 ? <li>No generation jobs returned.</li> : generationJobs.slice(0, 10).map(j => <li key={j.id}>
+                <span className="diagnostics-tag">#{j.id} · {j.status}</span> {j.stage || 'No stage reported'} · {j.percent ?? 0}%{j.error && <p>Reported error: {j.error}</p>}
+                {j.status === 'failed' && <button type="button" className="failed-cleanup-one" onClick={() => void removeFailedGenerationJob(j.id)} aria-label={`Remove failed job ${j.id}`}>Remove</button>}
+              </li>)}</ul>
+          </article>
+        <article className="diagnostics-card">
+            <h3>Current workspace settings</h3>
+            <ul>
+              <li>Selected AI provider: <strong>{provider === 'openai' ? 'OpenAI' : 'Ollama'}</strong> (selection only; connectivity not tested)</li>
+              <li>Chat routing mode: <strong>{mode}</strong> (selection only)</li>
+              <li>Knowledge documents indexed/ready: <strong>{docs.filter(d => d.status === 'ready').length}</strong> of {docs.length}
+              </li>
+              <li>Available ZIP artifacts: <strong>{artifacts.filter(a => a.format === 'zip' || a.filename.toLowerCase().endsWith('.zip')).length}</strong>
+              </li>
+              <li>Most recent job: <strong>{generationJobs.length ? `#${generationJobs[0].id} (${generationJobs[0].status})` : 'None reported'}</strong>
+              </li>
+            </ul>
+          </article>
+      </div>
+      <div className="diagnostics-note">
+          <strong>Scope of diagnostics:</strong> Counts describe records returned for the signed-in account; the jobs API may return a limited history. This is not a real-time health monitor. Keycloak session health, PostgreSQL availability, Ollama connectivity, response latency, model tokens and pgvector similarity are not measured here. No simulated metrics are shown.</div>
+    </section>);
+}

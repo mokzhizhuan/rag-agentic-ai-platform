@@ -1,0 +1,230 @@
+
+import os
+import math
+import logging
+
+from langchain_core.documents import Document
+from langchain_core.retrievers import BaseRetriever
+from langchain_core.embeddings import Embeddings
+
+from langchain_ollama import OllamaEmbeddings
+from langchain_openai import OpenAIEmbeddings
+
+from pgvector.django import CosineDistance
+
+from knowledge.models import KnowledgeChunk
+from knowledge.embeddings import config
+from config.secret_manager import get_openai_api_key
+
+
+logger = logging.getLogger(__name__)
+
+
+class LangChainRAGError(Exception):
+    """LangChain retrieval error."""
+    pass
+
+
+def get_embedding_model() -> Embeddings:
+    """Use the existing knowledge embedding configuration."""
+
+    provider, model = config()
+
+    if provider == "ollama":
+
+        return OllamaEmbeddings(
+            model=model,
+            base_url=os.getenv(
+                "OLLAMA_BASE_URL",
+                "http://host.docker.internal:11434"
+            ).rstrip("/")
+        )
+
+    if provider == "openai":
+
+        key = get_openai_api_key()
+
+        if not key:
+            raise LangChainRAGError(
+                "OpenAI secret is not configured."
+            )
+
+        return OpenAIEmbeddings(
+            model=model,
+            api_key=key
+        )
+
+    raise LangChainRAGError(
+        "Unsupported embedding provider."
+    )
+
+
+def embed_query(query: str) -> list[float]:
+    """Convert a search question into an embedding."""
+
+    if not isinstance(query, str) or not query.strip():
+        raise LangChainRAGError(
+            "Embedding query cannot be empty."
+        )
+
+    try:
+
+        embeddings = get_embedding_model()
+
+        vector = embeddings.embed_query(
+            query.strip()
+        )
+
+        if not vector or not all(
+            math.isfinite(value) for value in vector
+        ):
+            raise LangChainRAGError(
+                "Invalid embedding vector."
+            )
+
+        return vector
+
+    except LangChainRAGError:
+        raise
+
+    except Exception as exc:
+
+        logger.warning(
+            "LangChain embedding failed: %s",
+            type(exc).__name__
+        )
+
+        raise LangChainRAGError(
+            "Unable to generate query embedding."
+        ) from None
+
+
+class DjangoPGVectorRetriever(BaseRetriever):
+    """LangChain retriever for the existing Django database."""
+
+    owner_sub: str
+    top_k: int = 2
+    min_similarity: float = 0.15
+
+    def _get_relevant_documents(
+        self,
+        query: str,
+    ) -> list[Document]:
+
+        if not self.owner_sub:
+            raise LangChainRAGError(
+                "Document owner is required."
+            )
+
+        provider, model = config()
+
+        # Security: filter by authenticated document owner.
+        base = KnowledgeChunk.objects.filter(
+            document__owner_sub=self.owner_sub,
+            document__status="ready",
+            document__embedding_provider=provider,
+            document__embedding_model=model,
+        )
+
+        if not base.exists():
+            return []
+
+        vector = embed_query(query)
+
+        chunks = list(
+            base.select_related("document")
+            .annotate(
+                distance=CosineDistance(
+                    "embedding",
+                    vector
+                )
+            )
+            .order_by("distance", "pk")[
+                :max(1, min(self.top_k, 20))
+            ]
+        )
+
+        documents = []
+
+        for chunk in chunks:
+
+            if chunk.distance is None:
+                continue
+
+            similarity = 1 - float(chunk.distance)
+
+            if not math.isfinite(similarity):
+                continue
+
+            if similarity < self.min_similarity:
+                continue
+
+            documents.append(
+                Document(
+                    page_content=chunk.text,
+                    metadata={
+                        "document_id": chunk.document_id,
+                        "filename": chunk.document.filename,
+                        "page": chunk.page,
+                        "chunk_index": chunk.index,
+                        "similarity": round(
+                            similarity, 4
+                        ),
+                    },
+                )
+            )
+
+        return documents
+
+
+def retrieve_documents(
+    question: str,
+    owner_sub: str,
+) -> list[Document]:
+    """Retrieve LangChain Document objects."""
+
+    retriever = DjangoPGVectorRetriever(
+        owner_sub=owner_sub,
+        top_k=int(
+            os.getenv("RAG_TOP_K", "2")
+        ),
+        min_similarity=float(
+            os.getenv(
+                "RAG_MIN_SIMILARITY", "0.15"
+            )
+        ),
+    )
+
+    return retriever.invoke(question)
+
+
+def documents_to_passages(
+    documents: list[Document],
+) -> list[dict]:
+    """Convert LangChain documents to existing passage format."""
+
+    return [
+        {
+            "document_id": doc.metadata["document_id"],
+            "filename": doc.metadata["filename"],
+            "page": doc.metadata["page"],
+            "chunk_index": doc.metadata["chunk_index"],
+            "text": doc.page_content,
+            "similarity": doc.metadata["similarity"],
+        }
+        for doc in documents
+    ]
+
+
+def retrieve_passages(
+    question: str,
+    owner_sub: str,
+) -> list[dict]:
+    """Retrieve passages compatible with existing chat views."""
+
+    documents = retrieve_documents(
+        question,
+        owner_sub,
+    )
+
+    return documents_to_passages(documents)

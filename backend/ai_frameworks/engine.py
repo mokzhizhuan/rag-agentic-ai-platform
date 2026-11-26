@@ -1,14 +1,12 @@
 
 from chat.providers import (
-    build_messages,
     stream_generate as custom_stream_generate,
     ChatProviderError,
 )
 
-from .langchain_engine import (
-    stream_generate as langchain_stream_generate,
-    LangChainEngineError,
-)
+from .langchain_engine import LangChainEngineError
+
+from .langchain_chains import stream_with_chain
 
 
 SUPPORTED_ENGINES = (
@@ -29,11 +27,14 @@ def stream_with_engine(
     """Dispatch generation to the selected AI framework."""
 
     if engine not in SUPPORTED_ENGINES:
+
         raise ChatProviderError(
             "Unsupported AI framework."
         )
 
+    # Existing Custom Python pipeline.
     if engine == "custom":
+
         yield from custom_stream_generate(
             question,
             passages,
@@ -42,35 +43,23 @@ def stream_with_engine(
             system_override=system_override,
             memory_context=memory_context,
         )
+
         return
 
-    messages = build_messages(
-        question,
-        passages,
-        history,
-    )
-
-    if system_override is not None:
-        messages = [
-            {
-                "role": "system",
-                "content": system_override,
-            },
-            {
-                "role": "user",
-                "content": question,
-            },
-        ]
-
-    if memory_context:
-        if messages and messages[0]["role"] == "system":
-            messages[0]["content"] += memory_context
-
+    # LangChain LCEL pipeline.
     try:
-        yield from langchain_stream_generate(
-            messages,
+
+        yield from stream_with_chain(
+            question=question,
+            passages=passages,
+            history=history,
             provider=provider_override,
+            system_override=system_override,
+            memory_context=memory_context,
         )
 
     except LangChainEngineError as exc:
-        raise ChatProviderError(str(exc)) from None
+
+        raise ChatProviderError(
+            str(exc)
+        ) from None

@@ -1,0 +1,247 @@
+
+.benchmark-studio {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.benchmark-card {
+    background: #111827;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 16px;
+    min-width: 0;
+}
+
+.benchmark-card h3 {
+    margin: 0 0 14px;
+}
+
+.benchmark-config-grid,
+.benchmark-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0;
+}
+
+.benchmark-config-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.benchmark-config-grid > div,
+.benchmark-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 14px;
+    background: #172334;
+    border: 1px solid #334155;
+    border-radius: 7px;
+}
+
+.benchmark-config-grid small,
+.benchmark-stat small {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.benchmark-stat strong {
+    color: #e2e8f0;
+    font-size: 26px;
+}
+
+.benchmark-label {
+    display: block;
+    margin: 16px 0 8px;
+    font-weight: 600;
+}
+
+.benchmark-question {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    background: #0d1420;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    resize: vertical;
+}
+
+.benchmark-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.benchmark-run-button {
+    margin-top: 12px;
+}
+
+.benchmark-bar-row {
+    margin: 16px 0;
+}
+
+.benchmark-bar-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 7px;
+    font-size: 13px;
+}
+
+.benchmark-bar-track {
+    background: #0d1420;
+    height: 18px;
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+.benchmark-bar {
+    height: 100%;
+    border-radius: 5px;
+    transition: width 0.3s ease;
+}
+
+.benchmark-bar.custom {
+    background: #64748b;
+}
+
+.benchmark-bar.langchain {
+    background: #6366f1;
+}
+
+.benchmark-table-wrapper {
+    overflow-x: auto;
+}
+
+.benchmark-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    color: #e2e8f0;
+}
+
+.benchmark-table th,
+.benchmark-table td {
+    padding: 12px;
+    border-bottom: 1px solid #334155;
+    font-size: 13px;
+}
+
+.benchmark-table th {
+    background: #172334;
+    color: #93c5fd;
+}
+
+.benchmark-table tbody tr:hover {
+    background: #172334;
+}
+
+.benchmark-answer-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.benchmark-answer {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid #334155;
+    background: #172334;
+    border-radius: 7px;
+}
+
+.benchmark-answer h4 {
+    margin: 0 0 8px;
+    color: #93c5fd;
+}
+
+.benchmark-answer-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+}
+
+.benchmark-sources {
+    background: #111827;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+.benchmark-sources summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #93c5fd;
+}
+
+.benchmark-source {
+    background: #172334;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    margin-top: 10px;
+    padding: 10px;
+    overflow-wrap: anywhere;
+}
+
+.benchmark-source small {
+    display: block;
+    color: #94a3b8;
+    margin-top: 5px;
+}
+
+.benchmark-source p {
+    white-space: pre-wrap;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.benchmark-loading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #172334;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    margin-top: 14px;
+    padding: 12px;
+}
+
+.benchmark-spinner {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border: 2px solid #475569;
+    border-top-color: #818cf8;
+    border-radius: 50%;
+    animation: benchmark-spin 0.8s linear infinite;
+}
+
+@keyframes benchmark-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 900px) {
+    .benchmark-config-grid,
+    .benchmark-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .benchmark-answer-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .benchmark-config-grid,
+    .benchmark-summary-grid {
+        grid-template-columns: 1fr;
+    }
+}

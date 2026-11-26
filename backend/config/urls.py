@@ -21,4 +21,8 @@ urlpatterns += [
     path("api/chat/memories/", memories),
     path("api/chat/memories/<int:pk>/", memory_detail),
     path("api/artifacts/", include("artifacts.urls")),
+    path(
+        "api/benchmarks/",
+        include("ai_frameworks.benchmarks.urls"),
+    ),
 ]

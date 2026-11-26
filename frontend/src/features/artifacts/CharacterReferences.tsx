@@ -1,0 +1,69 @@
+import type { Workspace } from '../../hooks/useWorkspace';
+export function CharacterReferences({ workspace }: {
+    workspace: Workspace;
+}) {
+    const { 
+        artifactBusy, 
+        artifactFiles, 
+        characterBusy, 
+        characterLock, 
+        characters, 
+        deleteCharacter, 
+        newCharacterDescription, 
+        newCharacterImage, 
+        newCharacterName, 
+        presetWeights, 
+        referenceHandling, 
+        referencePreset, 
+        saveCharacter, 
+        selectedCharacter, 
+        setCharacterLock, 
+        setNewCharacterDescription, 
+        setNewCharacterImage, 
+        setNewCharacterName, 
+        setReferenceHandling, 
+        setReferencePreset, 
+        setReferenceWeights, 
+        setSelectedCharacter 
+    } = workspace;
+    return (<div style={{ marginTop: 12, padding: 14, background: '#f4f7fc', border: '1px solid #d7e1ed', borderRadius: 9 }}>
+            <strong>Blended image & video references</strong>
+            <p className="muted">Identity, visual style, composition and scene are used together. Adjust the blend, or leave the Balanced preset.</p>
+            <div className="action" style={{ marginTop: 10, flexWrap: 'wrap' }}>
+              <label>Guidance preset <select value={referencePreset} onChange={e => { const val = e.target.value as typeof referencePreset; setReferencePreset(val); setReferenceWeights(artifactFiles.map(() => ({ ...presetWeights[val] }))); }}>
+                <option value="balanced">Balanced (default)</option>
+              <option value="identity">Identity priority</option>
+              <option value="style">Style priority</option>
+              <option value="creative">Creative freedom</option>
+              </select>
+          </label>
+              <label>New reference handling <select value={referenceHandling} onChange={e => setReferenceHandling(e.target.value)}>
+                <option value="temporary">Use this generation only</option>
+              <option value="combine">Combine with saved character</option>
+              <option value="replace">Replace anchor for this generation</option>
+              <option value="new">Different character / ignore saved identity</option>
+              </select>
+          </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <input type="checkbox" checked={characterLock} onChange={e => setCharacterLock(e.target.checked)}/> Prioritize identity consistency</label>
+            </div>
+            {artifactFiles.filter(f => /\.(png|jpg|jpeg|webp)$/i.test(f.name)).length > 0 && <p className="muted">Set separate identity, style, composition and scene emphasis for each image under Attachments below.</p>}
+            <p className="muted" style={{ margin: '8px 0' }}>All four roles are active together. The identity toggle prioritizes character continuity when appropriate; your prompt can still change outfit, pose and background. Motion MP4 uses FFmpeg camera movement from still images.</p>
+            <label>Saved character <select disabled={artifactBusy} value={selectedCharacter} onChange={e => setSelectedCharacter(e.target.value)}>
+              <option value="">None — use uploaded references</option>
+            {characters.map(c => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
+            </select>
+        </label>
+            {selectedCharacter && <button type="button" style={{ marginLeft: 10 }} disabled={characterBusy} onClick={() => void deleteCharacter(Number(selectedCharacter))}>Delete selected profile</button>}
+            <details style={{ marginTop: 10 }}>
+          <summary>Save a new character profile</summary>
+              <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                <input aria-label="Character name" value={newCharacterName} maxLength={100} placeholder="Character name (e.g. Firefly)" onChange={e => setNewCharacterName(e.target.value)}/>
+                <textarea aria-label="Character description" rows={3} maxLength={1800} placeholder="Identity notes: hair, eyes, outfit, accessories..." value={newCharacterDescription} onChange={e => setNewCharacterDescription(e.target.value)}/>
+                <label>Character image (PNG/JPG/WebP, up to 8MB) <input type="file" accept=".png,.jpg,.jpeg,.webp" onChange={e => setNewCharacterImage(e.target.files?.[0] || null)}/>
+            </label>
+                <button type="button" disabled={!newCharacterName.trim() || !newCharacterImage || characterBusy} onClick={() => void saveCharacter()}>{characterBusy ? 'Saving...' : 'Save character anchor'}</button>
+              </div>
+            </details>
+          </div>);
+}
