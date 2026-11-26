@@ -7,6 +7,7 @@ import { createApi } from '../../services/api';
 import { useBenchmarkActions } from '../../hooks/useBenchmarkActions';
 
 import { BenchmarkResults } from './BenchmarkResults';
+import { BenchmarkFrameworkSelector } from './BenchmarkFrameworkSelector';
 
 import '../../phase10-benchmarks.css';
 
@@ -25,8 +26,10 @@ export function BenchmarkPage({
     const {
         question,
         setQuestion,
-        reverseOrder,
-        setReverseOrder,
+        engines,
+        setEngines,
+        order,
+        setOrder,
         running,
         error,
         comparison,
@@ -44,7 +47,7 @@ export function BenchmarkPage({
                 <h3>Benchmark configuration</h3>
 
                 <p className="muted">
-                    Compare Custom Python and LangChain using
+                    Compare selected AI frameworks using
                     the same question and authorized document collection.
                 </p>
 
@@ -62,7 +65,7 @@ export function BenchmarkPage({
 
                     <div>
                         <small>Frameworks</small>
-                        <strong>Custom Python / LangChain</strong>
+                        <strong>{engines.length} selected</strong>
                     </div>
 
                     <div>
@@ -86,30 +89,12 @@ export function BenchmarkPage({
                     placeholder="Ask a question about your indexed documents..."
                 />
 
-                <label className="benchmark-checkbox">
-
-                    <input
-                        type="checkbox"
-                        checked={reverseOrder}
-                        disabled={running}
-                        onChange={e => setReverseOrder(e.target.checked)}
-                    />
-
-                    Run LangChain first
-
-                </label>
-
-                <p className="muted">
-                    Execution order: {
-                        reverseOrder
-                            ? 'LangChain → Custom Python'
-                            : 'Custom Python → LangChain'
-                    }
-                </p>
+                <BenchmarkFrameworkSelector engines={engines} setEngines={setEngines}
+                    order={order} setOrder={setOrder} running={running} />
 
                 <button
                     className="benchmark-run-button"
-                    disabled={running || question.trim().length < 2}
+                    disabled={running || engines.length < 2 || question.trim().length < 2}
                     onClick={() => void runComparison()}
                 >
                     {running ? 'Running benchmarks...' : 'Run comparison'}
@@ -121,8 +106,8 @@ export function BenchmarkPage({
 
                         <span className="benchmark-spinner" />
 
-                        Comparing both frameworks using Ollama.
-                        Results appear after both executions finish.
+                        Comparing selected frameworks using Ollama.
+                        Results appear after all executions finish.
 
                     </div>
                 )}

@@ -1,6 +1,7 @@
 
 import os
 import math
+import random
 from time import perf_counter
 
 from pgvector.django import CosineDistance
@@ -20,9 +21,12 @@ from .metrics import (
 )
 
 
+from .langgraph_runner import run_langgraph_benchmark
+
 BENCHMARK_ENGINES = (
     "custom",
     "langchain",
+    "langgraph",
 )
 
 
@@ -112,6 +116,9 @@ def run_benchmark(
         raise ValueError(
             "Initial benchmarks support Ollama only."
         )
+
+    if engine == "langgraph":
+        return run_langgraph_benchmark(question, owner_sub, provider)
 
     started_at = perf_counter()
 
@@ -234,36 +241,24 @@ def run_benchmark(
     }
 
 
-def run_comparison(
-    question,
-    owner_sub,
-    provider="ollama",
-    reverse_order=False,
-):
-    """Compare both engines sequentially."""
+def validate_selection(engines, order):
+    if (not isinstance(engines, (list, tuple)) or not 2 <= len(engines) <= len(BENCHMARK_ENGINES)
+            or any(not isinstance(e, str) or e not in BENCHMARK_ENGINES for e in engines)
+            or len(set(engines)) != len(engines)):
+        raise ValueError("Select at least two distinct supported frameworks.")
+    if order not in ("normal", "reverse", "random"):
+        raise ValueError("Invalid execution order.")
 
-    engines = (
-        tuple(reversed(BENCHMARK_ENGINES))
-        if reverse_order
-        else BENCHMARK_ENGINES
-    )
 
-    results = []
-
-    for engine in engines:
-
-        results.append(
-            run_benchmark(
-                question=question,
-                owner_sub=owner_sub,
-                engine=engine,
-                provider=provider,
-            )
-        )
-
-    return {
-        "question": question,
-        "provider": provider,
-        "execution_order": list(engines),
-        "results": results,
-    }
+def run_comparison(question, owner_sub, provider="ollama", reverse_order=False,
+                   engines=None, order=None):
+    selected = BENCHMARK_ENGINES if engines is None else engines
+    order = ("reverse" if reverse_order else "normal") if order is None else order
+    validate_selection(selected, order)
+    selected = [e for e in BENCHMARK_ENGINES if e in selected]
+    if order == "reverse":
+        selected.reverse()
+    elif order == "random":
+        random.shuffle(selected)
+    return {"question": question, "provider": provider, "execution_order": selected,
+            "results": [run_benchmark(question, owner_sub, e, provider) for e in selected]}

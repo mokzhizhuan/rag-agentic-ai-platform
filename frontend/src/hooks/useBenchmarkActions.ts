@@ -2,7 +2,7 @@
 import { useState } from 'react';
 
 import type { Api } from '../services/api';
-import type { BenchmarkComparison } from '../types';
+import type { BenchmarkComparison, BenchmarkEngine, BenchmarkOrder } from '../types';
 
 
 export function useBenchmarkActions(api: Api) {
@@ -11,7 +11,8 @@ export function useBenchmarkActions(api: Api) {
         'What is the difference between LangChain and LangGraph?'
     );
 
-    const [reverseOrder, setReverseOrder] = useState(false);
+    const [engines, setEngines] = useState<BenchmarkEngine[]>(['custom', 'langchain', 'langgraph']);
+    const [order, setOrder] = useState<BenchmarkOrder>('normal');
 
     const [running, setRunning] = useState(false);
 
@@ -25,7 +26,7 @@ export function useBenchmarkActions(api: Api) {
 
         const text = question.trim();
 
-        if (running || text.length < 2 || text.length > 1000) {
+        if (running || engines.length < 2 || text.length < 2 || text.length > 1000) {
             return;
         }
 
@@ -47,7 +48,8 @@ export function useBenchmarkActions(api: Api) {
                     body: JSON.stringify({
                         question: text,
                         provider: 'ollama',
-                        reverse_order: reverseOrder,
+                        engines,
+                        order,
                     }),
                 }
             );
@@ -73,8 +75,10 @@ export function useBenchmarkActions(api: Api) {
     return {
         question,
         setQuestion,
-        reverseOrder,
-        setReverseOrder,
+        engines,
+        setEngines,
+        order,
+        setOrder,
         running,
         error,
         comparison,

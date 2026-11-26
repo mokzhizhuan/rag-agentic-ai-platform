@@ -6,9 +6,11 @@ import { ChatEntry } from './ChatEntry';
 import { ChatToolbar } from './ChatToolbar';
 
 export function ChatPage({ workspace }: { workspace: Workspace }) {
-  const { mode } = workspace;
+  const { mode, engine } = workspace;
 
-  const modeDescription = mode === 'auto'
+  const modeDescription = engine === 'langgraph' && mode === 'auto'
+    ? 'LangGraph uses rule-based routing between documents, calculator and general AI. Web search is disabled.'
+    : mode === 'auto'
     ? 'Auto chooses between general AI knowledge and your indexed documents. Web search is disabled; document citations appear when used.'
     : mode === 'rag'
       ? 'Answers use only authorized uploaded documents, with source citations.'

@@ -14,6 +14,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         mode, 
         provider, 
         question, 
+        setGraphExecution,
         setActiveId, 
         setBusy, 
         setChatFiles, 
@@ -43,6 +44,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setStreamSources([]);
         setStreamStatus('');
         setToolStatus('');
+        setGraphExecution({ route: null, nodes: [], error: '' });
         try {
             const result = await api(`/api/chat/conversations/${id}/`);
             setMessages(result.messages);
@@ -65,6 +67,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setStreamSources([]);
         setStreamStatus('Connecting...');
         setToolStatus('');
+        setGraphExecution({ route: null, nodes: [], error: '' });
         setQuestion('');
         let completed = false;
         try {
@@ -102,6 +105,12 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                 if (!dataLines.length)
                     return;
                 const payload = JSON.parse(dataLines.join('\n'));
+                if (event === 'graph_node')
+                    setGraphExecution(v => ({ ...v, nodes: [...v.nodes, payload] }));
+                if (event === 'graph_route')
+                    setGraphExecution(v => ({ ...v, route: payload.route }));
+                if (event === 'graph_tool_error')
+                    setGraphExecution(v => ({ ...v, error: payload.message }));
                 if (event === 'status')
                     setStreamStatus(payload.message || 'Working...');
                 if (event === 'tool')
@@ -158,6 +167,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         catch (e) {
             setError(String(e));
             setQuestion(text);
+            if (engine === 'langgraph') setGraphExecution(v => ({ ...v, error: String(e) }));
         }
         finally {
             setBusy(false);
@@ -175,6 +185,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         try {
             await api(`/api/chat/conversations/${id}/`, { method: 'DELETE' });
             if (activeId === id) {
+                setGraphExecution({ route: null, nodes: [], error: '' });
                 setActiveId(null);
                 setMessages([]);
             }

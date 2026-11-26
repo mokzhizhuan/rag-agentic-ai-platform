@@ -78,10 +78,13 @@ export type Artifact = {
     download_path: string;
     created_at: string;
 };
-export type BenchmarkEngine = 'custom' | 'langchain';
+export type BenchmarkEngine = AIEngine;
+export type BenchmarkOrder = 'normal' | 'reverse' | 'random';
 
 export type BenchmarkMetrics = {
-    retrieval_ms: number;
+    routing_ms?: number | null;
+    graph_nodes?: number | null;
+    retrieval_ms: number | null;
     first_token_ms: number | null;
     end_to_end_first_token_ms: number | null;
     generation_ms: number | null;
@@ -96,6 +99,7 @@ export type BenchmarkMetrics = {
 
 export type BenchmarkResult = {
     engine: BenchmarkEngine;
+    execution_path?: string[];
     provider: string;
     model: string;
     generation_performed: boolean;
@@ -109,4 +113,29 @@ export type BenchmarkComparison = {
     provider: string;
     execution_order: BenchmarkEngine[];
     results: BenchmarkResult[];
+};
+
+export type AIEngine =
+    'custom' | 'langchain' | 'langgraph';
+
+export type GraphRoute =
+    'knowledge_search' | 'calculator' | 'general';
+
+export type GraphNodeName =
+    'initialize' |
+    'router' |
+    'knowledge_search' |
+    'calculator' |
+    'general' |
+    'generate';
+
+export type GraphNodeEvent = {
+    node: GraphNodeName;
+    status: 'completed';
+};
+
+export type GraphExecution = {
+    route: GraphRoute | null;
+    nodes: GraphNodeEvent[];
+    error: string;
 };

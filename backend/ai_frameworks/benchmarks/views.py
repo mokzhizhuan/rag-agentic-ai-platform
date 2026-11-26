@@ -9,7 +9,7 @@ from rest_framework.decorators import (
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .runner import run_comparison
+from .runner import run_comparison, validate_selection, BENCHMARK_ENGINES
 
 
 logger = logging.getLogger(__name__)
@@ -70,6 +70,13 @@ def compare_frameworks(request):
             status=400,
         )
 
+    engines = request.data.get("engines", list(BENCHMARK_ENGINES))
+    order = request.data.get("order", "reverse" if reverse_order else "normal")
+    try:
+        validate_selection(engines, order)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+
     try:
 
         result = run_comparison(
@@ -77,6 +84,8 @@ def compare_frameworks(request):
             owner_sub=request.user.sub,
             provider=provider,
             reverse_order=reverse_order,
+            engines=engines,
+            order=order,
         )
 
         return Response(result)

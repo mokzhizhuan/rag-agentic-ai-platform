@@ -1,3 +1,4 @@
+import type { AIEngine } from '../../types';
 import type { Workspace } from '../../hooks/useWorkspace';
 export function ChatToolbar({ workspace }: {
     workspace: Workspace;
@@ -9,9 +10,10 @@ export function ChatToolbar({ workspace }: {
             <option value="openai">OpenAI · API</option>
           </select>
         </label>
-        <label>Framework <select value={engine} disabled={busy} onChange={e => setEngine(e.target.value as 'custom' | 'langchain')}>
+        <label>Framework <select value={engine} disabled={busy} onChange={e => setEngine(e.target.value as AIEngine)}>
             <option value="custom">Custom Python</option>
             <option value="langchain">LangChain</option>
+            <option value="langgraph">LangGraph</option>
           </select>
         </label>
         <label>Mode <select value={mode} disabled={busy} onChange={e => setMode(e.target.value as 'auto' | 'rag' | 'agent')}>

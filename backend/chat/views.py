@@ -7,6 +7,7 @@ class EventStreamRenderer(BaseRenderer):
     charset = 'utf-8'
     def render(self, data, accepted_media_type=None, renderer_context=None):
         return data
+from ai_frameworks.langgraph_agent.streaming import stream_graph_events
 from ai_frameworks.engine import (
     stream_with_engine,
     SUPPORTED_ENGINES,
@@ -251,191 +252,233 @@ def ask_stream(request):
             if document_followup and mode in ('auto', 'rag'):
                 yield _sse('status', {'stage': 'resolving', 'message': 'Resolving document follow-up...'} )
                 resolved_question = rewrite_followup(question, *prior_grounded, selected_provider)
-            chosen_tool = 'knowledge_search' if chat_files else 'general'
-            if mode == 'auto':
-                yield _sse('status', {'stage': 'routing', 'message': 'Choosing the best answer source...'})
-                chosen_tool = 'attachment_search' if chat_files else ('knowledge_search' if document_followup else plan_auto(question, selected_provider))
-                yield _sse('tool', {'name':chosen_tool, 'status':'selected'})
-            elif mode == 'rag':
-                # Standard RAG must search indexed documents, not default to general.
-                chosen_tool = 'knowledge_search' if not chat_files else 'attachment_search'
-                yield _sse('status', {'stage': 'searching', 'message': 'Searching knowledge base...'})
-            if mode == 'agent':
-                yield _sse('status', {'stage':'planning','message':'Selecting an agent tool...'})
-                chosen_tool = 'attachment_search' if chat_files else plan_tool(question, selected_provider)
-                yield _sse('tool', {'name':chosen_tool,'status':'started'})
-            web_results=[]
-            if mode == 'agent' and not chat_files and should_search(question, chosen_tool):
-                yield _sse('status', {'stage':'web_search','message':'Researching public sources...'} )
-                try:
-                    web_results=research(question)
-                    yield _sse('tool', {'name':'web_search','status':'completed','result_count':len(web_results)})
-                    yield _sse('web_sources', {'sources':web_results})
-                    chosen_tool='web_search'
-                except WebResearchError as exc:
-                    yield _sse('status', {'stage':'web_search','message':str(exc)+' Continuing without web results.'})
-                    if chosen_tool=='web_search':chosen_tool='general'
-            calc_result = None
-            provider, model = chat_settings(selected_provider)
-            passages = [dict(document_id=0, filename=f['filename'], page=None,
-                             chunk_index=i, text=f['text'], similarity=1.0,
-                             attachment=True, saved_file_id=f['saved_file_id']) for i, f in enumerate(chat_files)]
-            if chat_files:
-                yield _sse('status', {'stage':'attachments', 'message':f'Reading {len(chat_files)} attached file(s)...'})
-            if mode == 'agent' and chosen_tool == 'calculator':
-                import re
-                expression = re.sub(r'^\s*(calculate|compute|what is|evaluate)\s*:?\s*', '', question, flags=re.I).rstrip(' ?.')
-                try:
-                    calc_result = safe_calculate(expression)
-                except (ValueError, SyntaxError, ZeroDivisionError, OverflowError) as exc:
-                    yield _sse('error', {'detail':'Calculator accepts arithmetic expressions only (example: Calculate 12 * 7).'})
+            if selected_engine == 'langgraph':
+                history, conversation_summary = conversation_context(c)
+                if chat_files or (document_followup and mode in ('auto', 'rag')):
+                    history = []
+                if chat_files:
+                    conversation_summary = ''
+                extra_context = memory_system_context(owner_sub, question, conversation_summary,
+                                                      use_personal=(mode != 'rag' and not chat_files))
+                attachment_passages = [dict(document_id=0, filename=f['filename'], page=None,
+                    chunk_index=i, text=f['text'], similarity=1.0, attachment=True,
+                    saved_file_id=f['saved_file_id']) for i, f in enumerate(chat_files)]
+                graph_question = resolved_question if document_followup and mode in ('auto', 'rag') else question
+                if not 2 <= len(graph_question.strip()) <= 1500:
+                    graph_question = question
+                sources, answer, route = [], '', None
+                _, model = chat_settings(selected_provider)
+                yield _sse('status', {'stage': 'graph', 'message': 'Executing LangGraph...'})
+                for event in stream_graph_events(graph_question, owner_sub, selected_provider, mode,
+                        history=history, memory_context=extra_context, attachment_passages=attachment_passages,
+                        force_knowledge=document_followup and mode in ('auto', 'rag')):
+                    kind, payload = event['type'], event['payload']
+                    if kind == 'graph_sources':
+                        sources = [{**{k: p[k] for k in ('document_id', 'filename', 'page', 'chunk_index', 'similarity')},
+                            'excerpt': p['text'][:700], 'attachment': bool(p.get('attachment')),
+                            'saved_file_id': p.get('saved_file_id')} for p in payload['sources']]
+                        yield _sse('sources', {'sources': sources})
+                    elif kind == 'graph_route':
+                        route = payload['route']
+                        yield _sse(kind, payload)
+                        yield _sse('tool', {'name': route, 'status': 'selected'})
+                    elif kind == 'graph_answer':
+                        answer = payload['answer'].strip()
+                    else:
+                        yield _sse(kind, payload)
+                if not answer:
+                    yield _sse('error', {'detail': 'AI provider returned an empty answer'})
                     return
-            elif chosen_tool == 'knowledge_search' and not chat_files:
-                yield _sse('status', {'stage': 'searching', 'message': 'Searching knowledge base...'})
-                ep, em = config()
+                if route == 'calculator':
+                    model = 'calculator'
+                elif route == 'knowledge_search' and not sources:
+                    model = 'retrieval-only'
+            else:
+                chosen_tool = 'knowledge_search' if chat_files else 'general'
+                if mode == 'auto':
+                    yield _sse('status', {'stage': 'routing', 'message': 'Choosing the best answer source...'})
+                    chosen_tool = 'attachment_search' if chat_files else ('knowledge_search' if document_followup else plan_auto(question, selected_provider))
+                    yield _sse('tool', {'name':chosen_tool, 'status':'selected'})
+                elif mode == 'rag':
+                    # Standard RAG must search indexed documents, not default to general.
+                    chosen_tool = 'knowledge_search' if not chat_files else 'attachment_search'
+                    yield _sse('status', {'stage': 'searching', 'message': 'Searching knowledge base...'})
+                if mode == 'agent':
+                    yield _sse('status', {'stage':'planning','message':'Selecting an agent tool...'})
+                    chosen_tool = 'attachment_search' if chat_files else plan_tool(question, selected_provider)
+                    yield _sse('tool', {'name':chosen_tool,'status':'started'})
+                web_results=[]
+                if mode == 'agent' and not chat_files and should_search(question, chosen_tool):
+                    yield _sse('status', {'stage':'web_search','message':'Researching public sources...'} )
+                    try:
+                        web_results=research(question)
+                        yield _sse('tool', {'name':'web_search','status':'completed','result_count':len(web_results)})
+                        yield _sse('web_sources', {'sources':web_results})
+                        chosen_tool='web_search'
+                    except WebResearchError as exc:
+                        yield _sse('status', {'stage':'web_search','message':str(exc)+' Continuing without web results.'})
+                        if chosen_tool=='web_search':chosen_tool='general'
+                calc_result = None
                 provider, model = chat_settings(selected_provider)
-                base = KnowledgeChunk.objects.filter(
-                    document__owner_sub=owner_sub, document__status='ready',
-                    document__embedding_provider=ep, document__embedding_model=em,
-                )
-                if not base.exists():
-                    if mode == 'auto':
-                        chosen_tool = 'general'
-                        yield _sse('status', {'stage': 'routing', 'message': 'No indexed documents; using general AI knowledge.'})
-                    else:
-                        yield _sse('error', {'detail': 'No indexed documents for the configured embedding model. Upload a document first.'})
+                passages = [dict(document_id=0, filename=f['filename'], page=None,
+                                 chunk_index=i, text=f['text'], similarity=1.0,
+                                 attachment=True, saved_file_id=f['saved_file_id']) for i, f in enumerate(chat_files)]
+                if chat_files:
+                    yield _sse('status', {'stage':'attachments', 'message':f'Reading {len(chat_files)} attached file(s)...'})
+                if mode == 'agent' and chosen_tool == 'calculator':
+                    import re
+                    expression = re.sub(r'^\s*(calculate|compute|what is|evaluate)\s*:?\s*', '', question, flags=re.I).rstrip(' ?.')
+                    try:
+                        calc_result = safe_calculate(expression)
+                    except (ValueError, SyntaxError, ZeroDivisionError, OverflowError) as exc:
+                        yield _sse('error', {'detail':'Calculator accepts arithmetic expressions only (example: Calculate 12 * 7).'})
                         return
+                elif chosen_tool == 'knowledge_search' and not chat_files:
+                    yield _sse('status', {'stage': 'searching', 'message': 'Searching knowledge base...'})
+                    ep, em = config()
+                    provider, model = chat_settings(selected_provider)
+                    base = KnowledgeChunk.objects.filter(
+                        document__owner_sub=owner_sub, document__status='ready',
+                        document__embedding_provider=ep, document__embedding_model=em,
+                    )
+                    if not base.exists():
+                        if mode == 'auto':
+                            chosen_tool = 'general'
+                            yield _sse('status', {'stage': 'routing', 'message': 'No indexed documents; using general AI knowledge.'})
+                        else:
+                            yield _sse('error', {'detail': 'No indexed documents for the configured embedding model. Upload a document first.'})
+                            return
                 
-                if chosen_tool == 'knowledge_search':
+                    if chosen_tool == 'knowledge_search':
 
-                    if selected_engine == 'langchain':
+                        if selected_engine == 'langchain':
 
-                        yield _sse('status', {
-                            'stage': 'searching',
-                            'message':
-                                'Searching with LangChain...'
-                        })
+                            yield _sse('status', {
+                                'stage': 'searching',
+                                'message':
+                                    'Searching with LangChain...'
+                            })
 
-                        passages = langchain_retrieve_passages(
-                            resolved_question,
-                            owner_sub
-                        )
+                            passages = langchain_retrieve_passages(
+                                resolved_question,
+                                owner_sub
+                            )
 
-                    else:
+                        else:
 
-                        vector = embed(
-                            [resolved_question]
-                        )[0]
+                            vector = embed(
+                                [resolved_question]
+                            )[0]
 
-                        chunks = list(
-                            base.select_related('document')
-                            .annotate(
-                                distance=CosineDistance(
-                                    'embedding',
-                                    vector
+                            chunks = list(
+                                base.select_related('document')
+                                .annotate(
+                                    distance=CosineDistance(
+                                        'embedding',
+                                        vector
+                                    )
+                                )
+                                .order_by('distance', 'pk')[
+                                    :int(os.getenv('RAG_TOP_K', '2'))
+                                ]
+                            )
+
+                            threshold = float(
+                                os.getenv(
+                                    'RAG_MIN_SIMILARITY',
+                                    '0.15'
                                 )
                             )
-                            .order_by('distance', 'pk')[
-                                :int(os.getenv('RAG_TOP_K', '2'))
-                            ]
-                        )
 
-                        threshold = float(
-                            os.getenv(
-                                'RAG_MIN_SIMILARITY',
-                                '0.15'
-                            )
-                        )
+                            passages = []
 
-                        passages = []
+                            for ch in chunks:
 
-                        for ch in chunks:
+                                similarity = 1 - float(
+                                    ch.distance
+                                )
 
-                            similarity = 1 - float(
-                                ch.distance
-                            )
+                                if similarity >= threshold:
 
-                            if similarity >= threshold:
-
-                                passages.append({
-                                    'document_id': ch.document_id,
-                                    'filename': ch.document.filename,
-                                    'page': ch.page,
-                                    'chunk_index': ch.index,
-                                    'text': ch.text,
-                                    'similarity': round(
-                                        similarity, 4
-                                    ),
-                                })
-            if mode == 'auto' and chosen_tool == 'knowledge_search' and not passages:
-                chosen_tool = 'general'
-                yield _sse('status', {'stage':'routing','message':'No relevant passages; answering from general AI knowledge.'})
-            if mode == 'agent':
-                yield _sse('tool', {'name':chosen_tool,'status':'completed'})
-            sources = [{**{k: p[k] for k in ('document_id', 'filename', 'page', 'chunk_index', 'similarity')},
-                        'excerpt': p['text'][:700], 'attachment': bool(p.get('attachment')), 'saved_file_id': p.get('saved_file_id')} for p in passages]
-            yield _sse('sources', {'sources': sources})
-            # A newly attached file is the authoritative input for this request.
-            # Old turns may refer to different filenames and must not contaminate analysis.
-            history, conversation_summary = conversation_context(c)
-            # The current attachment is authoritative: don't mix preceding file discussions.
-            if chat_files:
-                history, conversation_summary = [], ''
-            extra_context = memory_system_context(owner_sub, question, conversation_summary,
-                                                  use_personal=(mode != 'rag' and not chat_files))
-            if web_results:
-                extra_context += '\n' + web_context(web_results)
-            answer = ''
-            if calc_result is not None:
-                answer = f'{calc_result:g}' if isinstance(calc_result, float) else str(calc_result)
-                model = 'calculator'
-                yield _sse('token', {'text':answer})
-            elif passages:
-                yield _sse('status', {'stage': 'generating', 'message': 'Generating answer...'})
-                # For resolved document follow-ups, the standalone question is
-                # authoritative. Prior assistant answers must not overshadow
-                # the new requested attribute.
-                generation_question = resolved_question if document_followup and mode in ('auto', 'rag') else question
-                generation_history = [] if document_followup and mode in ('auto', 'rag') else history
-                for token in stream_with_engine(
-                    generation_question,
-                    passages,
-                    generation_history,
-                    provider_override=selected_provider,
-                    memory_context=extra_context,
-                    engine=selected_engine,
-                ):
-                    answer += token
-                    yield _sse('token', {'text': token})
-                answer = answer.strip()
-                if not answer:
-                    yield _sse('error', {'detail': 'AI provider returned an empty answer'})
-                    return
-            elif (mode == 'auto' and chosen_tool == 'general') or (mode == 'agent' and chosen_tool in ('general','web_search')):
-                yield _sse('status', {'stage':'generating','message':'Answering using available research and model knowledge...' if web_results else 'Answering from model knowledge (no web search)...'})
-                for token in stream_with_engine(
-                    question,
-                    [],
-                    history,
-                    provider_override=selected_provider,
-                    system_override=GENERAL_PROMPT,
-                    memory_context=extra_context,
-                    engine=selected_engine,
-                ):
-                    answer += token
-                    yield _sse('token', {'text': token})
-                answer = answer.strip()
-                if not answer:
-                    yield _sse('error', {'detail': 'AI provider returned an empty answer'})
-                    return
-            else:
-                answer = 'I could not find enough information in your uploaded documents to answer that.'
-                model = 'retrieval-only'
-                yield _sse('token', {'text': answer})
-            if web_results and answer.strip():
-                footer='\n\nWeb sources:\n'+'\n'.join(f'- {r["title"]}: {r["url"]}' for r in web_results)
-                answer += footer
-                yield _sse('token', {'text':footer})
+                                    passages.append({
+                                        'document_id': ch.document_id,
+                                        'filename': ch.document.filename,
+                                        'page': ch.page,
+                                        'chunk_index': ch.index,
+                                        'text': ch.text,
+                                        'similarity': round(
+                                            similarity, 4
+                                        ),
+                                    })
+                if mode == 'auto' and chosen_tool == 'knowledge_search' and not passages:
+                    chosen_tool = 'general'
+                    yield _sse('status', {'stage':'routing','message':'No relevant passages; answering from general AI knowledge.'})
+                if mode == 'agent':
+                    yield _sse('tool', {'name':chosen_tool,'status':'completed'})
+                sources = [{**{k: p[k] for k in ('document_id', 'filename', 'page', 'chunk_index', 'similarity')},
+                            'excerpt': p['text'][:700], 'attachment': bool(p.get('attachment')), 'saved_file_id': p.get('saved_file_id')} for p in passages]
+                yield _sse('sources', {'sources': sources})
+                # A newly attached file is the authoritative input for this request.
+                # Old turns may refer to different filenames and must not contaminate analysis.
+                history, conversation_summary = conversation_context(c)
+                # The current attachment is authoritative: don't mix preceding file discussions.
+                if chat_files:
+                    history, conversation_summary = [], ''
+                extra_context = memory_system_context(owner_sub, question, conversation_summary,
+                                                      use_personal=(mode != 'rag' and not chat_files))
+                if web_results:
+                    extra_context += '\n' + web_context(web_results)
+                answer = ''
+                if calc_result is not None:
+                    answer = f'{calc_result:g}' if isinstance(calc_result, float) else str(calc_result)
+                    model = 'calculator'
+                    yield _sse('token', {'text':answer})
+                elif passages:
+                    yield _sse('status', {'stage': 'generating', 'message': 'Generating answer...'})
+                    # For resolved document follow-ups, the standalone question is
+                    # authoritative. Prior assistant answers must not overshadow
+                    # the new requested attribute.
+                    generation_question = resolved_question if document_followup and mode in ('auto', 'rag') else question
+                    generation_history = [] if document_followup and mode in ('auto', 'rag') else history
+                    for token in stream_with_engine(
+                        generation_question,
+                        passages,
+                        generation_history,
+                        provider_override=selected_provider,
+                        memory_context=extra_context,
+                        engine=selected_engine,
+                    ):
+                        answer += token
+                        yield _sse('token', {'text': token})
+                    answer = answer.strip()
+                    if not answer:
+                        yield _sse('error', {'detail': 'AI provider returned an empty answer'})
+                        return
+                elif (mode == 'auto' and chosen_tool == 'general') or (mode == 'agent' and chosen_tool in ('general','web_search')):
+                    yield _sse('status', {'stage':'generating','message':'Answering using available research and model knowledge...' if web_results else 'Answering from model knowledge (no web search)...'})
+                    for token in stream_with_engine(
+                        question,
+                        [],
+                        history,
+                        provider_override=selected_provider,
+                        system_override=GENERAL_PROMPT,
+                        memory_context=extra_context,
+                        engine=selected_engine,
+                    ):
+                        answer += token
+                        yield _sse('token', {'text': token})
+                    answer = answer.strip()
+                    if not answer:
+                        yield _sse('error', {'detail': 'AI provider returned an empty answer'})
+                        return
+                else:
+                    answer = 'I could not find enough information in your uploaded documents to answer that.'
+                    model = 'retrieval-only'
+                    yield _sse('token', {'text': answer})
+                if web_results and answer.strip():
+                    footer='\n\nWeb sources:\n'+'\n'.join(f'- {r["title"]}: {r["url"]}' for r in web_results)
+                    answer += footer
+                    yield _sse('token', {'text':footer})
             # Save only after complete generation.
             with transaction.atomic():
                 if c is None:

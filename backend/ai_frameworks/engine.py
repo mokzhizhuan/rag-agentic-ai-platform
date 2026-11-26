@@ -12,6 +12,7 @@ from .langchain_chains import stream_with_chain
 SUPPORTED_ENGINES = (
     "custom",
     "langchain",
+    "langgraph",
 )
 
 
@@ -45,7 +46,10 @@ def stream_with_engine(
         )
 
         return
-
+    if engine == "langgraph":
+        raise ChatProviderError(
+            "LangGraph must use the graph execution pipeline."
+        )
     # LangChain LCEL pipeline.
     try:
 

@@ -3,6 +3,19 @@ export function PipelinePanel({ workspace }: {
     workspace: Workspace;
 }) {
     const { engine, provider } = workspace;
+    if (engine === 'langgraph') return (
+        <div className="ai-pipeline-panel">
+            <div className="ai-pipeline-title">Selected AI Pipeline · LangGraph</div>
+            <div className="ai-pipeline-grid">
+                <div><small>Framework</small><strong>LangGraph StateGraph</strong></div>
+                <div><small>Generation provider</small><strong>{provider === 'ollama' ? 'Ollama' : 'OpenAI'}</strong></div>
+                <div><small>Knowledge retriever</small><strong>LangChain BaseRetriever</strong></div>
+                <div><small>Vector database</small><strong>PostgreSQL + pgvector</strong></div>
+            </div>
+            <div className="ai-pipeline-flow"><span>Initialize</span><b>→</b><span>Router</span><b>→</b><span>Selected tool</span><b>→</b><span>Finalize</span></div>
+            <small className="ai-pipeline-note">Rule-based routing; only the selected branch runs.</small>
+        </div>
+    );
     return (<div className="ai-pipeline-panel">
 
           <div className="ai-pipeline-title">

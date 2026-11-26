@@ -8,6 +8,7 @@ export function ConversationSidebar({ workspace }: {
         conversations, 
         removeChat, 
         selectConversation, 
+        setGraphExecution,
         setActiveId, 
         setChatFiles, 
         setError, 
@@ -21,7 +22,7 @@ export function ConversationSidebar({ workspace }: {
     return (<aside className="sidebar">
         <div className="action">
           <h3>Conversations</h3>
-          <button disabled={busy} onClick={() => { setActiveId(null); setMessages([]); setChatFiles([]); setStreamSources([]); setStreamStatus(''); setToolStatus(''); setStreamText(''); setPendingQuestion(''); setError(''); }}>+ New</button>
+          <button disabled={busy} onClick={() => { setGraphExecution({ route: null, nodes: [], error: '' }); setActiveId(null); setMessages([]); setChatFiles([]); setStreamSources([]); setStreamStatus(''); setToolStatus(''); setStreamText(''); setPendingQuestion(''); setError(''); }}>+ New</button>
         </div>
       {conversations.map(c => <div className={`chat-row ${activeId === c.id ? 'active' : ''}`} key={c.id}>
           <button className="chat-link" disabled={busy} onClick={() => void selectConversation(c.id)}>{c.title}</button>

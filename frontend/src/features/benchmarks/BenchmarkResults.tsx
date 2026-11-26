@@ -1,20 +1,8 @@
+import type { BenchmarkComparison, BenchmarkMetrics } from '../../types';
+import { engineLabels } from './BenchmarkFrameworkSelector';
 
-import type {
-    BenchmarkComparison,
-    BenchmarkMetrics,
-} from '../../types';
-
-
-type Props = {
-    comparison: BenchmarkComparison;
-};
-
-
-const metricRows: {
-    key: keyof BenchmarkMetrics;
-    label: string;
-    unit?: string;
-}[] = [
+const metricRows: { key: keyof BenchmarkMetrics; label: string; unit?: string }[] = [
+    { key: 'routing_ms', label: 'Routing node latency', unit: 'ms' },
     { key: 'retrieval_ms', label: 'Retrieval latency', unit: 'ms' },
     { key: 'first_token_ms', label: 'First token latency', unit: 'ms' },
     { key: 'end_to_end_first_token_ms', label: 'End-to-end first token', unit: 'ms' },
@@ -26,286 +14,62 @@ const metricRows: {
     { key: 'answer_characters', label: 'Answer characters' },
     { key: 'valid_citations', label: 'Valid inline citations' },
     { key: 'invalid_citations', label: 'Invalid inline citations' },
+    { key: 'graph_nodes', label: 'Completed graph nodes' },
 ];
 
-
-function formatMetric(
-    value: number | null | undefined,
-    unit?: string,
-) {
-    if (value === null || value === undefined) {
-        return 'N/A';
-    }
-
-    if (unit === 'ms') {
-        return `${value.toFixed(2)} ms`;
-    }
-
-    return String(value);
+function formatMetric(value: number | null | undefined, unit?: string) {
+    return value == null ? 'N/A' : unit === 'ms' ? `${value.toFixed(2)} ms` : String(value);
 }
 
-
-export function BenchmarkResults({ comparison }: Props) {
-
-    const custom = comparison.results.find(
-        result => result.engine === 'custom'
-    );
-
-    const langchain = comparison.results.find(
-        result => result.engine === 'langchain'
-    );
-
-    if (!custom || !langchain) {
-        return <p>Incomplete benchmark results.</p>;
-    }
-
-    const customTotal = custom.metrics.total_ms;
-    const langchainTotal = langchain.metrics.total_ms;
-
-    const maxLatency = Math.max(
-        customTotal,
-        langchainTotal,
-        1,
-    );
-
-    const change = customTotal > 0
-        ? ((langchainTotal - customTotal) / customTotal) * 100
-        : null;
-
-    const comparable =
-        custom.generation_performed &&
-        langchain.generation_performed;
-
-
-    return (
-        <>
-
-            {/* Performance summary */}
-            <article className="benchmark-card">
-
-                <h3>Performance overview</h3>
-
-                <div className="benchmark-summary-grid">
-
-                    <div className="benchmark-stat">
-                        <small>Custom Python</small>
-
-                        <strong>
-                            {(customTotal / 1000).toFixed(2)} s
-                        </strong>
-
-                        <small>{custom.model}</small>
-                    </div>
-
-                    <div className="benchmark-stat">
-                        <small>LangChain</small>
-
-                        <strong>
-                            {(langchainTotal / 1000).toFixed(2)} s
-                        </strong>
-
-                        <small>{langchain.model}</small>
-                    </div>
-
-                    <div className="benchmark-stat">
-                        <small>LangChain latency change</small>
-
-                        <strong>
-                            {comparable && change !== null
-                                ? `${change > 0 ? '+' : ''}${change.toFixed(2)}%`
-                                : 'N/A'}
-                        </strong>
-
-                        <small>This run only</small>
-                    </div>
-
-                </div>
-
-
-                {/* Latency bars */}
-                {comparison.results.map(result => (
-
-                    <div
-                        className="benchmark-bar-row"
-                        key={result.engine}
-                    >
-
-                        <div className="benchmark-bar-label">
-
-                            <strong>
-                                {result.engine === 'custom'
-                                    ? 'Custom Python'
-                                    : 'LangChain'}
-                            </strong>
-
-                            <span>
-                                {(result.metrics.total_ms / 1000).toFixed(2)} s
-                            </span>
-
-                        </div>
-
-                        <div className="benchmark-bar-track">
-
-                            <div
-                                className={`benchmark-bar ${result.engine}`}
-                                style={{
-                                    width: `${result.metrics.total_ms / maxLatency * 100}%`
-                                }}
-                            />
-
-                        </div>
-
-                    </div>
-
-                ))}
-
-
-                <p className="muted">
-                    Execution order: {
-                        comparison.execution_order
-                            .map(engine =>
-                                engine === 'custom'
-                                    ? 'Custom Python'
-                                    : 'LangChain'
-                            )
-                            .join(' → ')
-                    }
-                </p>
-
-                <p className="muted">
-                    Results may be affected by model warm-up,
-                    caching and generation settings.
-                </p>
-
-                {!comparable && (
-                    <p className="muted">
-                        At least one engine did not perform generation.
-                        End-to-end generation speed cannot be compared.
-                    </p>
-                )}
-
-            </article>
-
-
-            {/* Detailed metrics */}
-            <article className="benchmark-card">
-
-                <h3>Detailed performance metrics</h3>
-
-                <div className="benchmark-table-wrapper">
-
-                    <table className="benchmark-table">
-
-                        <thead>
-                            <tr>
-                                <th>Metric</th>
-                                <th>Custom Python</th>
-                                <th>LangChain</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            {metricRows.map(metric => (
-
-                                <tr key={metric.key}>
-
-                                    <td>{metric.label}</td>
-
-                                    <td>
-                                        {formatMetric(
-                                            custom.metrics[metric.key],
-                                            metric.unit
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        {formatMetric(
-                                            langchain.metrics[metric.key],
-                                            metric.unit
-                                        )}
-                                    </td>
-
-                                </tr>
-
-                            ))}
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            </article>
-
-
-            {/* Answer comparison */}
-            <article className="benchmark-card">
-
-                <h3>Generated answer comparison</h3>
-
-                <div className="benchmark-answer-grid">
-
-                    {[custom, langchain].map(result => (
-
-                        <div
-                            className="benchmark-answer"
-                            key={result.engine}
-                        >
-
-                            <h4>
-                                {result.engine === 'custom'
-                                    ? 'Custom Python'
-                                    : 'LangChain'}
-                            </h4>
-
-                            <small className="muted">
-                                {result.provider} · {result.model}
-                            </small>
-
-                            <p className="benchmark-answer-text">
-                                {result.answer}
-                            </p>
-
-                            <details className="benchmark-sources">
-
-                                <summary>
-                                    Sources ({result.sources.length})
-                                </summary>
-
-                                {result.sources.map((source, index) => (
-
-                                    <div
-                                        className="benchmark-source"
-                                        key={`${source.document_id}-${source.chunk_index}`}
-                                    >
-
-                                        <strong>
-                                            [{index + 1}] {source.filename}
-                                        </strong>
-
-                                        <small>
-                                            Chunk {source.chunk_index}
-                                            {' · '}
-                                            Similarity: {source.similarity}
-                                        </small>
-
-                                        <p>{source.excerpt}</p>
-
-                                    </div>
-
-                                ))}
-
-                            </details>
-
-                        </div>
-
-                    ))}
-
-                </div>
-
-            </article>
-
-        </>
-    );
+export function BenchmarkResults({ comparison }: { comparison: BenchmarkComparison }) {
+    const results = comparison.results;
+    if (results.length < 2) return <p>Incomplete benchmark results.</p>;
+    const maxLatency = Math.max(1, ...results.map(r => r.metrics.total_ms));
+    const comparable = results.every(r => r.generation_performed);
+    const baseline = results.find(r => r.engine === 'custom') ?? results[0];
+    return <>
+        <article className="benchmark-card">
+            <h3>Performance overview</h3>
+            <div className="benchmark-summary-grid">
+                {results.map(r => <div className="benchmark-stat" key={r.engine}>
+                    <small>{engineLabels[r.engine]}</small>
+                    <strong>{(r.metrics.total_ms / 1000).toFixed(2)} s</strong>
+                    <small>{r.model} · {r.generation_performed ? 'Generated answer' : 'No generation'}</small>
+                    {comparable && baseline.metrics.total_ms > 0 && <small>
+                        {r.engine === baseline.engine ? 'Baseline' : `${((r.metrics.total_ms / baseline.metrics.total_ms - 1) * 100).toFixed(2)}% vs ${engineLabels[baseline.engine]}`}
+                    </small>}
+                </div>)}
+            </div>
+            {results.map(r => <div className="benchmark-bar-row" key={r.engine}>
+                <div className="benchmark-bar-label"><strong>{engineLabels[r.engine]}</strong><span>{(r.metrics.total_ms / 1000).toFixed(2)} s</span></div>
+                <div className="benchmark-bar-track"><div className={`benchmark-bar ${r.engine}`} style={{ width: `${r.metrics.total_ms / maxLatency * 100}%` }} /></div>
+            </div>)}
+            <p className="muted">Execution order: {comparison.execution_order.map(e => engineLabels[e]).join(' → ')}</p>
+            <p className="muted">One run only. Model warm-up, caching, output length and generation settings can affect latency.</p>
+            {!comparable && <p className="muted">At least one engine skipped generation; end-to-end generation speeds are not comparable.</p>}
+        </article>
+        <article className="benchmark-card">
+            <h3>Detailed performance metrics</h3>
+            <div className="benchmark-table-wrapper"><table className="benchmark-table">
+                <thead><tr><th>Metric</th>{results.map(r => <th key={r.engine}>{engineLabels[r.engine]}</th>)}</tr></thead>
+                <tbody>{metricRows.map(m => <tr key={m.key}><td>{m.label}</td>{results.map(r => <td key={r.engine}>{formatMetric(r.metrics[m.key], m.unit)}</td>)}</tr>)}</tbody>
+            </table></div>
+            <p className="muted">Graph node timings exclude scheduling gaps; total latency includes them. First token means first nonempty text chunk.</p>
+        </article>
+        <article className="benchmark-card">
+            <h3>Generated answer comparison</h3>
+            <div className="benchmark-answer-grid dynamic">
+                {results.map(r => <div className="benchmark-answer" key={r.engine}>
+                    <h4>{engineLabels[r.engine]}</h4><small className="muted">{r.provider} · {r.model}</small>
+                    {r.execution_path && <p className="muted">Execution path: {r.execution_path.join(' → ')}</p>}
+                    <p className="benchmark-answer-text">{r.answer}</p>
+                    <details className="benchmark-sources"><summary>Sources ({r.sources.length})</summary>
+                        {r.sources.map((s, i) => <div className="benchmark-source" key={`${s.document_id}-${s.chunk_index}-${i}`}>
+                            <strong>[{i + 1}] {s.filename}</strong><small>Chunk {s.chunk_index} · Similarity: {s.similarity}</small><p>{s.excerpt}</p>
+                        </div>)}
+                    </details>
+                </div>)}
+            </div>
+        </article>
+    </>;
 }

@@ -1,0 +1,13 @@
+.agent-workflow-panel { background:#172334; border:1px solid #334155; border-radius:8px; padding:14px; margin-bottom:12px; color:#e2e8f0; }
+.agent-workflow-heading,.agent-workflow-node { display:flex; align-items:center; gap:10px; }
+.agent-workflow-heading { justify-content:space-between; margin-bottom:12px; }
+.agent-workflow-heading small,.agent-workflow-node small { color:#94a3b8; }
+.agent-workflow-nodes { display:flex; flex-direction:column; gap:7px; }
+.agent-workflow-node { padding:9px 12px; background:#111827; border:1px solid #334155; border-radius:6px; font-size:12px; }
+.agent-workflow-node small { margin-left:auto; }
+.agent-node-indicator { color:#64748b; }
+.agent-workflow-node.completed { border-color:#257f68; }
+.agent-workflow-node.completed .agent-node-indicator,.agent-workflow-node.completed small { color:#4ade80; }
+.agent-workflow-route { margin-top:12px; color:#93c5fd; font-size:12px; }
+.agent-workflow-path { margin-top:8px; padding:8px; background:#0d1420; border-radius:5px; color:#94a3b8; font-size:11px; overflow-wrap:anywhere; }
+.agent-workflow-error { color:#fda4af; font-size:12px; }
