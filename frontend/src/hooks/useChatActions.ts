@@ -229,5 +229,11 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             setError(String(e));
         }
     }
-    return { selectConversation, send, removeChat, changeMemoryMode, saveMemory, deleteMemory };
+    async function fetchGraphCheckpoints(id: number) {
+        return api(`/api/chat/conversations/${id}/checkpoints/`);
+    }
+    async function resetGraphCheckpoints(id: number) {
+        await api(`/api/chat/conversations/${id}/checkpoints/`, { method: 'DELETE' });
+    }
+    return { selectConversation, send, removeChat, changeMemoryMode, saveMemory, deleteMemory, fetchGraphCheckpoints, resetGraphCheckpoints };
 }

@@ -23,3 +23,5 @@ langchain-core==1.8.4
 langchain-ollama==1.2.0
 langchain-openai==1.8.5
 langchain-text-splitters
+langgraph-checkpoint-postgres==3.2.1
+psycopg-pool==3.3.3

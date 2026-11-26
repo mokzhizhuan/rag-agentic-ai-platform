@@ -8,6 +8,9 @@ class EventStreamRenderer(BaseRenderer):
     def render(self, data, accepted_media_type=None, renderer_context=None):
         return data
 from ai_frameworks.langgraph_agent.streaming import stream_graph_events
+from ai_frameworks.langgraph_agent.persistence.checkpoints import (
+    locked_thread, delete_checkpoints, inspect_checkpoints, ThreadBusy,
+)
 from ai_frameworks.engine import (
     stream_with_engine,
     SUPPORTED_ENGINES,
@@ -42,9 +45,31 @@ def conversations(request):
 def conversation_detail(request,pk):
     c=get_object_or_404(Conversation,pk=pk,owner_sub=request.user.sub)
     if request.method=='DELETE':
-        c.delete()
+        try:
+            with locked_thread(request.user.sub, pk) as thread_id:
+                c=get_object_or_404(Conversation,pk=pk,owner_sub=request.user.sub)
+                delete_checkpoints(thread_id)
+                c.delete()
+        except ThreadBusy as exc:
+            return Response({'detail':str(exc)},status=409)
         return Response(status=204)
     return Response({'conversation':serialize_conversation(c),'messages':[serialize_message(m) for m in c.messages.all()[:200]]})
+
+@api_view(['GET', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def graph_checkpoints(request, pk):
+    owner_sub = request.user.sub
+    get_object_or_404(Conversation, pk=pk, owner_sub=owner_sub)
+    try:
+        with locked_thread(owner_sub, pk) as thread_id:
+            get_object_or_404(Conversation, pk=pk, owner_sub=owner_sub)
+            if request.method == 'DELETE':
+                delete_checkpoints(thread_id)
+                return Response(status=204)
+            return Response(inspect_checkpoints(thread_id))
+    except ThreadBusy as exc:
+        return Response({'detail': str(exc)}, status=409)
+
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -237,7 +262,7 @@ def ask_stream(request):
     if cid is not None:
         conversation_id = get_object_or_404(Conversation, pk=cid, owner_sub=owner_sub).pk
     # Do not use request inside the lazy generator; it runs after the view returns.
-    def events():
+    def execute_events(c, thread_id=None):
         try:
             stream_log.info(
                 "AI engine=%s provider=%s mode=%s",
@@ -245,7 +270,6 @@ def ask_stream(request):
                 selected_provider,
                 mode,
             )
-            c = Conversation.objects.filter(pk=conversation_id, owner_sub=owner_sub).first() if conversation_id else None
             prior_grounded = _contextual_document_question(question, c) if not chat_files else None
             document_followup = prior_grounded is not None
             resolved_question = question
@@ -271,7 +295,7 @@ def ask_stream(request):
                 yield _sse('status', {'stage': 'graph', 'message': 'Executing LangGraph...'})
                 for event in stream_graph_events(graph_question, owner_sub, selected_provider, mode,
                         history=history, memory_context=extra_context, attachment_passages=attachment_passages,
-                        force_knowledge=document_followup and mode in ('auto', 'rag')):
+                        force_knowledge=document_followup and mode in ('auto', 'rag'), thread_id=thread_id):
                     kind, payload = event['type'], event['payload']
                     if kind == 'graph_sources':
                         sources = [{**{k: p[k] for k in ('document_id', 'filename', 'page', 'chunk_index', 'similarity')},
@@ -507,6 +531,40 @@ def ask_stream(request):
         except Exception:
             stream_log.exception('RAG stream failed')
             yield _sse('error', {'detail': 'Streaming failed on the server. Check docker compose logs --tail=100 backend for the exact exception.'})
+
+    def events():
+        new_graph_conversation = False
+        c = None
+        try:
+            if conversation_id is None and selected_engine != 'langgraph':
+                yield from execute_events(None)
+                return
+            if conversation_id is None:
+                c = Conversation.objects.create(owner_sub=owner_sub, title=question[:120])
+                new_graph_conversation = True
+                pk = c.pk
+            else:
+                pk = conversation_id
+            with locked_thread(owner_sub, pk) as thread_id:
+                c = Conversation.objects.filter(pk=pk, owner_sub=owner_sub).first()
+                if c is None:
+                    yield _sse('error', {'detail': 'Conversation no longer exists.'})
+                    return
+                try:
+                    yield from execute_events(c, thread_id if selected_engine == 'langgraph' else None)
+                finally:
+                    # Preserve existing save-on-success semantics for new graph chats.
+                    # Existing conversations may retain incomplete workflow metadata.
+                    if new_graph_conversation and not c.messages.exists():
+                        delete_checkpoints(thread_id)
+                        c.delete()
+        except GeneratorExit:
+            raise
+        except ThreadBusy as exc:
+            yield _sse('error', {'detail': str(exc)})
+        except Exception:
+            stream_log.exception('Chat checkpoint lifecycle failed')
+            yield _sse('error', {'detail': 'Chat persistence failed. Check backend logs.'})
 
     result = StreamingHttpResponse(events(), content_type='text/event-stream; charset=utf-8')
     result['Cache-Control'] = 'no-cache, no-transform'

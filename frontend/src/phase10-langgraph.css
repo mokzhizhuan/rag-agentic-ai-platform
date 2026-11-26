@@ -11,3 +11,11 @@
 .agent-workflow-route { margin-top:12px; color:#93c5fd; font-size:12px; }
 .agent-workflow-path { margin-top:8px; padding:8px; background:#0d1420; border-radius:5px; color:#94a3b8; font-size:11px; overflow-wrap:anywhere; }
 .agent-workflow-error { color:#fda4af; font-size:12px; }
+
+.graph-memory-panel p { font-size:12px; margin:8px 0; }
+.graph-memory-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12px; }
+.graph-memory-actions span { margin-right:auto; }
+.graph-memory-actions button { font-size:12px; padding:5px 9px; }
+.graph-memory-panel details { margin-top:10px; font-size:12px; }
+.graph-checkpoint-row { padding:8px; margin-top:6px; background:#111827; border:1px solid #334155; border-radius:5px; overflow-wrap:anywhere; }
+.graph-checkpoint-row small { color:#94a3b8; }

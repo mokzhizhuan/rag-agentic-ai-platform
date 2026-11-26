@@ -17,44 +17,45 @@ from .nodes import (
 )
 
 
-def select_route(state: AgentState) -> str:
+def select_route(state) -> str:
 
     return state["route"]
 
 
-def build_agent_graph():
+def build_agent_graph(checkpointer=None, state_schema=AgentState, wrap_node=None):
 
-    workflow = StateGraph(AgentState)
+    workflow = StateGraph(state_schema)
+    wrap_node = wrap_node or (lambda name, fn: fn)
 
     # Register graph nodes.
     workflow.add_node(
         "initialize",
-        initialize_node,
+        wrap_node("initialize", initialize_node),
     )
 
     workflow.add_node(
         "router",
-        router_node,
+        wrap_node("router", router_node),
     )
 
     workflow.add_node(
         "knowledge_search",
-        knowledge_node,
+        wrap_node("knowledge_search", knowledge_node),
     )
 
     workflow.add_node(
         "calculator",
-        calculator_node,
+        wrap_node("calculator", calculator_node),
     )
 
     workflow.add_node(
         "general",
-        general_node,
+        wrap_node("general", general_node),
     )
 
     workflow.add_node(
         "generate",
-        generate_node,
+        wrap_node("generate", generate_node),
     )
 
     # Define standard edges.
@@ -100,7 +101,7 @@ def build_agent_graph():
         END,
     )
 
-    return workflow.compile()
+    return workflow.compile(checkpointer=checkpointer)
 
 
 agent_graph = build_agent_graph()

@@ -67,11 +67,15 @@ def run_agent(
 def stream_agent(
     question, owner_sub, provider="ollama", mode="auto", *,
     history=None, memory_context="", attachment_passages=None,
-    force_knowledge=False, include_tokens=False,
+    force_knowledge=False, include_tokens=False, thread_id=None,
 ):
     initial_state = create_initial_state(question, owner_sub, provider, mode)
     initial_state.update(history=history or [], memory_context=memory_context,
                          attachment_passages=attachment_passages or [], force_knowledge=force_knowledge)
+    if thread_id is not None:
+        from .persistence.execution import stream_persistent
+        yield from stream_persistent(initial_state, thread_id, include_tokens)
+        return
     modes = ["updates", "custom"] if include_tokens else "updates"
     for item in agent_graph.stream(initial_state, config={"recursion_limit": 12}, stream_mode=modes):
         if include_tokens:
