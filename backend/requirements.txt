@@ -25,6 +25,6 @@ langchain-openai==1.8.5
 langchain-text-splitters
 langgraph-checkpoint-postgres==3.2.1
 psycopg-pool==3.3.3
-
+langfuse==5.2.0
 # Phase 10.5 - LangSmith SDK
 langsmith==0.16.2

@@ -66,6 +66,8 @@ services:
     secrets:
       - openai_api_key
       - langsmith_api_key
+      - langfuse_public_key
+      - langfuse_secret_key
     environment:
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"
@@ -103,3 +105,7 @@ secrets:
     file: ./secrets/openai_api_key.txt
   langsmith_api_key:
     file: ./secrets/langsmith_api_key.txt
+  langfuse_public_key:
+    file: ./secrets/langfuse_public_key.txt
+  langfuse_secret_key:
+    file: ./secrets/langfuse_secret_key.txt

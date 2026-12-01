@@ -6,3 +6,6 @@
 .obs-run dl div { display: flex; gap: 1rem; justify-content: space-between; }
 .obs-run dd { margin: 0; }
 .obs-page button { margin-top: .5rem; }
+
+.obs-providers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 260px),1fr)); gap:1rem; }
+.obs-export { padding:.8rem; border:1px solid #334155; border-radius:6px; overflow-wrap:anywhere; }
