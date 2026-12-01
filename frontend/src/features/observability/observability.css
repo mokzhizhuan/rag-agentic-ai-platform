@@ -1,0 +1,8 @@
+.obs-page { padding: 1.25rem; color: #e2e8f0; background: #111827; border-radius: 10px; min-width: 0; }
+.obs-card { background: #172334; border: 1px solid #334155; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.obs-metrics { display: flex; flex-wrap: wrap; gap: 1rem; }
+.obs-run { border: 1px solid #334155; border-radius: 6px; padding: .75rem; margin: .6rem 0; overflow-wrap: anywhere; }
+.obs-run summary { cursor: pointer; }
+.obs-run dl div { display: flex; gap: 1rem; justify-content: space-between; }
+.obs-run dd { margin: 0; }
+.obs-page button { margin-top: .5rem; }

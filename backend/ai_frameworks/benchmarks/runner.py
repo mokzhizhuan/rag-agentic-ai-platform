@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+from ai_frameworks.observability.recorder import record
 
 import os
 import math
@@ -94,7 +96,7 @@ def custom_retrieve(question, owner_sub):
     return passages
 
 
-def run_benchmark(
+def _run_benchmark(
     question,
     owner_sub,
     engine,
@@ -239,6 +241,22 @@ def run_benchmark(
             for p in passages
         ],
     }
+
+
+def run_benchmark(question, owner_sub, engine, provider="ollama"):
+    started = datetime.now(timezone.utc)
+    clock = perf_counter()
+    meta = {"engine": engine, "provider": provider, "route": "knowledge_search", "status": "error"}
+    nodes = []
+    try:
+        result = _run_benchmark(question, owner_sub, engine, provider)
+        metrics = result["metrics"]
+        meta.update({k: metrics.get(k) for k in ("routing_ms", "retrieval_ms", "generation_ms", "first_token_ms", "end_to_end_first_token_ms", "retrieved_chunks", "graph_nodes")})
+        nodes = result.get("execution_path", [])
+        meta["status"] = "success"
+        return result
+    finally:
+        record(owner_sub, "benchmark", started, clock, meta, nodes)
 
 
 def validate_selection(engines, order):

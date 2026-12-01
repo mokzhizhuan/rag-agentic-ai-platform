@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+from time import perf_counter
+from ai_frameworks.observability.recorder import record
 from django.db import transaction
 from rest_framework.renderers import BaseRenderer, JSONRenderer
 
@@ -262,6 +265,9 @@ def ask_stream(request):
     if cid is not None:
         conversation_id = get_object_or_404(Conversation, pk=cid, owner_sub=owner_sub).pk
     # Do not use request inside the lazy generator; it runs after the view returns.
+    telemetry = {}
+    graph_nodes = []
+
     def execute_events(c, thread_id=None):
         try:
             stream_log.info(
@@ -297,13 +303,19 @@ def ask_stream(request):
                         history=history, memory_context=extra_context, attachment_passages=attachment_passages,
                         force_knowledge=document_followup and mode in ('auto', 'rag'), thread_id=thread_id):
                     kind, payload = event['type'], event['payload']
+                    if kind == 'graph_node':
+                        graph_nodes.append(payload.get('node'))
+                    if kind == 'graph_tool_error':
+                        telemetry['tool_failed'] = True
                     if kind == 'graph_sources':
+                        telemetry['retrieved_chunks'] = len(payload['sources'])
                         sources = [{**{k: p[k] for k in ('document_id', 'filename', 'page', 'chunk_index', 'similarity')},
                             'excerpt': p['text'][:700], 'attachment': bool(p.get('attachment')),
                             'saved_file_id': p.get('saved_file_id')} for p in payload['sources']]
                         yield _sse('sources', {'sources': sources})
                     elif kind == 'graph_route':
                         route = payload['route']
+                        telemetry['route'] = route
                         yield _sse(kind, payload)
                         yield _sse('tool', {'name': route, 'status': 'selected'})
                     elif kind == 'graph_answer':
@@ -437,6 +449,8 @@ def ask_stream(request):
                 if mode == 'auto' and chosen_tool == 'knowledge_search' and not passages:
                     chosen_tool = 'general'
                     yield _sse('status', {'stage':'routing','message':'No relevant passages; answering from general AI knowledge.'})
+                telemetry['route'] = chosen_tool
+                telemetry['retrieved_chunks'] = len(passages)
                 if mode == 'agent':
                     yield _sse('tool', {'name':chosen_tool,'status':'completed'})
                 sources = [{**{k: p[k] for k in ('document_id', 'filename', 'page', 'chunk_index', 'similarity')},
@@ -566,7 +580,23 @@ def ask_stream(request):
             stream_log.exception('Chat checkpoint lifecycle failed')
             yield _sse('error', {'detail': 'Chat persistence failed. Check backend logs.'})
 
-    result = StreamingHttpResponse(events(), content_type='text/event-stream; charset=utf-8')
+    def observed_events():
+        started = datetime.now(timezone.utc)
+        clock = perf_counter()
+        status = 'error'
+        try:
+            for event in events():
+                if event.startswith('event: done\n'):
+                    status = 'error' if telemetry.get('tool_failed') else 'success'
+                elif event.startswith('event: error\n'):
+                    status = 'error'
+                yield event
+        finally:
+            record(owner_sub, 'chat', started, clock,
+                   {**telemetry, 'engine': selected_engine, 'provider': selected_provider,
+                    'status': status, **({'graph_nodes': len(graph_nodes)} if selected_engine == 'langgraph' else {})}, graph_nodes)
+
+    result = StreamingHttpResponse(observed_events(), content_type='text/event-stream; charset=utf-8')
     result['Cache-Control'] = 'no-cache, no-transform'
     result['X-Accel-Buffering'] = 'no'
     return result

@@ -1,0 +1,74 @@
+
+import math
+
+
+ALLOWED_ENGINES = {
+    "custom",
+    "langchain",
+    "langgraph",
+}
+
+ALLOWED_PROVIDERS = {
+    "ollama",
+    "openai",
+    "synthetic",
+}
+
+ALLOWED_ROUTES = {
+    "calculator",
+    "knowledge_search",
+    "attachment_search",
+    "general",
+    "web_search",
+}
+
+ALLOWED_STATUSES = {
+    "success",
+    "error",
+}
+
+
+def sanitize_metadata(metadata: dict) -> dict:
+
+    safe = {}
+
+    allowed_fields = {
+        "engine": ALLOWED_ENGINES,
+        "provider": ALLOWED_PROVIDERS,
+        "route": ALLOWED_ROUTES,
+        "status": ALLOWED_STATUSES,
+    }
+
+    for field, allowed in allowed_fields.items():
+
+        value = metadata.get(field)
+
+        if isinstance(value, str) and value in allowed:
+            safe[field] = value
+
+    for field in ("duration_ms", "routing_ms", "retrieval_ms", "generation_ms", "first_token_ms", "end_to_end_first_token_ms"):
+        duration = metadata.get(field)
+        if type(duration) in (int, float) and 0 <= duration <= 1e12 and math.isfinite(duration):
+            safe[field] = round(duration, 2)
+
+    for field in (
+        "input_tokens",
+        "output_tokens",
+        "retrieved_chunks",
+        "graph_nodes",
+    ):
+
+        value = metadata.get(field)
+
+        if type(value) is int and 0 <= value <= 10**9:
+            safe[field] = value
+
+    if isinstance(metadata.get("execution_path"), list):
+        safe["execution_path"] = sanitize_nodes(metadata["execution_path"])
+    return safe
+
+
+ALLOWED_NODES = {"initialize", "router", "knowledge_search", "calculator", "general", "generate"}
+
+def sanitize_nodes(nodes):
+    return [n for n in nodes if isinstance(n, str) and n in ALLOWED_NODES][:32]

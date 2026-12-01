@@ -22,6 +22,8 @@ services:
     secrets:
       - openai_api_key
     environment:
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
       POSTGRES_HOST: db
       POSTGRES_PORT: '5432'
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/rag-app/protocol/openid-connect/certs
@@ -63,7 +65,10 @@ services:
     env_file: .env
     secrets:
       - openai_api_key
+      - langsmith_api_key
     environment:
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
       POSTGRES_HOST: db
       POSTGRES_PORT: '5432'
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/rag-app/protocol/openid-connect/certs
@@ -96,3 +101,5 @@ volumes:
 secrets:
   openai_api_key:
     file: ./secrets/openai_api_key.txt
+  langsmith_api_key:
+    file: ./secrets/langsmith_api_key.txt

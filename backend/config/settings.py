@@ -7,7 +7,7 @@ ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost').split(',')
 INSTALLED_APPS = [
     'django.contrib.auth', 'django.contrib.contenttypes', 'django.contrib.sessions',
     'django.contrib.messages', 'django.contrib.staticfiles',
-    'rest_framework', 'corsheaders', 'core', 'knowledge', 'chat', "artifacts"
+    'rest_framework', 'corsheaders', 'core', 'knowledge', 'chat', "artifacts", "ai_frameworks.observability.apps.ObservabilityConfig"
 ]
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
