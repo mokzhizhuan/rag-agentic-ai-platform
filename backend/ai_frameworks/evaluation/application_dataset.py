@@ -116,3 +116,13 @@ APPLICATION_TEST_CASES = [
         "answerable": False,
     },
 ]
+APPLICATION_TEST_CASES.append({
+    "id": "R10-textnode",
+    "question": (
+        "What does TextNode store in LlamaIndex?"
+    ),
+    "reference": (
+        "TextNode stores text and associated metadata."
+    ),
+    "answerable": True,
+})

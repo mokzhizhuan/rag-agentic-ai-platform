@@ -250,3 +250,6 @@
 .benchmark-selection { margin: 14px 0; }
 .benchmark-options { display: flex; flex-wrap: wrap; gap: 18px; }
 .benchmark-answer-grid.dynamic { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.benchmark-bar.llamaindex {
+    background: #f59e0b;
+}

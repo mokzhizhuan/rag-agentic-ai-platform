@@ -128,7 +128,11 @@ def documents(request):
         'custom'
     )
 
-    if ingestion_engine not in ('custom', 'langchain'):
+    if ingestion_engine not in (
+        'custom',
+        'langchain',
+        'llamaindex',
+    ):
         return Response(
             {'detail': 'Unsupported ingestion framework'},
             status=400

@@ -7,6 +7,9 @@ from .models import KnowledgeChunk
 from ai_frameworks.langchain_splitter import (
     split_text_langchain,
 )
+from ai_frameworks.llamaindex_splitter import (
+    split_text_llamaindex,
+)
 
 def extract(filename, binary):
     suffix = Path(filename).suffix.lower()
@@ -45,7 +48,7 @@ def ingest_document(doc, binary):
 
     engine = doc.ingestion_engine
 
-    if engine not in ("custom", "langchain"):
+    if engine not in ("custom", "langchain", "llamaindex"):
         raise ValueError(
             "Unsupported ingestion framework."
         )
@@ -59,6 +62,9 @@ def ingest_document(doc, binary):
 
         if engine == "langchain":
             chunks = split_text_langchain(text)
+
+        elif engine == "llamaindex":
+            chunks = split_text_llamaindex(text)
 
         else:
             chunks = split_text(text)

@@ -17,7 +17,13 @@ from ai_frameworks.langchain_rag import (
 from ai_frameworks.langgraph_agent.tools import (
     knowledge_search,
 )
+from ai_frameworks.llamaindex_rag import (
+    retrieve_passages as llamaindex_retrieve_passages,
+)
 
+from ai_frameworks.llamaindex_prompts import (
+    build_llamaindex_messages,
+)
 from ai_frameworks.langchain_prompts import (
     build_prompt_inputs,
 )
@@ -172,6 +178,7 @@ def run_diagnostics():
         "custom": custom_retrieve,
         "langchain": retrieve_passages,
         "langgraph": knowledge_search,
+        "llamaindex": llamaindex_retrieve_passages,
     }
 
     results = {}
@@ -200,7 +207,11 @@ def run_diagnostics():
         results["custom"]
     )
 
-    for engine in ("langchain", "langgraph"):
+    for engine in (
+        "langchain",
+        "langgraph",
+        "llamaindex",
+    ):
 
         signature = passage_signature(
             results[engine]
@@ -231,7 +242,32 @@ def run_diagnostics():
         QUESTION,
         fixed_passages,
     )
+    llamaindex = [
+        {
+            "role": message.role.value,
+            "content": message.content,
+        }
+        for message in build_llamaindex_messages(
+            QUESTION,
+            fixed_passages,
+            [],
+        )
+    ]
+    print(
+        "Custom vs LlamaIndex message parity:",
+        "MATCH" if custom == llamaindex
+        else "DIFFERENT",
+    )
 
+    print(
+        "LlamaIndex system prompt SHA256:",
+        fingerprint(llamaindex[0]["content"]),
+    )
+
+    print(
+        "LlamaIndex system prompt characters:",
+        len(llamaindex[0]["content"]),
+    )
     print(
         "Message parity:",
         "MATCH" if custom == langchain

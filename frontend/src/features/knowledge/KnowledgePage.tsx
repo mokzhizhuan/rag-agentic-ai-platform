@@ -137,12 +137,14 @@ export function KnowledgePage({
                                     marginBottom: 0
                                 }}
                             >
-                                Ingestion: {
-                                    d.ingestion_engine === 'langchain'
-                                        ? 'LangChain'
-                                        : d.ingestion_engine === 'custom'
-                                            ? 'Custom Python'
-                                            : 'Unknown'
+                               Ingestion: {
+                                    d.ingestion_engine === 'llamaindex'
+                                        ? 'LlamaIndex'
+                                        : d.ingestion_engine === 'langchain'
+                                            ? 'LangChain'
+                                            : d.ingestion_engine === 'custom'
+                                                ? 'Custom Python'
+                                                : 'Unknown'
                                 }
                             </p>
 

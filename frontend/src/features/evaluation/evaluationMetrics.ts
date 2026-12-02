@@ -1,7 +1,17 @@
 import type { AIEngine, EvaluationMetricName, EvaluationResponse } from '../../types';
 
-export const engines: AIEngine[] = ['custom', 'langchain', 'langgraph'];
-export const engineLabels: Record<AIEngine, string> = { custom: 'Custom Python', langchain: 'LangChain', langgraph: 'LangGraph' };
+export const engines: AIEngine[] = [
+    'custom',
+    'langchain',
+    'langgraph',
+    'llamaindex',
+];
+export const engineLabels: Record<AIEngine, string> = {
+    custom: 'Custom Python',
+    langchain: 'LangChain',
+    langgraph: 'LangGraph',
+    llamaindex: 'LlamaIndex',
+};
 export const metricNames: { key: EvaluationMetricName; label: string }[] = [
     { key: 'context_precision', label: 'Context precision' },
     { key: 'context_recall', label: 'Context recall' },

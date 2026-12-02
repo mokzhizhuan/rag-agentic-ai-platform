@@ -65,7 +65,10 @@ def validate_metric(row):
 def aggregate_records(quality_rows, metric_rows):
     responses = {}
     for row in quality_rows:
-        if row["status"] != "success" or row["quality_profile"] != "application-quality-v1":
+        if (
+            row.get("status", "success") != "success"
+            or row["quality_profile"] != "application-quality-v1"
+        ):
             raise ValueError("Invalid quality record.")
         key = capture_key(row)
         if key in responses:

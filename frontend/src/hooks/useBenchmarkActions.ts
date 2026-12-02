@@ -11,7 +11,13 @@ export function useBenchmarkActions(api: Api) {
         'What is the difference between LangChain and LangGraph?'
     );
 
-    const [engines, setEngines] = useState<BenchmarkEngine[]>(['custom', 'langchain', 'langgraph']);
+    const [engines, setEngines] =
+        useState<BenchmarkEngine[]>([
+            'custom',
+            'langchain',
+            'langgraph',
+            'llamaindex',
+        ]);
     const [order, setOrder] = useState<BenchmarkOrder>('normal');
 
     const [running, setRunning] = useState(false);

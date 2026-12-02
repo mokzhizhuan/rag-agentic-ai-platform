@@ -1,9 +1,18 @@
 import type { BenchmarkEngine, BenchmarkOrder } from '../../types';
 
 export const engineLabels: Record<BenchmarkEngine, string> = {
-    custom: 'Custom Python', langchain: 'LangChain', langgraph: 'LangGraph',
+    custom: 'Custom Python',
+    langchain: 'LangChain',
+    langgraph: 'LangGraph',
+    llamaindex: 'LlamaIndex',
 };
-const available: BenchmarkEngine[] = ['custom', 'langchain', 'langgraph'];
+
+const available: BenchmarkEngine[] = [
+    'custom',
+    'langchain',
+    'langgraph',
+    'llamaindex',
+];
 
 type Props = {
     engines: BenchmarkEngine[];

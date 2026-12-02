@@ -3,6 +3,72 @@ export function PipelinePanel({ workspace }: {
     workspace: Workspace;
 }) {
     const { engine, provider } = workspace;
+
+    if (engine === 'llamaindex') return (
+        <div className="ai-pipeline-panel">
+
+            <div className="ai-pipeline-title">
+                Selected AI Pipeline &middot; LlamaIndex
+            </div>
+
+            <div className="ai-pipeline-grid">
+
+                <div>
+                    <small>Framework</small>
+                    <strong>LlamaIndex Core</strong>
+                </div>
+
+                <div>
+                    <small>Generation provider</small>
+                    <strong>Ollama</strong>
+                </div>
+
+                <div>
+                    <small>Knowledge retriever</small>
+                    <strong>LlamaIndex BaseRetriever</strong>
+                </div>
+
+                <div>
+                    <small>Vector database</small>
+                    <strong>PostgreSQL + pgvector</strong>
+                </div>
+
+            </div>
+
+            <div className="ai-pipeline-flow">
+
+                <span>Query</span>
+                <b>&rarr;</b>
+
+                <span>Embedding</span>
+                <b>&rarr;</b>
+
+                <span>Retrieval</span>
+                <b>&rarr;</b>
+
+                <span>TextNode</span>
+                <b>&rarr;</b>
+
+                <span>ChatMessage</span>
+                <b>&rarr;</b>
+
+                <span>Ollama Generation</span>
+                <b>&rarr;</b>
+
+                <span>Stream</span>
+
+            </div>
+
+            <small className="ai-pipeline-note">
+                Owner-filtered retrieval using LlamaIndex
+                BaseRetriever and NodeWithScore.
+                Retrieval is used when the selected mode
+                and request require it.
+            </small>
+
+        </div>
+    );
+
     if (engine === 'langgraph') return (
         <div className="ai-pipeline-panel">
             <div className="ai-pipeline-title">Selected AI Pipeline · LangGraph</div>

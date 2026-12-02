@@ -109,7 +109,9 @@
     color: #fca5a5;
     overflow-wrap: anywhere;
 }
-
+.evaluation-bar.llamaindex {
+    background: #f59e0b;
+}
 .evaluation-json {
     padding: 1rem;
     background: #111827;

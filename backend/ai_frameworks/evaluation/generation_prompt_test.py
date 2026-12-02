@@ -43,6 +43,7 @@ Rules:
 """.strip()
 
 
+
 def run_prompt_test():
 
     original_custom = providers.SYSTEM_PROMPT
@@ -51,7 +52,15 @@ def run_prompt_test():
         langchain_prompts.SYSTEM_PROMPT
     )
 
+    original_profile = os.environ.get(
+        "RAG_GENERATION_PROMPT_PROFILE"
+    )
+
     try:
+
+        os.environ["RAG_GENERATION_PROMPT_PROFILE"] = (
+            "grounded-v2"
+        )
 
         providers.SYSTEM_PROMPT = (
             GROUNDED_PROMPT_V2
@@ -75,7 +84,16 @@ def run_prompt_test():
         langchain_prompts.SYSTEM_PROMPT = (
             original_langchain
         )
-        os.environ.pop(
-            "RAG_GENERATION_PROMPT_PROFILE",
-            None,
-        )
+
+        if original_profile is None:
+
+            os.environ.pop(
+                "RAG_GENERATION_PROMPT_PROFILE",
+                None,
+            )
+
+        else:
+
+            os.environ[
+                "RAG_GENERATION_PROMPT_PROFILE"
+            ] = original_profile

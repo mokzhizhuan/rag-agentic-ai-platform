@@ -84,6 +84,7 @@ class EvaluationResponse(models.Model):
             ("custom", "Custom Python"),
             ("langchain", "LangChain"),
             ("langgraph", "LangGraph"),
+            ("llamaindex", "LlamaIndex"),
         ],
     )
 

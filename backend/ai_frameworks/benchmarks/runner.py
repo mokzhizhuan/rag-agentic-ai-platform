@@ -16,7 +16,9 @@ from ai_frameworks.engine import stream_with_engine
 from ai_frameworks.langchain_rag import (
     retrieve_passages as langchain_retrieve_passages,
 )
-
+from ai_frameworks.llamaindex_rag import (
+    retrieve_passages as llamaindex_retrieve_passages,
+)
 from .metrics import (
     milliseconds,
     calculate_source_metrics,
@@ -29,6 +31,7 @@ BENCHMARK_ENGINES = (
     "custom",
     "langchain",
     "langgraph",
+    "llamaindex",
 )
 
 
@@ -136,6 +139,13 @@ def _run_benchmark(
     if engine == "langchain":
 
         passages = langchain_retrieve_passages(
+            question,
+            owner_sub,
+        )
+
+    elif engine == "llamaindex":
+
+        passages = llamaindex_retrieve_passages(
             question,
             owner_sub,
         )

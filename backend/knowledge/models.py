@@ -13,12 +13,13 @@ class KnowledgeDocument(models.Model):
     embedding_model = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     ingestion_engine = models.CharField(
-    max_length=20,
+        max_length=20,
         choices=[
-            ('custom', 'Custom Python'),
-            ('langchain', 'LangChain'),
+            ("custom", "Custom Python"),
+            ("langchain", "LangChain"),
+            ("llamaindex", "LlamaIndex"),
         ],
-        default='custom',
+        default="custom",
     )
     
 

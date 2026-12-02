@@ -34,6 +34,7 @@ ENGINES = {
     "custom",
     "langchain",
     "langgraph",
+    "llamaindex",
 }
 
 

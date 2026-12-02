@@ -73,8 +73,13 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         try {
             await keycloak.updateToken(30);
             const form = new FormData();
+            const effectiveProvider =
+                engine === 'llamaindex'
+                    ? 'ollama'
+                    : provider;
+
             form.append('question', text);
-            form.append('provider', provider);
+            form.append('provider', effectiveProvider);
             form.append('mode', mode);
             form.append('engine', engine);
             if (activeId !== null)

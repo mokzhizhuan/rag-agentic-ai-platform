@@ -5,14 +5,19 @@ from chat.providers import (
 )
 
 from .langchain_engine import LangChainEngineError
-
 from .langchain_chains import stream_with_chain
+
+from .llamaindex_engine import (
+    LlamaIndexEngineError,
+    stream_with_llamaindex,
+)
 
 
 SUPPORTED_ENGINES = (
     "custom",
     "langchain",
     "langgraph",
+    "llamaindex",
 )
 
 
@@ -28,12 +33,11 @@ def stream_with_engine(
     """Dispatch generation to the selected AI framework."""
 
     if engine not in SUPPORTED_ENGINES:
-
         raise ChatProviderError(
             "Unsupported AI framework."
         )
 
-    # Existing Custom Python pipeline.
+    # Custom Python pipeline.
     if engine == "custom":
 
         yield from custom_stream_generate(
@@ -46,10 +50,33 @@ def stream_with_engine(
         )
 
         return
+
+    # LangGraph has its own execution pipeline.
     if engine == "langgraph":
         raise ChatProviderError(
             "LangGraph must use the graph execution pipeline."
         )
+
+    # LlamaIndex generation pipeline.
+    if engine == "llamaindex":
+
+        try:
+            yield from stream_with_llamaindex(
+                question=question,
+                passages=passages,
+                history=history,
+                provider=provider_override,
+                system_override=system_override,
+                memory_context=memory_context,
+            )
+
+        except LlamaIndexEngineError as exc:
+            raise ChatProviderError(
+                str(exc)
+            ) from None
+
+        return
+
     # LangChain LCEL pipeline.
     try:
 

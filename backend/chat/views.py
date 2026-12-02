@@ -21,6 +21,10 @@ from ai_frameworks.engine import (
 from ai_frameworks.langchain_rag import (
     retrieve_passages as langchain_retrieve_passages,
 )
+from ai_frameworks.llamaindex_rag import (
+    retrieve_passages as llamaindex_retrieve_passages,
+    LlamaIndexRAGError,
+)
 from django.shortcuts import get_object_or_404
 from pgvector.django import CosineDistance
 from rest_framework.decorators import api_view, permission_classes, renderer_classes
@@ -253,6 +257,19 @@ def ask_stream(request):
             {'detail': 'Unsupported AI framework'},
             status=400
         )
+    # Phase 10.8 - LlamaIndex currently supports
+    # local Ollama generation only.
+    if (
+        selected_engine == 'llamaindex'
+        and selected_provider != 'ollama'
+    ):
+        return Response(
+            {
+                'detail':
+                    'LlamaIndex currently supports Ollama only.'
+            },
+            status=400
+        )
     cid = request.data.get('conversation_id')
     if isinstance(cid, str) and cid.isdecimal():
         cid = int(cid)
@@ -373,6 +390,16 @@ def ask_stream(request):
                     yield _sse('status', {'stage': 'searching', 'message': 'Searching knowledge base...'})
                     ep, em = config()
                     provider, model = chat_settings(selected_provider)
+                    if (
+                        selected_engine == 'llamaindex'
+                        and ep != 'ollama'
+                    ):
+                        yield _sse('error', {
+                            'detail':
+                                'LlamaIndex knowledge retrieval requires '
+                                'Ollama embeddings.'
+                        })
+                        return
                     base = KnowledgeChunk.objects.filter(
                         document__owner_sub=owner_sub, document__status='ready',
                         document__embedding_provider=ep, document__embedding_model=em,
@@ -399,7 +426,18 @@ def ask_stream(request):
                                 resolved_question,
                                 owner_sub
                             )
+                        elif selected_engine == 'llamaindex':
 
+                            yield _sse('status', {
+                                'stage': 'searching',
+                                'message':
+                                    'Searching with LlamaIndex...'
+                            })
+
+                            passages = llamaindex_retrieve_passages(
+                                resolved_question,
+                                owner_sub
+                            )
                         else:
 
                             vector = embed(
@@ -542,6 +580,10 @@ def ask_stream(request):
             })
         except GeneratorExit:
             raise
+        except (LlamaIndexRAGError, ChatProviderError) as exc:
+            yield _sse('error', {
+                'detail': str(exc)
+            })
         except Exception:
             stream_log.exception('RAG stream failed')
             yield _sse('error', {'detail': 'Streaming failed on the server. Check docker compose logs --tail=100 backend for the exact exception.'})

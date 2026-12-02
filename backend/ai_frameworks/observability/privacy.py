@@ -6,8 +6,8 @@ ALLOWED_ENGINES = {
     "custom",
     "langchain",
     "langgraph",
+    "llamaindex",
 }
-
 ALLOWED_PROVIDERS = {
     "ollama",
     "openai",

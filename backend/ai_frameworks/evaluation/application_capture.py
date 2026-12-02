@@ -20,6 +20,7 @@ ENGINES = (
     "custom",
     "langchain",
     "langgraph",
+    "llamaindex",
 )
 
 
@@ -46,27 +47,86 @@ def run_application_capture():
         "llama3.2",
     )
 
-    case_limit = int(
-        os.getenv("RAG_CAPTURE_LIMIT", "1")
+    case_ids = os.getenv(
+        "RAG_CAPTURE_CASE_IDS", ""
+    ).strip()
+
+    engine_names = os.getenv(
+        "RAG_CAPTURE_ENGINES", ""
+    ).strip()
+
+    selected_engines = (
+        tuple(
+            name.strip()
+            for name in engine_names.split(",")
+        )
+        if engine_names
+        else ENGINES
     )
 
-    if not 1 <= case_limit <= len(
-        APPLICATION_TEST_CASES
+    if (
+        not selected_engines
+        or len(set(selected_engines)) != len(selected_engines)
+        or any(
+            engine not in ENGINES
+            for engine in selected_engines
+        )
     ):
-        raise ValueError("Invalid capture limit.")
+        raise ValueError("Invalid capture engines.")
+
+    if case_ids:
+
+        requested_ids = [
+            value.strip()
+            for value in case_ids.split(",")
+        ]
+
+        cases_by_id = {
+            case["id"]: case
+            for case in APPLICATION_TEST_CASES
+        }
+
+        if (
+            len(set(requested_ids)) != len(requested_ids)
+            or any(
+                case_id not in cases_by_id
+                for case_id in requested_ids
+            )
+        ):
+            raise ValueError("Invalid capture case IDs.")
+
+        selected_cases = [
+            cases_by_id[case_id]
+            for case_id in requested_ids
+        ]
+
+    else:
+
+        case_limit = int(
+            os.getenv("RAG_CAPTURE_LIMIT", "1")
+        )
+
+        if not 1 <= case_limit <= len(
+            APPLICATION_TEST_CASES
+        ):
+            raise ValueError("Invalid capture limit.")
+
+        selected_cases = APPLICATION_TEST_CASES[:case_limit]
+
 
     print("Generation provider: Ollama")
     print("Generation model:", model)
     print("Top K:", top_k)
     print("Minimum similarity:", threshold)
-    print("Cases:", case_limit)
+    print("Cases:", len(selected_cases))
+    print("Engines:", selected_engines)
 
     successful = 0
     failed = 0
 
-    for case in APPLICATION_TEST_CASES[:case_limit]:
+    for case in selected_cases:
 
-        for engine in ENGINES:
+        for engine in selected_engines:
 
             print("\n" + "=" * 60)
             print("Case:", case["id"])

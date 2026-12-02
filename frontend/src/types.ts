@@ -9,7 +9,9 @@ export type Doc = {
     ingestion_engine?: IngestionEngine;
 };
 export type IngestionEngine =
-    'custom' | 'langchain';
+    | 'custom'
+    | 'langchain'
+    | 'llamaindex';  
 export type Source = {
     document_id: number;
     filename: string;
@@ -116,7 +118,10 @@ export type BenchmarkComparison = {
 };
 
 export type AIEngine =
-    'custom' | 'langchain' | 'langgraph';
+    | 'custom'
+    | 'langchain'
+    | 'langgraph'
+    | 'llamaindex';
 
 export type GraphRoute =
     'knowledge_search' | 'calculator' | 'general';
