@@ -25,6 +25,10 @@ urlpatterns += [
         "api/benchmarks/",
         include("ai_frameworks.benchmarks.urls"),
     ),
+    path(
+        "api/evaluation/",
+        include("ai_frameworks.evaluation.urls"),
+    ),
 ]
 
 urlpatterns += [path("api/observability/", include("ai_frameworks.observability.urls"))]

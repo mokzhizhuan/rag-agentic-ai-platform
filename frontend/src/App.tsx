@@ -4,7 +4,7 @@ import './phase8-shell.css';
 import './phase8-studios.css';
 import './phase8-agentic.css';
 import './phase10-frameworks.css';
-
+import {EvaluationPage,} from './features/evaluation/EvaluationPage';
 import { ObservabilityPage } from './features/observability/ObservabilityPage';
 import type Keycloak from 'keycloak-js';
 import { useWorkspace } from './hooks/useWorkspace';
@@ -50,6 +50,16 @@ export default function App({ keycloak }: { keycloak: Keycloak }) {
             AI Benchmarks
         </button>
         <button className={tab === 'observability' ? 'selected' : ''} onClick={() => setTab('observability')}>AI Observability</button>
+        <button
+            className={
+                tab === 'evaluation'
+                    ? 'selected'
+                    : ''
+            }
+            onClick={() => setTab('evaluation')}
+        >
+            AI Evaluation
+        </button>
       </nav>
 
       {error && <p className="error" role="alert">{error}</p>}
@@ -59,6 +69,7 @@ export default function App({ keycloak }: { keycloak: Keycloak }) {
       : tab === 'create' ? <ArtifactsPage workspace={workspace} />
       : tab === 'benchmarks' ? <BenchmarkPage keycloak={keycloak} />
       : tab === 'observability' ? <ObservabilityPage keycloak={keycloak} />
+      : tab === 'evaluation' ? <EvaluationPage keycloak={keycloak} />
       : tab === 'diagnostics' ? <DiagnosticsPage workspace={workspace} />
       : <KnowledgePage workspace={workspace} />}
 

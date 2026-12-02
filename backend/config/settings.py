@@ -4,11 +4,27 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 DEBUG = True  # Local development only
 ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost').split(',')
+
 INSTALLED_APPS = [
-    'django.contrib.auth', 'django.contrib.contenttypes', 'django.contrib.sessions',
-    'django.contrib.messages', 'django.contrib.staticfiles',
-    'rest_framework', 'corsheaders', 'core', 'knowledge', 'chat', "artifacts", "ai_frameworks.observability.apps.ObservabilityConfig"
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+
+    'rest_framework',
+    'corsheaders',
+
+    'core',
+    'knowledge',
+    'chat',
+    'artifacts',
+
+    'ai_frameworks.observability.apps.ObservabilityConfig',
+
+    'ai_frameworks.evaluation.apps.EvaluationConfig',
 ]
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',

@@ -101,6 +101,8 @@ def _run_benchmark(
     owner_sub,
     engine,
     provider="ollama",
+    *,
+    capture_context=False,
 ):
     """Measure one complete document-grounded AI pipeline."""
 
@@ -120,7 +122,12 @@ def _run_benchmark(
         )
 
     if engine == "langgraph":
-        return run_langgraph_benchmark(question, owner_sub, provider)
+        return run_langgraph_benchmark(
+            question,
+            owner_sub,
+            provider,
+            capture_context=capture_context,
+        )
 
     started_at = perf_counter()
 
@@ -219,7 +226,7 @@ def _run_benchmark(
         )
     )
 
-    return {
+    result = {
         "engine": engine,
         "provider": provider,
         "model": os.getenv(
@@ -241,6 +248,14 @@ def _run_benchmark(
             for p in passages
         ],
     }
+
+    if capture_context:
+        result["retrieved_contexts"] = [
+            p["text"][:1200]
+            for p in passages
+        ]
+
+    return result
 
 
 def run_benchmark(question, owner_sub, engine, provider="ollama"):

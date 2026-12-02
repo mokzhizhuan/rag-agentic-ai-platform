@@ -1,0 +1,149 @@
+
+.evaluation-page {
+    padding: 1.25rem;
+    color: #e2e8f0;
+    background: #111827;
+    border-radius: 10px;
+    min-width: 0;
+}
+
+.evaluation-card {
+    background: #172334;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1rem 0;
+    min-width: 0;
+}
+
+.evaluation-muted {
+    color: #94a3b8;
+    font-size: 0.875rem;
+}
+
+.evaluation-controls {
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.evaluation-controls label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+}
+
+.evaluation-controls select {
+    width: 100%;
+    max-width: 100%;
+    padding: 0.65rem;
+    background: #111827;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 6px;
+}
+
+.evaluation-stat-grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 1rem;
+    margin: 1rem 0;
+}
+
+.evaluation-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
+    background: #172334;
+    border: 1px solid #334155;
+    border-radius: 8px;
+}
+
+.evaluation-stat small {
+    color: #94a3b8;
+}
+
+.evaluation-stat strong {
+    font-size: 1.6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.evaluation-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.evaluation-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+.evaluation-table th,
+.evaluation-table td {
+    text-align: left;
+    padding: 0.75rem;
+    border-bottom: 1px solid #334155;
+    white-space: nowrap;
+}
+
+.evaluation-table th {
+    color: #cbd5e1;
+    background: #1e293b;
+}
+
+.evaluation-table td {
+    font-variant-numeric: tabular-nums;
+}
+
+.evaluation-table tbody tr:hover {
+    background: #1e293b;
+}
+
+.evaluation-error {
+    color: #fca5a5;
+    overflow-wrap: anywhere;
+}
+
+.evaluation-json {
+    padding: 1rem;
+    background: #111827;
+    border-radius: 6px;
+    overflow-x: auto;
+    font-size: 0.8rem;
+}
+
+/* Scoped evaluation styling: do not alter other workspace pages. */
+main.rag-shell > section.evaluation-page > h2 { color: #f1f5f9 !important; font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
+main.rag-shell > section.evaluation-page .evaluation-card,
+main.rag-shell > section.evaluation-page .evaluation-stat { background: #172334; color: #e2e8f0; border-color: #334155; }
+main.rag-shell > section.evaluation-page h3,
+main.rag-shell > section.evaluation-page h4,
+main.rag-shell > section.evaluation-page h5 { color: #f1f5f9 !important; }
+main.rag-shell > section.evaluation-page .evaluation-muted { color: #aebed2 !important; }
+.evaluation-chart-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,420px),1fr)); gap: 24px; }
+.evaluation-chart-grid > div { min-width: 0; }
+.evaluation-chart-block { margin: 16px 0; }
+.evaluation-chart-block h5 { font-size: 13px; margin: 0 0 8px; }
+.evaluation-chart-block h5 small { font-weight: 400; color: #aebed2; margin-left: 8px; }
+.evaluation-bar-row { display: grid; grid-template-columns: minmax(80px,110px) minmax(40px,1fr) minmax(90px,auto); align-items: center; gap: 8px; margin: 7px 0; font-size: 12px; }
+.evaluation-bar-track { position: relative; height: 12px; border-radius: 4px; background: #334155; overflow: hidden; }
+.evaluation-bar { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.evaluation-bar.custom { background: #60a5fa; }
+.evaluation-bar.langchain { background: #34d399; }
+.evaluation-bar.langgraph { background: #a78bfa; }
+.evaluation-zero { position: absolute; top: 0; bottom: 0; border-left: 1px solid #cbd5e1; z-index: 1; }
+.evaluation-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.evaluation-warning { color: #fcd34d !important; }
+@media(max-width: 520px) { .evaluation-bar-row { grid-template-columns: 85px minmax(25px,1fr) auto; gap: 5px; font-size: 11px; } }
+.evaluation-filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;}
+.evaluation-filter-grid label {display:flex;flex-direction:column;gap:6px;min-width:0;}
+.evaluation-filter-grid select {width:100%;min-width:0;background:#111827;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:8px;}
+.evaluation-filter-footer {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;}
+.evaluation-response-details {white-space:normal;}
+.evaluation-response-details pre {max-width:min(60vw,560px);max-height:340px;overflow:auto;white-space:pre;}

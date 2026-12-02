@@ -139,3 +139,101 @@ export type GraphExecution = {
     nodes: GraphNodeEvent[];
     error: string;
 };
+
+export type EvaluationMetricStatus =
+    | 'success'
+    | 'failed'
+    | 'undefined'
+    | 'not_applicable';
+
+export type EvaluationMetricName =
+    | 'context_precision'
+    | 'context_recall'
+    | 'faithfulness'
+    | 'factual_correctness'
+    | 'answer_relevancy';
+
+export type EvaluationRun = {
+    id: number;
+    name: string;
+    schema_version: string;
+    created_at: string;
+    configuration: Record<string, unknown>;
+    response_count: number;
+    metric_count: number;
+};
+
+export type EvaluationMetricResult = {
+    metric: EvaluationMetricName;
+    metric_profile: string;
+    judge_model: string;
+    embedding_model: string | null;
+    strictness: number | null;
+    score: number | null;
+    status: EvaluationMetricStatus;
+    duration_seconds: number | null;
+    execution_metadata: Record<string, unknown>;
+};
+
+export type EvaluationCitationMetrics = {
+    citation_present: boolean;
+    citation_count: number;
+    valid_citations: number;
+    invalid_citations: number;
+    valid_citation_occurrences: number;
+    invalid_citation_occurrences: number;
+    citation_validity_rate: number | null;
+    citation_indices_valid: boolean | null;
+    cited_source_coverage: number | null;
+};
+
+export type EvaluationAbstentionMetrics = {
+    answerable: boolean;
+    response_type: string;
+    generation_performed: boolean;
+    false_refusal: boolean | null;
+    correct_abstention: boolean | null;
+    potential_unsupported_answer: boolean | null;
+    abstention_decision_correct: boolean | null;
+    manual_review_required: boolean;
+    abstention_outcome: string;
+};
+
+export type EvaluationResponse = {
+    id: number;
+    case_id: string;
+    engine: AIEngine;
+    prompt_profile: string;
+    provider: string;
+    generation_model: string;
+    top_k: number;
+    threshold: number;
+    captured_at: string;
+    quality_profile: string;
+    source_count: number;
+    citation_required: boolean;
+
+    citation_metrics: EvaluationCitationMetrics;
+
+    abstention_metrics: EvaluationAbstentionMetrics;
+
+    performance_metrics: Partial<BenchmarkMetrics>;
+
+    metrics: Partial<
+        Record<
+            EvaluationMetricName,
+            EvaluationMetricResult
+        >
+    >;
+};
+
+export type EvaluationOverviewData = {
+    runs: EvaluationRun[];
+    total_runs: number;
+    limit: number;
+};
+
+export type EvaluationDetailData = {
+    run: EvaluationRun;
+    responses: EvaluationResponse[];
+};
