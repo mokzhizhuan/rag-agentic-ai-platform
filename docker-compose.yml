@@ -68,6 +68,7 @@ services:
       - langsmith_api_key
       - langfuse_public_key
       - langfuse_secret_key
+      - langflow_api_key
     environment:
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"
@@ -78,6 +79,10 @@ services:
       KEYCLOAK_AUDIENCE: rag-api
       CORS_ALLOWED_ORIGINS: http://localhost:5174
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      LANGFLOW_BASE_URL: http://langflow:7860
+      LANGFLOW_ENABLED: "true"
+      LANGFLOW_TIMEOUT_SECONDS: "300"
+      LANGFLOW_FLOW_ID: "ab8205e7-7253-45e3-b437-87660878a577"
     ports:
       - '127.0.0.1:8200:8000'
     volumes:
@@ -97,9 +102,32 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    # Phase 10.9 - Langflow
+    # Phase 10.9 - Langflow
+  langflow:
+    image: langflowai/langflow:1.13.5
+    ports:
+      - '127.0.0.1:7860:7860'
+    environment:
+      LANGFLOW_HOST: "0.0.0.0"
+      LANGFLOW_PORT: "7860"
+      LANGFLOW_AUTO_LOGIN: "false"
+      LANGFLOW_SUPERUSER: ${LANGFLOW_SUPERUSER}
+      LANGFLOW_SUPERUSER_PASSWORD: ${LANGFLOW_SUPERUSER_PASSWORD:?Set Langflow password}
+      LANGFLOW_CONFIG_DIR: /app/langflow
+      LANGFLOW_SAVE_DB_IN_CONFIG_DIR: "true"
 
+      # Allow local Ollama connection
+      LANGFLOW_SSRF_PROTECTION_ENABLED: "true"
+      LANGFLOW_CONNECTOR_SSRF_VALIDATION_ENABLED: "true"
+      LANGFLOW_SSRF_ALLOWED_HOSTS: "host.docker.internal"
+
+    volumes:
+      - langflow_data:/app/langflow
+    restart: unless-stopped
 volumes:
   pg_data:
+  langflow_data:
 secrets:
   openai_api_key:
     file: ./secrets/openai_api_key.txt
@@ -109,3 +137,5 @@ secrets:
     file: ./secrets/langfuse_public_key.txt
   langfuse_secret_key:
     file: ./secrets/langfuse_secret_key.txt
+  langflow_api_key:
+    file: ./secrets/langflow_api_key.txt
