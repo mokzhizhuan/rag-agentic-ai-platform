@@ -242,3 +242,53 @@ export type EvaluationDetailData = {
     run: EvaluationRun;
     responses: EvaluationResponse[];
 };
+
+
+// ==================================================
+// Phase 10.9.6 - Langflow Chat Integration
+// ==================================================
+
+// Preserve existing benchmark and evaluation engines.
+export type ChatEngine = AIEngine | 'langflow';
+
+export type LangflowRagRequest = {
+    question: string;
+};
+
+export type LangflowSource = Source & {
+    citation: number;
+};
+
+export type LangflowCitationValidation = {
+    has_citations: boolean;
+    cited_indices: number[];
+    valid_indices: number[];
+    invalid_indices: number[];
+    all_citations_valid: boolean;
+};
+
+export type LangflowMetrics = {
+    retrieval_ms: number;
+    generation_ms: number | null;
+    total_ms: number;
+    retrieved_chunks: number;
+    supplied_chunks: number;
+};
+
+export type LangflowRagResponse = {
+    engine: 'langflow';
+    provider: 'ollama';
+    mode: 'rag';
+    answer: string;
+    sources: LangflowSource[];
+    generation_performed: boolean;
+    citations: LangflowCitationValidation;
+    metrics: LangflowMetrics;
+};
+
+// Temporary frontend-only result.
+// Not a persisted Django conversation or message.
+export type LangflowChatResult = {
+    question: string;
+    response: LangflowRagResponse;
+};

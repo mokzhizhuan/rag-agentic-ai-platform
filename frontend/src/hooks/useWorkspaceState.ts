@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import type { Doc, Source, Msg, Conversation, Memory, CharacterProfile, GenerationJob, ZipValidationReport, Artifact } from '../types';
-import type { IngestionEngine, AIEngine, GraphExecution } from '../types';
+import type {
+    IngestionEngine,
+    ChatEngine,
+    GraphExecution,
+    LangflowChatResult,
+} from '../types';
 export function useWorkspaceState() {
     const [docs, setDocs] = useState<Doc[]>([]);
     const [artifacts, setArtifacts] = useState<Artifact[]>([]);
@@ -64,7 +69,10 @@ export function useWorkspaceState() {
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [provider, setProvider] = useState<'ollama' | 'openai'>('ollama');
-    const [engine, setEngine] = useState<AIEngine>('custom');
+    const [engine, setEngine] = useState<ChatEngine>('custom');
+
+    const [langflowResult, setLangflowResult] =
+        useState<LangflowChatResult | null>(null);
     const [mode, setMode] = useState<'auto' | 'rag' | 'agent'>('auto');
     const [graphExecution, setGraphExecution] = useState<GraphExecution>({ route: null, nodes: [], error: '' });
     const [toolStatus, setToolStatus] = useState('');
@@ -77,6 +85,8 @@ export function useWorkspaceState() {
     'observability' |
     'evaluation'
     >('chat');
-    return { graphExecution, setGraphExecution, docs, setDocs, artifacts, setArtifacts, zipReports, setZipReports, zipValidating, setZipValidating, zipValidationErrors, setZipValidationErrors, artifactPrompt, setArtifactPrompt, artifactFormat, setArtifactFormat, videoDuration, setVideoDuration, artifactBusy, setArtifactBusy, generationJobs, setGenerationJobs, clockNow, setClockNow, artifactStatus, setArtifactStatus, artifactFiles, setArtifactFiles, characters, setCharacters, referencePreset, setReferencePreset, referenceWeights, setReferenceWeights, referenceHandling, setReferenceHandling, presetWeights, roles, characterLock, setCharacterLock, selectedCharacter, setSelectedCharacter, newCharacterName, setNewCharacterName, newCharacterDescription, setNewCharacterDescription, newCharacterImage, setNewCharacterImage, characterBusy, setCharacterBusy, previewArtifactId, setPreviewArtifactId, previewType, setPreviewType, previewSrc, setPreviewSrc, previewText, setPreviewText, previewLoading, setPreviewLoading, previewNote, setPreviewNote, file, setFile, uploadFeedback, setUploadFeedback, chatFiles, setChatFiles, memories, setMemories, memoryMode, setMemoryMode, memoryDraft, setMemoryDraft, memoryFeedback, setMemoryFeedback, query, setQuery, question, setQuestion, results, setResults, conversations, setConversations, activeId, setActiveId, messages, setMessages, busy, setBusy, streamText, setStreamText, streamStatus, setStreamStatus, streamSources, setStreamSources, pendingQuestion, setPendingQuestion, error, setError, notice, setNotice, provider, setProvider, engine, setEngine, mode, setMode, toolStatus, setToolStatus, tab, setTab, ingestionEngine,setIngestionEngine };
+    return { graphExecution, setGraphExecution, docs, setDocs, artifacts, setArtifacts, zipReports, setZipReports, zipValidating, setZipValidating, zipValidationErrors, setZipValidationErrors, artifactPrompt, setArtifactPrompt, artifactFormat, setArtifactFormat, videoDuration, setVideoDuration, artifactBusy, setArtifactBusy, generationJobs, setGenerationJobs, clockNow, setClockNow, artifactStatus, setArtifactStatus, artifactFiles, setArtifactFiles, characters, setCharacters, referencePreset, setReferencePreset, referenceWeights, setReferenceWeights, referenceHandling, setReferenceHandling, presetWeights, roles, characterLock, setCharacterLock, selectedCharacter, setSelectedCharacter, newCharacterName, setNewCharacterName, newCharacterDescription, setNewCharacterDescription, newCharacterImage, setNewCharacterImage, characterBusy, setCharacterBusy, previewArtifactId, setPreviewArtifactId, previewType, setPreviewType, previewSrc, setPreviewSrc, previewText, setPreviewText, previewLoading, setPreviewLoading, previewNote, setPreviewNote, file, setFile, uploadFeedback, setUploadFeedback, chatFiles, setChatFiles, memories, setMemories, memoryMode, setMemoryMode, memoryDraft, setMemoryDraft, memoryFeedback, setMemoryFeedback, query, setQuery, question, setQuestion, results, setResults, conversations, setConversations, activeId, setActiveId, messages, setMessages, busy, setBusy, streamText, setStreamText, streamStatus, setStreamStatus, streamSources, setStreamSources, pendingQuestion, setPendingQuestion, error, setError, notice, setNotice, provider, setProvider, engine, setEngine,
+langflowResult, setLangflowResult,
+mode, setMode, toolStatus, setToolStatus, tab, setTab, ingestionEngine,setIngestionEngine };
 }
 export type WorkspaceState = ReturnType<typeof useWorkspaceState>;

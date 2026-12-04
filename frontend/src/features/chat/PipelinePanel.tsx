@@ -4,6 +4,75 @@ export function PipelinePanel({ workspace }: {
 }) {
     const { engine, provider } = workspace;
 
+    if (engine === 'langflow') return (
+
+        <div className="ai-pipeline-panel">
+
+            <div className="ai-pipeline-title">
+                Selected AI Pipeline &middot; Langflow
+            </div>
+
+            <div className="ai-pipeline-grid">
+
+                <div>
+                    <small>Framework</small>
+                    <strong>Langflow</strong>
+                </div>
+
+                <div>
+                    <small>Generation provider</small>
+                    <strong>Ollama</strong>
+                </div>
+
+                <div>
+                    <small>Knowledge retriever</small>
+                    <strong>Django ORM</strong>
+                </div>
+
+                <div>
+                    <small>Vector database</small>
+                    <strong>PostgreSQL + pgvector</strong>
+                </div>
+
+            </div>
+
+            <div className="ai-pipeline-flow">
+
+                <span>Query</span>
+                <b>&rarr;</b>
+
+                <span>JWT Authentication</span>
+                <b>&rarr;</b>
+
+                <span>Embedding</span>
+                <b>&rarr;</b>
+
+                <span>Owner-filtered Retrieval</span>
+                <b>&rarr;</b>
+
+                <span>Secure Context</span>
+                <b>&rarr;</b>
+
+                <span>Langflow Workflow</span>
+                <b>&rarr;</b>
+
+                <span>Ollama Generation</span>
+                <b>&rarr;</b>
+
+                <span>Citation Validation</span>
+
+            </div>
+
+            <small className="ai-pipeline-note">
+                Django authenticates the user and retrieves
+                authorized passages. Langflow orchestrates
+                local AI generation. Generation is skipped
+                when no usable evidence is available.
+            </small>
+
+        </div>
+    );
+
     if (engine === 'llamaindex') return (
         <div className="ai-pipeline-panel">
 

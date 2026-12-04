@@ -1,5 +1,5 @@
 
-import type { AIEngine } from '../../types';
+import type { ChatEngine } from '../../types';
 import type { Workspace } from '../../hooks/useWorkspace';
 
 export function ChatToolbar({
@@ -7,6 +7,7 @@ export function ChatToolbar({
 }: {
     workspace: Workspace;
 }) {
+
     const {
         busy,
         engine,
@@ -15,15 +16,44 @@ export function ChatToolbar({
         setEngine,
         setMode,
         setProvider,
+        setChatFiles,
+        setLangflowResult,
+        setError,
     } = workspace;
 
     const isLlamaIndex = engine === 'llamaindex';
 
-    function changeEngine(next: AIEngine) {
-        setEngine(next);
+    const isLangflow = engine === 'langflow';
 
-        if (next === 'llamaindex') {
+    const localOnly = isLlamaIndex || isLangflow;
+
+    function changeEngine(next: ChatEngine) {
+
+        if (busy || next === engine) {
+            return;
+        }
+
+        setEngine(next);
+        setError('');
+
+        // Clear temporary Langflow response when
+        // switching between frameworks.
+        setLangflowResult(null);
+
+        if (
+            next === 'llamaindex' ||
+            next === 'langflow'
+        ) {
             setProvider('ollama');
+        }
+
+        if (next === 'langflow') {
+
+            setMode('rag');
+
+            // Langflow uses indexed Knowledge Base
+            // documents, not direct chat attachments.
+            setChatFiles([]);
         }
     }
 
@@ -34,8 +64,8 @@ export function ChatToolbar({
                 Provider
 
                 <select
-                    value={isLlamaIndex ? 'ollama' : provider}
-                    disabled={busy || isLlamaIndex}
+                    value={localOnly ? 'ollama' : provider}
+                    disabled={busy || localOnly}
                     onChange={e =>
                         setProvider(
                             e.target.value as 'ollama' | 'openai'
@@ -46,7 +76,7 @@ export function ChatToolbar({
                         Ollama &middot; Local
                     </option>
 
-                    {!isLlamaIndex && (
+                    {!localOnly && (
                         <option value="openai">
                             OpenAI &middot; API
                         </option>
@@ -61,7 +91,9 @@ export function ChatToolbar({
                     value={engine}
                     disabled={busy}
                     onChange={e =>
-                        changeEngine(e.target.value as AIEngine)
+                        changeEngine(
+                            e.target.value as ChatEngine
+                        )
                     }
                 >
                     <option value="custom">
@@ -79,6 +111,10 @@ export function ChatToolbar({
                     <option value="llamaindex">
                         LlamaIndex
                     </option>
+
+                    <option value="langflow">
+                        Langflow
+                    </option>
                 </select>
             </label>
 
@@ -86,25 +122,32 @@ export function ChatToolbar({
                 Mode
 
                 <select
-                    value={mode}
-                    disabled={busy}
+                    value={isLangflow ? 'rag' : mode}
+                    disabled={busy || isLangflow}
                     onChange={e =>
                         setMode(
-                            e.target.value as 'auto' | 'rag' | 'agent'
+                            e.target.value as
+                                'auto' | 'rag' | 'agent'
                         )
                     }
                 >
-                    <option value="auto">
-                        Auto &middot; Smart routing
-                    </option>
+
+                    {!isLangflow && (
+                        <option value="auto">
+                            Auto &middot; Smart routing
+                        </option>
+                    )}
 
                     <option value="rag">
                         Standard RAG
                     </option>
 
-                    <option value="agent">
-                        Agentic &middot; Read-only
-                    </option>
+                    {!isLangflow && (
+                        <option value="agent">
+                            Agentic &middot; Read-only
+                        </option>
+                    )}
+
                 </select>
             </label>
 
@@ -112,6 +155,14 @@ export function ChatToolbar({
                 <small className="muted">
                     LlamaIndex currently supports
                     local Ollama inference only.
+                </small>
+            )}
+
+            {isLangflow && (
+                <small className="muted">
+                    Langflow uses local Ollama inference
+                    and authorized Knowledge Base documents.
+                    Responses are temporary and non-streaming.
                 </small>
             )}
 

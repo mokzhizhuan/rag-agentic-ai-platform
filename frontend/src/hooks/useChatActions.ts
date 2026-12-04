@@ -1,6 +1,6 @@
 import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
-import { API } from '../services/api';
+import { API, askLangflowRag } from '../services/api';
 import type Keycloak from 'keycloak-js';
 import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
@@ -15,6 +15,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         provider, 
         question, 
         setGraphExecution,
+        setLangflowResult,
         setActiveId, 
         setBusy, 
         setChatFiles, 
@@ -54,6 +55,13 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         }
     }
     async function send() {
+
+        if (engine === 'langflow') {
+
+            await sendLangflow();
+
+            return;
+        }
         if (busy || (question.trim().length < 2 && !chatFiles.length))
             return;
         const text = question.trim() || 'Please analyze the selected file(s).';
@@ -184,6 +192,91 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             }
         }
     }
+
+    async function sendLangflow() {
+
+        if (busy) {
+            return;
+        }
+
+        const text = question.trim();
+        const length = Array.from(text).length;
+
+        if (length < 2 || length > 1000) {
+
+            setError(
+                'Question must contain 2-1000 characters.'
+            );
+
+            return;
+        }
+
+        if (chatFiles.length > 0) {
+
+            setError(
+                'Langflow supports indexed Knowledge Base documents only.'
+            );
+
+            return;
+        }
+
+        setBusy(true);
+        setError('');
+        setNotice('');
+        setMemoryFeedback('');
+
+        setLangflowResult(null);
+
+        setPendingQuestion(text);
+        setStreamText('');
+        setStreamSources([]);
+        setToolStatus('');
+
+        setStreamStatus(
+            'Executing Langflow RAG workflow...'
+        );
+
+        setGraphExecution({
+            route: null,
+            nodes: [],
+            error: '',
+        });
+
+        setQuestion('');
+
+        try {
+
+            const result = await askLangflowRag(
+                api,
+                text
+            );
+
+            setLangflowResult({
+                question: text,
+                response: result,
+            });
+
+        } catch (e) {
+
+            setError(
+                e instanceof Error
+                    ? e.message
+                    : String(e)
+            );
+
+            setQuestion(text);
+
+        } finally {
+
+            setBusy(false);
+            setPendingQuestion('');
+            setStreamStatus('');
+            setStreamText('');
+            setStreamSources([]);
+            setToolStatus('');
+        }
+    }
+
     async function removeChat(id: number) {
         if (!window.confirm('Delete this conversation?'))
             return;

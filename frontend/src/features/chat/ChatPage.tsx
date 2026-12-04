@@ -1,32 +1,122 @@
+
 import type { Workspace } from '../../hooks/useWorkspace';
+
 import { MessageList } from './MessageList';
+import { LangflowMessageList } from './LangflowMessageList';
 import { ConversationSidebar } from './ConversationSidebar';
 import { ChatAttachments } from './ChatAttachments';
 import { ChatEntry } from './ChatEntry';
 import { ChatToolbar } from './ChatToolbar';
 
-export function ChatPage({ workspace }: { workspace: Workspace }) {
-  const { mode, engine } = workspace;
+export function ChatPage({
+    workspace
+}: {
+    workspace: Workspace;
+}) {
 
-  const modeDescription = engine === 'langgraph' && mode === 'auto'
-    ? 'LangGraph uses rule-based routing between documents, calculator and general AI. Web search is disabled.'
-    : mode === 'auto'
-    ? 'Auto chooses between general AI knowledge and your indexed documents. Web search is disabled; document citations appear when used.'
-    : mode === 'rag'
-      ? 'Answers use only authorized uploaded documents, with source citations.'
-      : 'Agentic mode chooses a read-only tool: knowledge search or calculator.';
+    const {
+        mode,
+        engine,
+        busy,
+        setLangflowResult,
+        setQuestion,
+        setError,
+    } = workspace;
 
-  return (
-    <div className="chat-layout">
-      <ConversationSidebar workspace={workspace} />
-      <section className="chat-panel">
-        <h2>Conversation History & AI Memory</h2>
-        <ChatToolbar workspace={workspace} />
-        <p className="muted">{modeDescription}</p>
-        <MessageList workspace={workspace} />
-        <ChatAttachments workspace={workspace} />
-        <ChatEntry workspace={workspace} />
-      </section>
-    </div>
-  );
+    const isLangflow = engine === 'langflow';
+
+    const modeDescription =
+        isLangflow
+            ? 'Langflow answers using only your authorized Knowledge Base documents. Responses are temporary and are not saved to conversation history.'
+            : engine === 'langgraph' && mode === 'auto'
+            ? 'LangGraph uses rule-based routing between documents, calculator and general AI. Web search is disabled.'
+            : mode === 'auto'
+            ? 'Auto chooses between general AI knowledge and your indexed documents. Web search is disabled; document citations appear when used.'
+            : mode === 'rag'
+            ? 'Answers use only authorized uploaded documents, with source citations.'
+            : 'Agentic mode chooses a read-only tool: knowledge search or calculator.';
+
+    return (
+
+        <div className="chat-layout">
+
+            {isLangflow ? (
+
+                <aside className="sidebar">
+
+                    <h3>Langflow Session</h3>
+
+                    <button
+                        disabled={busy}
+                        onClick={() => {
+                            setLangflowResult(null);
+                            setQuestion('');
+                            setError('');
+                        }}
+                    >
+                        + New Session
+                    </button>
+
+                    <p className="muted">
+                        Temporary RAG session.
+                    </p>
+
+                    <p className="muted">
+                        Conversation history and AI memory
+                        are not enabled for Langflow.
+                    </p>
+
+                </aside>
+
+            ) : (
+
+                <ConversationSidebar
+                    workspace={workspace}
+                />
+            )}
+
+            <section className="chat-panel">
+
+                <h2>
+                    {isLangflow
+                        ? 'Langflow Knowledge Chat'
+                        : 'Conversation History & AI Memory'}
+                </h2>
+
+                <ChatToolbar
+                    workspace={workspace}
+                />
+
+                <p className="muted">
+                    {modeDescription}
+                </p>
+
+                {isLangflow ? (
+
+                    <LangflowMessageList
+                        workspace={workspace}
+                    />
+
+                ) : (
+
+                    <MessageList
+                        workspace={workspace}
+                    />
+                )}
+
+                {!isLangflow && (
+
+                    <ChatAttachments
+                        workspace={workspace}
+                    />
+                )}
+
+                <ChatEntry
+                    workspace={workspace}
+                />
+
+            </section>
+
+        </div>
+    );
 }
