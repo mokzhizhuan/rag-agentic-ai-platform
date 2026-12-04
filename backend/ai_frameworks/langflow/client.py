@@ -1,3 +1,4 @@
+
 import logging
 import time
 from uuid import uuid4
@@ -6,6 +7,7 @@ import requests
 
 from config.secret_manager import get_langflow_api_key
 
+from .context import MAX_REQUEST_CHARS
 from .config import get_langflow_config
 
 from .exceptions import (
@@ -21,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 def extract_answer(data) -> str:
+    """Extract the generated answer from Langflow."""
 
     try:
         answer = (
@@ -50,6 +53,7 @@ def extract_answer(data) -> str:
 
 
 def run_langflow(question: str) -> dict:
+    """Execute the existing basic-chat workflow."""
 
     if not isinstance(question, str):
         raise ValueError(
@@ -63,7 +67,47 @@ def run_langflow(question: str) -> dict:
             "Question must contain 2-1000 characters."
         )
 
-    config = get_langflow_config()
+    return _execute_langflow(
+        question,
+        rag=False,
+    )
+
+
+def run_langflow_rag(request_text: str) -> dict:
+    """Execute the owner-isolated RAG generation workflow."""
+
+    if not isinstance(request_text, str):
+        raise ValueError(
+            "RAG request must be text."
+        )
+
+    request_text = request_text.strip()
+
+    if not 2 <= len(request_text) <= MAX_REQUEST_CHARS:
+        raise ValueError(
+            "Invalid RAG request length."
+        )
+
+    return _execute_langflow(
+        request_text,
+        rag=True,
+    )
+
+
+def _execute_langflow(
+    input_value: str,
+    *,
+    rag: bool,
+) -> dict:
+    """Shared secure HTTP execution for both workflows."""
+
+    # Select the backend-configured workflow.
+    config = (
+        get_langflow_config(rag=True)
+        if rag
+        else get_langflow_config()
+    )
+
     api_key = get_langflow_api_key()
 
     if not api_key:
@@ -76,8 +120,9 @@ def run_langflow(question: str) -> dict:
         f"/api/v1/run/{config.flow_id}"
     )
 
+    # Generate a separate session for every execution.
     payload = {
-        "input_value": question,
+        "input_value": input_value,
         "input_type": "chat",
         "output_type": "chat",
         "session_id": str(uuid4()),

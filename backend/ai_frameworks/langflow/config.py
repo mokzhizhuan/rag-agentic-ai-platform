@@ -26,7 +26,10 @@ def is_langflow_enabled() -> bool:
     )
 
 
-def get_langflow_config() -> LangflowConfig:
+def get_langflow_config(
+    *,
+    rag: bool = False,
+) -> LangflowConfig:
 
     if not is_langflow_enabled():
         raise LangflowDisabledError(
@@ -44,8 +47,14 @@ def get_langflow_config() -> LangflowConfig:
             "Invalid Langflow server configuration."
         )
 
+    flow_variable = (
+        "LANGFLOW_RAG_FLOW_ID"
+        if rag
+        else "LANGFLOW_FLOW_ID"
+    )
+
     flow_id = os.getenv(
-        "LANGFLOW_FLOW_ID", ""
+        flow_variable, ""
     ).strip()
 
     try:
@@ -54,7 +63,20 @@ def get_langflow_config() -> LangflowConfig:
         raise LangflowConfigurationError(
             "Invalid Langflow workflow configuration."
         ) from None
+    if rag:
+        try:
+            basic_flow_id = str(UUID(
+                os.getenv("LANGFLOW_FLOW_ID", "").strip()
+            ))
+        except (ValueError, AttributeError):
+            raise LangflowConfigurationError(
+                "Invalid basic workflow configuration."
+            ) from None
 
+        if flow_id == basic_flow_id:
+            raise LangflowConfigurationError(
+                "Basic and RAG workflows must be different."
+            )
     try:
         timeout = int(
             os.getenv(

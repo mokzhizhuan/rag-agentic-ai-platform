@@ -1,3 +1,4 @@
+
 services:
   db:
     image: pgvector/pgvector:0.8.7-pg16
@@ -54,7 +55,7 @@ services:
     ports:
       - '127.0.0.1:8180:8080'
     volumes:
-       - ./keycloak/rag-app-realm.json:/opt/keycloak/data/import/rag-app-realm.json:ro
+      - ./keycloak/rag-app-realm.json:/opt/keycloak/data/import/rag-app-realm.json:ro
     depends_on:
       db:
         condition: service_healthy
@@ -79,10 +80,15 @@ services:
       KEYCLOAK_AUDIENCE: rag-api
       CORS_ALLOWED_ORIGINS: http://localhost:5174
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+
+      # Phase 10.9 - Langflow client configuration
       LANGFLOW_BASE_URL: http://langflow:7860
       LANGFLOW_ENABLED: "true"
       LANGFLOW_TIMEOUT_SECONDS: "300"
-      LANGFLOW_FLOW_ID: "ab8205e7-7253-45e3-b437-87660878a577"
+      LANGFLOW_FLOW_ID: "${LANGFLOW_FLOW_ID:-}"
+      LANGFLOW_RAG_FLOW_ID: "${LANGFLOW_RAG_FLOW_ID:-}"
+      LANGFLOW_RAG_API_ENABLED: "${LANGFLOW_RAG_API_ENABLED:-false}"
+
     ports:
       - '127.0.0.1:8200:8000'
     volumes:
@@ -102,8 +108,8 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
-    # Phase 10.9 - Langflow
-    # Phase 10.9 - Langflow
+
+  # Phase 10.9 - Langflow
   langflow:
     image: langflowai/langflow:1.13.5
     ports:
@@ -122,12 +128,32 @@ services:
       LANGFLOW_CONNECTOR_SSRF_VALIDATION_ENABLED: "true"
       LANGFLOW_SSRF_ALLOWED_HOSTS: "host.docker.internal"
 
+      # Phase 10.9.5 - Privacy and retention controls
+      DO_NOT_TRACK: "true"
+      LANGFLOW_DO_NOT_TRACK: "true"
+      LANGFLOW_NATIVE_TRACING: "false"
+      LANGFLOW_DEACTIVATE_TRACING: "true"
+      LANGFLOW_LOG_LEVEL: "WARNING"
+      LANGFLOW_LOG_TRACE_LOCALS: "false"
+
+      # Disable execution content storage
+      LANGFLOW_TRANSACTIONS_STORAGE_ENABLED: "false"
+      LANGFLOW_VERTEX_BUILDS_STORAGE_ENABLED: "false"
+      LANGFLOW_SYNC_RESULT_STORAGE_ENABLED: "false"
+      LANGFLOW_TELEMETRY_WRITER_ENABLED: "false"
+
+      # Disable external tracing in Langflow
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+
     volumes:
       - langflow_data:/app/langflow
     restart: unless-stopped
+
 volumes:
   pg_data:
   langflow_data:
+
 secrets:
   openai_api_key:
     file: ./secrets/openai_api_key.txt
