@@ -1,4 +1,5 @@
 
+import json
 import time
 
 from knowledge.retrieval import retrieve_passages
@@ -18,6 +19,8 @@ from .citations import validate_citations
 def answer_with_langflow(
     question: str,
     owner_sub: str,
+    *,
+    capture_context: bool = False,
 ) -> dict:
     """Execute an owner-filtered Langflow RAG pipeline."""
 
@@ -42,11 +45,10 @@ def answer_with_langflow(
             "Question must contain 2-1000 characters."
         )
 
-    # 3. Confirm that the configured RAG workflow
-    # is enabled and has valid configuration.
+    # 3. Confirm valid RAG workflow configuration.
     get_langflow_config(rag=True)
 
-    # 4. Retrieve only the owner's relevant documents.
+    # 4. Retrieve authorized passages.
     retrieval_started = time.perf_counter()
 
     passages = retrieve_passages(
@@ -59,16 +61,16 @@ def answer_with_langflow(
         2,
     )
 
-    # 5. Build the bounded Langflow input.
+    # 5. Construct bounded context.
     request_text, sources = build_rag_context(
         question,
         passages,
     )
 
-    # 6. Skip generation if no usable evidence exists.
+    # 6. Skip generation without usable evidence.
     if not sources:
 
-        return {
+        response = {
             "engine": "langflow",
             "provider": "ollama",
             "mode": "rag",
@@ -91,7 +93,12 @@ def answer_with_langflow(
             },
         }
 
-    # 7. Execute the configured Langflow workflow.
+        if capture_context:
+            response["retrieved_contexts"] = []
+
+        return response
+
+    # 7. Execute Langflow generation.
     generation_started = time.perf_counter()
 
     result = run_langflow_rag(
@@ -105,14 +112,14 @@ def answer_with_langflow(
 
     answer = result["answer"]
 
-    # 8. Check generated citation references.
+    # 8. Validate citation indices.
     citations = validate_citations(
         answer,
         sources,
     )
 
-    # 9. Return the answer and Django-controlled sources.
-    return {
+    # 9. Construct the normal response.
+    response = {
         "engine": "langflow",
         "provider": "ollama",
         "mode": "rag",
@@ -131,3 +138,20 @@ def answer_with_langflow(
             "supplied_chunks": len(sources),
         },
     }
+
+    # 10. Optional internal evaluation context.
+    # Capture exactly the bounded evidence supplied
+    # to Langflow, rather than the shorter excerpts.
+    #
+    # Disabled by default.
+    # Never expose this as a client-controlled option.
+    if capture_context:
+
+        payload = json.loads(request_text)
+
+        response["retrieved_contexts"] = [
+            passage["text"]
+            for passage in payload["source_passages"]
+        ]
+
+    return response
