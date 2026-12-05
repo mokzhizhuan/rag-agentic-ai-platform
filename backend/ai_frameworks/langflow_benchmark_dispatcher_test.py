@@ -124,11 +124,15 @@ class LangflowBenchmarkDispatcherTests(
 
         mocked_langflow.assert_not_called()
 
-    def test_unsupported_scope_rejected_before_dispatch(self):
+    
+    def test_all_engines_require_internal_scope_capture(self):
 
         targets = {
+            "custom": "custom_retrieve",
+            "langchain": "langchain_retrieve_passages",
             "langgraph": "run_langgraph_benchmark",
             "llamaindex": "llamaindex_retrieve_passages",
+            "langflow": "run_langflow_benchmark",
         }
 
         for engine, target in targets.items():
@@ -137,22 +141,23 @@ class LangflowBenchmarkDispatcherTests(
 
                 with patch(
                     f"{RUNNER}.{target}"
-                ) as mocked_execution:
+                ) as execution:
 
                     with self.assertRaisesRegex(
                         ValueError,
-                        "Scoped retrieval is not yet implemented",
+                        "internal evaluation capture",
                     ):
 
                         _run_benchmark(
                             "Test question",
                             "test-owner",
                             engine,
-                            capture_context=True,
+                            capture_context=False,
                             document_ids=[123],
                         )
 
-                    mocked_execution.assert_not_called()
+                    execution.assert_not_called()
+
 
     @patch(f"{RUNNER}.run_langflow_benchmark")
     def test_empty_scope_forwarded_without_fallback(

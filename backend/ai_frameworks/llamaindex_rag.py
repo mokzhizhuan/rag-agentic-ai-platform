@@ -16,7 +16,7 @@ from pgvector.django import CosineDistance
 
 from knowledge.models import KnowledgeChunk
 from knowledge.embeddings import config
-
+from knowledge.document_scope import apply_document_scope
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +96,8 @@ class DjangoLlamaIndexRetriever(BaseRetriever):
         owner_sub: str,
         top_k: int = 2,
         min_similarity: float = 0.15,
+        *,
+        document_ids=None,
     ):
         if not isinstance(owner_sub, str) or not owner_sub.strip():
             raise LlamaIndexRAGError(
@@ -115,6 +117,7 @@ class DjangoLlamaIndexRetriever(BaseRetriever):
         self.owner_sub = owner_sub
         self.top_k = max(1, min(int(top_k), 20))
         self.min_similarity = min_similarity
+        self.document_ids = document_ids
 
         super().__init__()
 
@@ -137,12 +140,13 @@ class DjangoLlamaIndexRetriever(BaseRetriever):
                 "LlamaIndex currently supports Ollama embeddings only."
             )
 
-        # Security: retrieve only documents owned by this user.
-        base = KnowledgeChunk.objects.filter(
-            document__owner_sub=self.owner_sub,
-            document__status="ready",
-            document__embedding_provider=provider,
-            document__embedding_model=model,
+        # Security: validate ownership and optional document scope.
+        base = apply_document_scope(
+            queryset=KnowledgeChunk.objects.all(),
+            owner_sub=self.owner_sub,
+            document_ids=self.document_ids,
+            provider=provider,
+            model=model,
         )
 
         if not base.exists():
@@ -222,11 +226,20 @@ class DjangoLlamaIndexRetriever(BaseRetriever):
         return nodes
 
 
+
 def retrieve_nodes(
     question: str,
     owner_sub: str,
+    *,
+    document_ids=None,
 ) -> list[NodeWithScore]:
     """Retrieve LlamaIndex nodes from PostgreSQL."""
+
+    scope_kwargs = (
+        {}
+        if document_ids is None
+        else {"document_ids": document_ids}
+    )
 
     retriever = DjangoLlamaIndexRetriever(
         owner_sub=owner_sub,
@@ -239,9 +252,11 @@ def retrieve_nodes(
                 "0.15",
             )
         ),
+        **scope_kwargs,
     )
 
     return retriever.retrieve(question)
+
 
 
 def nodes_to_passages(
@@ -266,15 +281,25 @@ def nodes_to_passages(
     ]
 
 
+
 def retrieve_passages(
     question: str,
     owner_sub: str,
+    *,
+    document_ids=None,
 ) -> list[dict]:
     """Retrieve passages compatible with the existing chat API."""
+
+    scope_kwargs = (
+        {}
+        if document_ids is None
+        else {"document_ids": document_ids}
+    )
 
     nodes = retrieve_nodes(
         question,
         owner_sub,
+        **scope_kwargs,
     )
 
     return nodes_to_passages(nodes)

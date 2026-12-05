@@ -143,29 +143,26 @@ def _run_benchmark(
         )
 
     # Validate scope before any retrieval or dispatch.
-    if document_ids is not None:
-
-        if not capture_context:
-            raise ValueError(
-                "Document scope requires internal evaluation capture."
-            )
-
-        if engine not in (
-            "custom",
-            "langchain",
-            "langflow",
-        ):
-            raise ValueError(
-                "Scoped retrieval is not yet implemented "
-                "for this benchmark engine."
-            )
+    # Scoped retrieval is reserved for internal evaluation.
+    if document_ids is not None and not capture_context:
+        raise ValueError(
+            "Document scope requires internal evaluation capture."
+        )
 
     if engine == "langgraph":
+
+        scope_kwargs = (
+            {}
+            if document_ids is None
+            else {"document_ids": document_ids}
+        )
+
         return run_langgraph_benchmark(
             question,
             owner_sub,
             provider,
             capture_context=capture_context,
+            **scope_kwargs,
         )
 
     if engine == "langflow":
@@ -203,9 +200,16 @@ def _run_benchmark(
 
     elif engine == "llamaindex":
 
+        scope_kwargs = (
+            {}
+            if document_ids is None
+            else {"document_ids": document_ids}
+        )
+
         passages = llamaindex_retrieve_passages(
             question,
             owner_sub,
+            **scope_kwargs,
         )
 
     else:
