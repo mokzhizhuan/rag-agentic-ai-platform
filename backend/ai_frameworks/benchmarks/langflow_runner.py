@@ -11,6 +11,9 @@ from ai_frameworks.langflow.exceptions import (
     LangflowDisabledError,
 )
 
+from ai_frameworks.langflow.config import (
+    is_langflow_enabled,
+)
 from .metrics import calculate_source_metrics
 
 
@@ -38,11 +41,24 @@ def run_langflow_benchmark(
 ):
     """Execute Langflow and normalize its benchmark metrics."""
 
+
     # 1. Protect the benchmark execution boundary.
+    if not is_langflow_enabled():
+        raise LangflowDisabledError(
+            "Langflow integration is disabled."
+        )
+
     if not is_langflow_benchmark_enabled():
         raise LangflowDisabledError(
             "Langflow benchmarking is disabled."
         )
+
+    # Document-scoped execution is internal only.
+    if document_ids is not None and not capture_context:
+        raise ValueError(
+            "Document scope requires internal evaluation capture."
+        )
+
 
     # 2. Local provider only.
     if provider != "ollama":

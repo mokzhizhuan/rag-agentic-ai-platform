@@ -66,6 +66,7 @@ def run_agent(
 
 
 
+
 def stream_agent(
     question,
     owner_sub,
@@ -106,7 +107,7 @@ def stream_agent(
                 "Scoped evaluation cannot use conversation memory."
             )
 
-    # Initialize graph state.
+    # Initialize graph state exactly once.
     initial_state = create_initial_state(
         question,
         owner_sub,
@@ -125,7 +126,7 @@ def stream_agent(
     if document_ids is not None:
         initial_state["document_ids"] = document_ids
 
-    # Preserve existing persistent conversation execution.
+    # Preserve persistent conversation execution.
     if thread_id is not None:
 
         from .persistence.execution import stream_persistent
@@ -145,7 +146,7 @@ def stream_agent(
         else "updates"
     )
 
-    # Execute the actual compiled LangGraph workflow.
+    # Execute the compiled LangGraph workflow.
     for item in agent_graph.stream(
         initial_state,
         config={"recursion_limit": 12},
@@ -162,7 +163,6 @@ def stream_agent(
                     isinstance(update, dict)
                     and isinstance(update.get("text"), str)
                 ):
-
                     yield {
                         "token": update["text"],
                     }
@@ -180,21 +180,3 @@ def stream_agent(
                 "node": node_name,
                 "data": data,
             }
-
-
-    initial_state = create_initial_state(
-        question,
-        owner_sub,
-        provider,
-        mode,
-    )
-
-    initial_state.update(
-        history=history or [],
-        memory_context=memory_context,
-        attachment_passages=attachment_passages or [],
-        force_knowledge=force_knowledge,
-    )
-
-    if document_ids is not None:
-        initial_state["document_ids"] = document_ids

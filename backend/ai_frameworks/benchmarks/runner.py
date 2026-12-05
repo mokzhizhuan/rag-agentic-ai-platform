@@ -33,6 +33,9 @@ from .langflow_runner import (
     is_langflow_benchmark_enabled,
 )
 
+from ai_frameworks.langflow.config import (
+    is_langflow_enabled,
+)
 DEFAULT_BENCHMARK_ENGINES = (
     "custom",
     "langchain",
@@ -353,6 +356,7 @@ def run_benchmark(question, owner_sub, engine, provider="ollama"):
         record(owner_sub, "benchmark", started, clock, meta, nodes)
 
 
+
 def validate_selection(engines, order):
     """Validate the requested benchmark frameworks."""
 
@@ -375,13 +379,18 @@ def validate_selection(engines, order):
             "Invalid execution order."
         )
 
-    if (
-        "langflow" in engines
-        and not is_langflow_benchmark_enabled()
-    ):
-        raise ValueError(
-            "Langflow benchmarking is disabled."
-        )
+    if "langflow" in engines:
+
+        if not is_langflow_enabled():
+            raise ValueError(
+                "Langflow integration is disabled."
+            )
+
+        if not is_langflow_benchmark_enabled():
+            raise ValueError(
+                "Langflow benchmarking is disabled."
+            )
+
 
 
 def run_comparison(question, owner_sub, provider="ollama", reverse_order=False,

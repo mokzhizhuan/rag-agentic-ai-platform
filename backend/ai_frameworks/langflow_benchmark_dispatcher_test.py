@@ -24,14 +24,20 @@ class LangflowBenchmarkDispatcherTests(
     unittest.TestCase
 ):
 
+
     def setUp(self):
         env_patch = patch.dict(
             os.environ,
-            {"LANGFLOW_BENCHMARK_ENABLED": "true"},
+            {
+                "LANGFLOW_ENABLED": "true",
+                "LANGFLOW_BENCHMARK_ENABLED": "true",
+                "LANGFLOW_RAG_API_ENABLED": "false",
+            },
         )
 
         env_patch.start()
         self.addCleanup(env_patch.stop)
+
 
     def test_five_engines_registered(self):
         self.assertEqual(

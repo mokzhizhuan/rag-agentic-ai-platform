@@ -4,7 +4,10 @@ import json
 from collections import Counter
 from statistics import mean
 from time import perf_counter
-from .scope_metadata import validate_capture_scope
+from .scope_metadata import (
+    validate_capture_scope,
+    get_result_scope_metadata,
+)
 from .application_evaluator import (
     load_capture_records,
 )
@@ -167,6 +170,92 @@ def evaluate_quality_record(record):
         },
     }
 
+def quality_configuration(record):
+    """Identify compatible quality evaluation settings."""
+
+    metadata = get_result_scope_metadata(record)
+
+    return {
+        "provider": record["provider"],
+
+        "generation_model": record["generation_model"],
+
+        "prompt_profile": record["prompt_profile"],
+
+        "quality_profile": record["quality_profile"],
+
+        "top_k": record["top_k"],
+
+        "threshold": record["threshold"],
+
+        "retrieval_scope_profile":
+            metadata["retrieval_scope_profile"],
+
+        "dataset_sha256":
+            metadata["dataset_sha256"],
+
+        "embedding_provider":
+            metadata["embedding_provider"],
+
+        "embedding_model":
+            metadata["embedding_model"],
+
+        "abstention_profile":
+            record["abstention_metrics"].get(
+                "abstention_profile",
+                "legacy-unspecified-v1",
+            ),
+    }
+
+
+def quality_configuration_key(record):
+    """Build a deterministic comparison key."""
+
+    return json.dumps(
+        quality_configuration(record),
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+
+
+def group_quality_results(results):
+    """Separate incompatible evaluation configurations."""
+
+    groups = {}
+
+    for record in results:
+
+        key = quality_configuration_key(record)
+
+        groups.setdefault(key, []).append(record)
+
+    return list(groups.values())
+
+
+def summarize_quality_groups(results):
+    """Calculate summaries independently per configuration."""
+
+    summaries = []
+
+    for group in group_quality_results(results):
+
+        summary = summarize_quality(group)
+
+        summary["configuration"] = (
+            quality_configuration(group[0])
+        )
+
+        summary["engine_counts"] = dict(
+            Counter(
+                record["engine"]
+                for record in group
+            )
+        )
+
+        summaries.append(summary)
+
+    return summaries
 
 def summarize_quality(results):
 
@@ -174,6 +263,17 @@ def summarize_quality(results):
         item["abstention_metrics"]["abstention_outcome"]
         for item in results
     )
+
+    configurations = {
+        quality_configuration_key(record)
+        for record in results
+    }
+
+    if len(configurations) > 1:
+        raise ValueError(
+            "Cannot summarize incompatible quality "
+            "evaluation configurations."
+        )
 
     applicable_citations = [
 
@@ -386,11 +486,8 @@ def summarize_quality(results):
 
 
 def run_quality_evaluation(file_path):
-
     records = load_capture_records(file_path)
-
     results = []
-
     failed = 0
 
     print("Quality profile:", QUALITY_PROFILE)
@@ -398,7 +495,6 @@ def run_quality_evaluation(file_path):
     print("AI inference required: False")
 
     for record in records:
-
         start = perf_counter()
 
         print("\n" + "=" * 60)
@@ -407,10 +503,7 @@ def run_quality_evaluation(file_path):
         print("Prompt:", record["prompt_profile"])
 
         try:
-
-            result = evaluate_quality_record(
-                record
-            )
+            result = evaluate_quality_record(record)
 
             result["status"] = "success"
 
@@ -425,21 +518,17 @@ def run_quality_evaluation(file_path):
                 allow_nan=False,
             )
 
-            results.append(result)
-
             print(
                 "Citation present:",
-                result["citation_metrics"][
-                    "citation_present"
-                ],
+                result["citation_metrics"]["citation_present"],
             )
 
             print(
                 "Abstention outcome:",
-                result["abstention_metrics"][
-                    "abstention_outcome"
-                ],
+                result["abstention_metrics"]["abstention_outcome"],
             )
+
+            results.append(result)
 
             print(
                 "QUALITY_JSON:",
@@ -448,7 +537,6 @@ def run_quality_evaluation(file_path):
             )
 
         except Exception as exc:
-
             failed += 1
 
             print(
@@ -464,24 +552,60 @@ def run_quality_evaluation(file_path):
                 flush=True,
             )
 
-    summary = summarize_quality(results)
-
-    summary.update({
-
-        "input_records": len(records),
-
-        "successful": len(results),
-
-        "failed": failed,
-
-    })
+    summaries = summarize_quality_groups(results)
 
     print("\n" + "=" * 60)
     print("APPLICATION QUALITY SUMMARY")
 
-    for key, value in summary.items():
+    print("Input records:", len(records))
+    print("Successful:", len(results))
+    print("Failed:", failed)
+    print("Configuration groups:", len(summaries))
 
-        print(f"{key}: {value}")
+    for index, group_summary in enumerate(
+        summaries,
+        start=1,
+    ):
+        print("\n" + "-" * 60)
+        print(f"QUALITY CONFIGURATION {index}")
+
+        for key, value in group_summary["configuration"].items():
+            print(f"{key}: {value}")
+
+        print("\nQuality metrics:")
+
+        for key, value in group_summary.items():
+            if key != "configuration":
+                print(f"{key}: {value}")
+
+        print(
+            "QUALITY_GROUP_SUMMARY_JSON:",
+            json.dumps(
+                group_summary,
+                allow_nan=False,
+            ),
+            flush=True,
+        )
+
+    if len(summaries) == 1:
+        summary = dict(summaries[0])
+
+    elif not summaries:
+        summary = summarize_quality([])
+
+    else:
+        summary = {
+            "quality_profile": QUALITY_PROFILE,
+            "configuration_groups": len(summaries),
+            "pooled_metrics": False,
+            "groups": summaries,
+        }
+
+    summary.update({
+        "input_records": len(records),
+        "successful": len(results),
+        "failed": failed,
+    })
 
     print(
         "QUALITY_SUMMARY_JSON:",
@@ -493,7 +617,6 @@ def run_quality_evaluation(file_path):
     )
 
     if failed:
-
         raise RuntimeError(
             "One or more quality evaluations failed."
         )
