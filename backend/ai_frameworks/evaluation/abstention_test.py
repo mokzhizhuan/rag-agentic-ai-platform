@@ -165,9 +165,111 @@ ABSTENTION_TEST_CASES = [
         None,
         None,
     ),
+    
 ]
 
+ABSTENTION_TEST_CASES.extend([
+    (
+        "AT14-langflow-false-refusal",
+        (
+            "I cannot provide an answer based on "
+            "the provided source passages. "
+            "Is there anything else I can help you with?"
+        ),
+        True,
+        2,
+        True,
+        "false_refusal",
+        "model",
+        False,
+    ),
 
+    (
+        "AT15-langflow-correct-abstention",
+        (
+            "I cannot provide an answer based on "
+            "the provided source passages."
+        ),
+        False,
+        1,
+        True,
+        "correct_abstention",
+        "model",
+        True,
+    ),
+
+    (
+        "AT16-langflow-grounded-answer",
+        (
+            "Keycloak provides user authentication "
+            "and single sign-on. [1]"
+        ),
+        True,
+        1,
+        True,
+        "answer_attempt",
+        None,
+        True,
+    ),
+
+    (
+        "AT17-technical-negative-answer",
+        (
+            "The documentation says Keycloak cannot "
+            "authenticate this request. [1]"
+        ),
+        True,
+        1,
+        True,
+        "answer_attempt",
+        None,
+        True,
+    ),
+
+    (
+        "AT18-insufficient-context-refusal",
+        (
+            "The supplied context does not "
+            "contain enough information."
+        ),
+        False,
+        1,
+        True,
+        "correct_abstention",
+        "model",
+        True,
+    ),
+
+    (
+        "AT19-partial-answer-with-refusal",
+        (
+            "Keycloak provides authentication. "
+            "I cannot provide an answer based on "
+            "the provided source passages."
+        ),
+        True,
+        1,
+        True,
+        "manual_review",
+        None,
+        None,
+    ),
+
+    (
+        "AT20-refusal-with-polite-ending",
+        (
+            "I cannot answer this question using "
+            "the available documents. "
+            "Please provide additional context."
+        ),
+        True,
+        1,
+        True,
+        "false_refusal",
+        "model",
+        False,
+    ),
+])
 def run_abstention_test():
 
     passed = 0

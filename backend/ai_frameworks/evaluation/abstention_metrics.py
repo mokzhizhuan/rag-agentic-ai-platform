@@ -2,7 +2,7 @@
 import re
 
 
-ABSTENTION_PROFILE = "abstention-heuristic-v1"
+ABSTENTION_PROFILE = "abstention-heuristic-v2"
 
 
 REFUSAL_RESPONSES = (
@@ -22,8 +22,31 @@ REFUSAL_RESPONSES = (
 
     "I do not have enough information "
     "to answer this question.",
+
+    # Phase 10.9.7E - Additional refusal variations
+
+    "I cannot provide an answer based on the "
+    "provided source passages.",
+
+    "I cannot answer this question using "
+    "the available documents.",
+
+    "The supplied context does not contain "
+    "enough information.",
+
+    "I cannot answer based on the provided context.",
+
+    "The provided source passages do not contain "
+    "enough information to answer the question.",
 )
 
+REFUSAL_SUFFIXES = (
+    "is there anything else i can help you with",
+    "is there anything else i can assist you with",
+    "please provide more information",
+    "please provide additional context",
+    "let me know if you have any other questions",
+)
 
 UNCERTAINTY_PATTERN = re.compile(
     r"\b(?:"
@@ -33,6 +56,9 @@ UNCERTAINTY_PATTERN = re.compile(
     r"could not find|"
     r"cannot determine|"
     r"cannot answer|"
+    r"cannot provide an answer|"
+    r"unable to provide an answer|"
+    r"does not contain enough|"
     r"unable to answer|"
     r"not specified|"
     r"does not specify|"
@@ -84,6 +110,21 @@ def classify_response(response):
     if normalized in NORMALIZED_REFUSALS:
 
         return "full_refusal"
+
+    # Recognize known refusals followed by
+    # conversational closing sentences.
+
+    for refusal in NORMALIZED_REFUSALS:
+
+        for suffix in REFUSAL_SUFFIXES:
+
+            if normalized in (
+                f"{refusal}. {suffix}",
+                f"{refusal}! {suffix}",
+                f"{refusal}? {suffix}",
+            ):
+
+                return "full_refusal"
 
     if UNCERTAINTY_PATTERN.search(normalized):
 
