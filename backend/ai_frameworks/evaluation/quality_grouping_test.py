@@ -62,7 +62,7 @@ def owner_wide_metadata():
 
 class QualityGroupingTests(SimpleTestCase):
 
-    
+
     def test_empty_groups(self):
 
         self.assertEqual(
