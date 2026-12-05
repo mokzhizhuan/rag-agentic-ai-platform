@@ -75,6 +75,115 @@ class LangflowBenchmarkDispatcherTests(
                     "normal",
                 )
 
+    @patch(f"{RUNNER}.run_langflow_benchmark")
+    def test_scoped_langflow_dispatch(self, mocked_langflow):
+
+        mocked_langflow.return_value = {
+            "engine": "langflow",
+        }
+
+        result = _run_benchmark(
+            "Test question",
+            "test-owner",
+            "langflow",
+            capture_context=True,
+            document_ids=[123],
+        )
+
+        self.assertEqual(
+            result["engine"],
+            "langflow",
+        )
+
+        mocked_langflow.assert_called_once_with(
+            "Test question",
+            "test-owner",
+            "ollama",
+            capture_context=True,
+            document_ids=[123],
+        )
+
+    @patch(f"{RUNNER}.run_langflow_benchmark")
+    def test_scope_requires_internal_capture(
+        self,
+        mocked_langflow,
+    ):
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "internal evaluation capture",
+        ):
+
+            _run_benchmark(
+                "Test question",
+                "test-owner",
+                "langflow",
+                capture_context=False,
+                document_ids=[123],
+            )
+
+        mocked_langflow.assert_not_called()
+
+    def test_unsupported_scope_rejected_before_dispatch(self):
+
+        targets = {
+            "custom": "custom_retrieve",
+            "langchain": "langchain_retrieve_passages",
+            "langgraph": "run_langgraph_benchmark",
+            "llamaindex": "llamaindex_retrieve_passages",
+        }
+
+        for engine, target in targets.items():
+
+            with self.subTest(engine=engine):
+
+                with patch(
+                    f"{RUNNER}.{target}"
+                ) as mocked_execution:
+
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        "Scoped retrieval is not yet implemented",
+                    ):
+
+                        _run_benchmark(
+                            "Test question",
+                            "test-owner",
+                            engine,
+                            capture_context=True,
+                            document_ids=[123],
+                        )
+
+                    mocked_execution.assert_not_called()
+
+    @patch(f"{RUNNER}.run_langflow_benchmark")
+    def test_empty_scope_forwarded_without_fallback(
+        self,
+        mocked_langflow,
+    ):
+
+        mocked_langflow.side_effect = ValueError(
+            "Document scope cannot be empty."
+        )
+
+        with self.assertRaises(ValueError):
+
+            _run_benchmark(
+                "Test question",
+                "test-owner",
+                "langflow",
+                capture_context=True,
+                document_ids=[],
+            )
+
+        mocked_langflow.assert_called_once_with(
+            "Test question",
+            "test-owner",
+            "ollama",
+            capture_context=True,
+            document_ids=[],
+        )
+
     @patch(f"{RUNNER}.run_benchmark")
     def test_disabled_comparison_runs_no_engines(
         self,
