@@ -153,3 +153,60 @@ main.rag-shell > section.evaluation-page .evaluation-muted { color: #aebed2 !imp
 .evaluation-filter-footer {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;}
 .evaluation-response-details {white-space:normal;}
 .evaluation-response-details pre {max-width:min(60vw,560px);max-height:340px;overflow:auto;white-space:pre;}
+
+/* Phase 10.9.7E - Scope-aware evaluation grouping */
+
+.evaluation-comparison-group {
+    margin: 1.5rem 0;
+    border-left: 3px solid #6366f1;
+    padding-left: 0.85rem;
+    min-width: 0;
+}
+
+.evaluation-dataset-details {
+    margin-top: 1rem;
+    padding: 0.85rem;
+    background: #111827;
+    border: 1px solid #334155;
+    border-radius: 6px;
+}
+
+.evaluation-dataset-details summary {
+    cursor: pointer;
+    color: #e2e8f0;
+}
+
+.evaluation-dataset-grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 0.85rem;
+    margin: 1rem 0;
+}
+
+.evaluation-dataset-grid div {
+    min-width: 0;
+}
+
+.evaluation-dataset-grid dt {
+    font-size: 0.8rem;
+    color: #aebed2;
+    margin-bottom: 0.35rem;
+}
+
+.evaluation-dataset-grid dd {
+    margin: 0;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+.evaluation-dataset-hash {
+    font-family: monospace;
+    font-size: 0.75rem !important;
+}
+
+@media (max-width: 600px) {
+    .evaluation-comparison-group {
+        padding-left: 0.4rem;
+    }
+}

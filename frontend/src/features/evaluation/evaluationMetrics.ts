@@ -4,6 +4,11 @@ import type {
     EvaluationResponse
 } from '../../types';
 
+import {
+    retrievalIdentity,
+    abstentionProfile,
+} from './evaluationScope';
+
 export const engines: EvaluationEngine[] = [
     'custom',
     'langchain',
@@ -57,13 +62,75 @@ export function metricAverage(rows: EvaluationResponse[], key: EvaluationMetricN
     return { value: mean(scores), count: scores.length, total: rows.length };
 }
 // Never pool distinct prompt/model/retrieval configurations into one comparison.
-export function comparisonGroups(rows: EvaluationResponse[]) {
-    const groups = new Map<string, EvaluationResponse[]>();
+
+// Shared comparison configuration for framework and prompt evaluation.
+export function comparisonConfiguration(
+    row: EvaluationResponse,
+    includePrompt = true,
+) {
+
+    return [
+        includePrompt
+            ? row.prompt_profile
+            : null,
+
+        row.provider,
+        row.generation_model,
+        row.top_k,
+        row.threshold,
+        row.quality_profile,
+
+        retrievalIdentity(row),
+
+        abstentionProfile(row),
+
+        metricNames.map(({ key }) => {
+
+            const metric = row.metrics[key];
+
+            return metric
+                ? [
+                    metric.metric_profile,
+                    metric.judge_model,
+                    metric.embedding_model,
+                    metric.strictness,
+                    metric.execution_metadata.retry_policy,
+                ]
+                : null;
+        }),
+    ];
+}
+
+export function comparisonKey(
+    row: EvaluationResponse,
+    includePrompt = true,
+): string {
+
+    return JSON.stringify(
+        comparisonConfiguration(row, includePrompt)
+    );
+}
+
+// Never pool distinct recorded configurations.
+export function comparisonGroups(
+    rows: EvaluationResponse[],
+) {
+
+    const groups = new Map<
+        string,
+        EvaluationResponse[]
+    >();
+
     for (const row of rows) {
-        const key = JSON.stringify([row.prompt_profile,row.provider,row.generation_model,row.top_k,row.threshold,row.quality_profile,
-            metricNames.map(({key}) => { const m = row.metrics[key]; return m ? [m.metric_profile,m.judge_model,m.embedding_model,m.strictness,m.execution_metadata.retry_policy] : null; })]);
+
+        const key = comparisonKey(row);
+
         const group = groups.get(key) ?? [];
-        group.push(row); groups.set(key, group);
+
+        group.push(row);
+
+        groups.set(key, group);
     }
+
     return Array.from(groups.entries());
 }

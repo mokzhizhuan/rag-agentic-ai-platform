@@ -9,7 +9,17 @@ import {
     useEvaluationActions,
 } from '../../hooks/useEvaluationActions';
 
-import { engineLabels, metricNames } from './evaluationMetrics';
+import {
+    engineLabels,
+    metricNames,
+    comparisonGroups,
+} from './evaluationMetrics';
+import {
+    retrievalDescription,
+    retrievalMetadata,
+    abstentionProfile,
+    scopeLabels,
+} from './evaluationScope';
 import { EvaluationOverview } from './EvaluationOverview';
 import { EvaluationCharts } from './EvaluationCharts';
 import { EvaluationQuality } from './EvaluationQuality';
@@ -18,6 +28,117 @@ import { EvaluationPromptComparison } from './EvaluationPromptComparison';
 import { emptyFilters, filterResponses, type Filters } from './evaluationFilterUtils';
 import type { EvaluationDetailData } from '../../types';
 import './evaluation.css';
+
+
+function EvaluationDatasetDetails({
+    response,
+}: {
+    response: EvaluationDetailData['responses'][number];
+}) {
+
+    const metadata = retrievalMetadata(response);
+
+    return (
+
+        <details className="evaluation-dataset-details">
+
+            <summary>Retrieval dataset information</summary>
+
+            <dl className="evaluation-dataset-grid">
+
+                <div>
+                    <dt>Retrieval scope</dt>
+                    <dd>
+                        {scopeLabels[
+                            metadata.retrieval_scope_profile
+                        ]}
+                    </dd>
+                </div>
+
+                <div>
+                    <dt>Embedding provider</dt>
+                    <dd>
+                        {metadata.embedding_provider
+                            ?? 'Not recorded'}
+                    </dd>
+                </div>
+
+                <div>
+                    <dt>Retrieval embedding model</dt>
+                    <dd>
+                        {metadata.embedding_model
+                            ?? 'Not recorded'}
+                    </dd>
+                </div>
+
+                <div>
+                    <dt>Abstention profile</dt>
+                    <dd>{abstentionProfile(response)}</dd>
+                </div>
+
+                <div>
+                    <dt>Dataset SHA-256</dt>
+                    <dd className="evaluation-dataset-hash">
+                        {metadata.dataset_sha256
+                            ?? 'Not recorded'}
+                    </dd>
+                </div>
+
+            </dl>
+
+            {metadata.dataset_documents.length > 0 ? (
+
+                <div className="evaluation-table-wrapper">
+
+                    <table className="evaluation-table">
+
+                        <thead>
+                            <tr>
+                                <th>Document</th>
+                                <th>Indexed chunks</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {metadata.dataset_documents.map(
+                                document => (
+
+                                    <tr key={document.filename}>
+
+                                        <td>
+                                            {document.filename}
+                                        </td>
+
+                                        <td>
+                                            {document.chunk_count}
+                                        </td>
+
+                                    </tr>
+
+                                )
+                            )}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            ) : (
+
+                <p className="evaluation-muted">
+                    Corpus identity was not recorded.
+                    Matching settings do not prove that
+                    the underlying documents were identical.
+                </p>
+
+            )}
+
+        </details>
+    );
+}
+
 
 export function EvaluationPage({
     keycloak,
@@ -185,14 +306,81 @@ export function EvaluationPage({
 function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
     const [filters,setFilters]=useState<Filters>({...emptyFilters});
     const responses=filterResponses(detail.responses,filters);
+    const groups = comparisonGroups(responses);
     const comparisonRows=filterResponses(detail.responses,{...filters,prompt:"",status:""});
     return (
                 <>
 
                     <EvaluationFilters rows={detail.responses} filters={filters} onChange={setFilters} shown={responses.length} />
-                    <EvaluationOverview responses={responses} runId={detail.run.id} />
-                    {responses.length > 0 ? <EvaluationCharts responses={responses} /> : <p role="status">No matching responses. Reset or change filters.</p>}
-                    <EvaluationQuality responses={responses} />
+
+                    {groups.length === 0 ? (
+
+                        <p role="status">
+                            No matching responses.
+                            Reset or change filters.
+                        </p>
+
+                    ) : (
+
+                        <>
+
+                            <p className="evaluation-muted">
+                                {groups.length} recorded comparison
+                                configuration{groups.length === 1 ? '' : 's'}.
+                                Incompatible configurations are summarized
+                                separately.
+                            </p>
+
+                            {groups.map(([key, group], index) => (
+
+                                <section
+                                    key={key}
+                                    className="evaluation-comparison-group"
+                                >
+
+                                    <article className="evaluation-card">
+
+                                        <h3>
+                                            Evaluation configuration {index + 1}
+                                        </h3>
+
+                                        <p className="evaluation-muted">
+                                            {retrievalDescription(group[0])}
+                                        </p>
+
+                                        <p>
+                                            {group[0].prompt_profile}
+                                            {' | '}
+                                            {group[0].generation_model}
+                                            {' | Top K '}
+                                            {group[0].top_k}
+                                            {' | Threshold '}
+                                            {group[0].threshold}
+                                        </p>
+
+                                    </article>
+
+                                    <EvaluationOverview
+                                        responses={group}
+                                        runId={detail.run.id}
+                                    />
+
+                                    <EvaluationCharts
+                                        responses={group}
+                                    />
+
+                                    <EvaluationQuality
+                                        responses={group}
+                                    />
+
+                                </section>
+
+                            ))}
+
+                        </>
+
+                    )}
+
                     <EvaluationPromptComparison rows={comparisonRows} />
 
                     <article className="evaluation-card">

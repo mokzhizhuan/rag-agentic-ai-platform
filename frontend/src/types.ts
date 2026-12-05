@@ -196,6 +196,7 @@ export type EvaluationCitationMetrics = {
 };
 
 export type EvaluationAbstentionMetrics = {
+    abstention_profile?: string;
     answerable: boolean;
     response_type: string;
     generation_performed: boolean;
@@ -209,6 +210,27 @@ export type EvaluationAbstentionMetrics = {
 
 export type EvaluationEngine = AIEngine | 'langflow';
 
+
+export type EvaluationRetrievalScopeProfile =
+    | 'legacy-unspecified-v1'
+    | 'owner-wide-v1'
+    | 'document-scoped-v1';
+
+export type EvaluationDatasetDocument = {
+    filename: string;
+    chunk_count: number;
+    content_sha256: string;
+};
+
+export type EvaluationRetrievalMetadata = {
+    retrieval_scope_profile: EvaluationRetrievalScopeProfile;
+    embedding_provider: string | null;
+    embedding_model: string | null;
+    scope_document_ids: number[] | null;
+    dataset_documents: EvaluationDatasetDocument[];
+    dataset_sha256: string | null;
+};
+
 export type EvaluationResponse = {
     id: number;
     case_id: string;
@@ -219,6 +241,7 @@ export type EvaluationResponse = {
     top_k: number;
     threshold: number;
     captured_at: string;
+    retrieval_metadata?: EvaluationRetrievalMetadata;
     quality_profile: string;
     source_count: number;
     citation_required: boolean;

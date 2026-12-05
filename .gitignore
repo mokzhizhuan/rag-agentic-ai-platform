@@ -10,7 +10,7 @@ __pycache__/
 node_modules/
 dist/
 *.sqlite3
-
+frontend/.evaluation-test-build/
 # Local uploads and generated artifacts
 /backend/media/knowledge/
 *.tsbuildinfo
