@@ -27,11 +27,21 @@ from .metrics import (
 
 from .langgraph_runner import run_langgraph_benchmark
 
-BENCHMARK_ENGINES = (
+from .langflow_runner import (
+    run_langflow_benchmark,
+    is_langflow_benchmark_enabled,
+)
+
+DEFAULT_BENCHMARK_ENGINES = (
     "custom",
     "langchain",
     "langgraph",
     "llamaindex",
+)
+
+BENCHMARK_ENGINES = (
+    *DEFAULT_BENCHMARK_ENGINES,
+    "langflow",
 )
 
 
@@ -132,6 +142,13 @@ def _run_benchmark(
             capture_context=capture_context,
         )
 
+    if engine == "langflow":
+        return run_langflow_benchmark(
+            question,
+            owner_sub,
+            provider,
+            capture_context=capture_context,
+        )
     started_at = perf_counter()
 
     retrieval_started = perf_counter()
@@ -285,17 +302,43 @@ def run_benchmark(question, owner_sub, engine, provider="ollama"):
 
 
 def validate_selection(engines, order):
-    if (not isinstance(engines, (list, tuple)) or not 2 <= len(engines) <= len(BENCHMARK_ENGINES)
-            or any(not isinstance(e, str) or e not in BENCHMARK_ENGINES for e in engines)
-            or len(set(engines)) != len(engines)):
-        raise ValueError("Select at least two distinct supported frameworks.")
+    """Validate the requested benchmark frameworks."""
+
+    if (
+        not isinstance(engines, (list, tuple))
+        or not 2 <= len(engines) <= len(BENCHMARK_ENGINES)
+        or any(
+            not isinstance(e, str)
+            or e not in BENCHMARK_ENGINES
+            for e in engines
+        )
+        or len(set(engines)) != len(engines)
+    ):
+        raise ValueError(
+            "Select at least two distinct supported frameworks."
+        )
+
     if order not in ("normal", "reverse", "random"):
-        raise ValueError("Invalid execution order.")
+        raise ValueError(
+            "Invalid execution order."
+        )
+
+    if (
+        "langflow" in engines
+        and not is_langflow_benchmark_enabled()
+    ):
+        raise ValueError(
+            "Langflow benchmarking is disabled."
+        )
 
 
 def run_comparison(question, owner_sub, provider="ollama", reverse_order=False,
                    engines=None, order=None):
-    selected = BENCHMARK_ENGINES if engines is None else engines
+    selected = (
+        DEFAULT_BENCHMARK_ENGINES
+        if engines is None
+        else engines
+    )
     order = ("reverse" if reverse_order else "normal") if order is None else order
     validate_selection(selected, order)
     selected = [e for e in BENCHMARK_ENGINES if e in selected]

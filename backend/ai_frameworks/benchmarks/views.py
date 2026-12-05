@@ -9,7 +9,11 @@ from rest_framework.decorators import (
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .runner import run_comparison, validate_selection, BENCHMARK_ENGINES
+from .runner import (
+    run_comparison,
+    validate_selection,
+    DEFAULT_BENCHMARK_ENGINES,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -70,7 +74,10 @@ def compare_frameworks(request):
             status=400,
         )
 
-    engines = request.data.get("engines", list(BENCHMARK_ENGINES))
+    engines = request.data.get(
+        "engines",
+        list(DEFAULT_BENCHMARK_ENGINES),
+    )
     order = request.data.get("order", "reverse" if reverse_order else "normal")
     try:
         validate_selection(engines, order)

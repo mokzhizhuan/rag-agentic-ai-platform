@@ -5,11 +5,11 @@ from unittest.mock import patch
 
 from ai_frameworks.benchmarks.runner import (
     BENCHMARK_ENGINES,
+    DEFAULT_BENCHMARK_ENGINES,
     _run_benchmark,
     run_comparison,
     validate_selection,
 )
-
 
 PASSAGES = [
     {
@@ -25,9 +25,21 @@ PASSAGES = [
 
 class LlamaIndexBenchmarkTests(unittest.TestCase):
 
-    def test_four_engines_registered(self):
+    def test_five_engines_registered(self):
         self.assertEqual(
             BENCHMARK_ENGINES,
+            (
+                "custom",
+                "langchain",
+                "langgraph",
+                "llamaindex",
+                "langflow",
+            ),
+        )
+
+    def test_four_default_engines_registered(self):
+        self.assertEqual(
+            DEFAULT_BENCHMARK_ENGINES,
             (
                 "custom",
                 "langchain",
@@ -38,7 +50,7 @@ class LlamaIndexBenchmarkTests(unittest.TestCase):
 
     def test_four_engine_selection(self):
         validate_selection(
-            list(BENCHMARK_ENGINES),
+            list(DEFAULT_BENCHMARK_ENGINES),
             "normal",
         )
 
@@ -228,7 +240,7 @@ class LlamaIndexBenchmarkTests(unittest.TestCase):
 
         self.assertEqual(
             result["execution_order"],
-            list(BENCHMARK_ENGINES),
+            list(DEFAULT_BENCHMARK_ENGINES),
         )
 
         self.assertEqual(
@@ -254,7 +266,7 @@ class LlamaIndexBenchmarkTests(unittest.TestCase):
 
         self.assertEqual(
             result["execution_order"],
-            list(reversed(BENCHMARK_ENGINES)),
+            list(reversed(DEFAULT_BENCHMARK_ENGINES)),
         )
 
     @patch(
