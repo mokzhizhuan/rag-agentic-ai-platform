@@ -135,6 +135,19 @@ def _run_benchmark(
             "Initial benchmarks support Ollama only."
         )
 
+    # Validate scope before any retrieval or dispatch.
+    if document_ids is not None:
+        if not capture_context:
+            raise ValueError(
+                "Document scope requires internal evaluation capture."
+            )
+
+        if engine != "langflow":
+            raise ValueError(
+                "Scoped retrieval is not yet implemented "
+                "for this benchmark engine."
+            )
+
     if engine == "langgraph":
         return run_langgraph_benchmark(
             question,
@@ -189,7 +202,7 @@ def _run_benchmark(
     first_token_at = None
 
     generation_started = perf_counter()
-    
+
     if passages:
 
         for token in stream_with_engine(
