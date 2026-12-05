@@ -124,7 +124,7 @@ class LangflowBenchmarkDispatcherTests(
 
         mocked_langflow.assert_not_called()
 
-    
+
     def test_all_engines_require_internal_scope_capture(self):
 
         targets = {

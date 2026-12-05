@@ -18,7 +18,18 @@ def run_langgraph_benchmark(
     provider="ollama",
     *,
     capture_context=False,
+    document_ids=None,
 ):
+    if document_ids is not None and not capture_context:
+        raise ValueError(
+            "Document scope requires internal evaluation capture."
+        )
+
+    scope_kwargs = (
+        {}
+        if document_ids is None
+        else {"document_ids": document_ids}
+    )
     started = perf_counter()
 
     state = {}
@@ -30,6 +41,7 @@ def run_langgraph_benchmark(
         provider=provider,
         mode="rag",
         include_tokens=True,
+        **scope_kwargs,
     ):
         if "node" in event:
             nodes.append(event["node"])

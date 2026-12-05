@@ -71,14 +71,35 @@ def router_node(state: AgentState) -> dict:
     }
 
 
+
 def knowledge_node(state: AgentState) -> dict:
-    """Retrieve documents from pgvector."""
+    """Retrieve authorized documents from pgvector."""
 
     started = perf_counter()
-    passages = state.get("attachment_passages") or knowledge_search(
-        state["question"],
-        state["owner_sub"],
-    )
+
+    document_ids = state.get("document_ids")
+    attachment_passages = state.get("attachment_passages")
+
+    if document_ids is not None:
+
+        if attachment_passages:
+            raise ValueError(
+                "Document scope cannot be combined "
+                "with attachment passages."
+            )
+
+        passages = knowledge_search(
+            state["question"],
+            state["owner_sub"],
+            document_ids=document_ids,
+        )
+
+    else:
+
+        passages = attachment_passages or knowledge_search(
+            state["question"],
+            state["owner_sub"],
+        )
 
     return {
         "passages": passages,
@@ -88,6 +109,7 @@ def knowledge_node(state: AgentState) -> dict:
             "knowledge_search",
         ],
     }
+
 
 
 def calculator_node(state: AgentState) -> dict:

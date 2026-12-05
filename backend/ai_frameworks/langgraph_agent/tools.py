@@ -6,18 +6,28 @@ import operator
 from ai_frameworks.langchain_rag import retrieve_passages
 
 
+
 def knowledge_search(
     question: str,
     owner_sub: str,
+    *,
+    document_ids=None,
 ) -> list[dict]:
     """Retrieve authorized knowledge passages."""
 
     if not owner_sub:
         raise ValueError("Document owner is required.")
 
+    scope_kwargs = (
+        {}
+        if document_ids is None
+        else {"document_ids": document_ids}
+    )
+
     return retrieve_passages(
         question,
         owner_sub,
+        **scope_kwargs,
     )
 
 

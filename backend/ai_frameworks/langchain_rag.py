@@ -256,4 +256,3 @@ def retrieve_passages(
     )
 
     return documents_to_passages(documents)
-

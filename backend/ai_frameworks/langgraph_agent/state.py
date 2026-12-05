@@ -34,6 +34,9 @@ class AgentState(TypedDict, total=False):
     # Knowledge retrieval
     passages: list[dict]
 
+    # Internal evaluation document scope
+    document_ids: list[int] | tuple[int, ...] | None
+
     # Calculator result
     tool_result: str
 
