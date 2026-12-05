@@ -165,7 +165,6 @@ ABSTENTION_TEST_CASES = [
         None,
         None,
     ),
-    
 ]
 
 ABSTENTION_TEST_CASES.extend([
