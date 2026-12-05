@@ -4,7 +4,7 @@ import json
 from collections import Counter
 from statistics import mean
 from time import perf_counter
-
+from .scope_metadata import validate_capture_scope
 from .application_evaluator import (
     load_capture_records,
 )
@@ -111,6 +111,7 @@ def evaluate_quality_record(record):
     )
 
     return {
+        "retrieval_metadata": validate_capture_scope(record),
 
         "case_id": record["case_id"],
 

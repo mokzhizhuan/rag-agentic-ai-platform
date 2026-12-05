@@ -14,7 +14,10 @@ from .config import (
     EMBEDDING_MODEL,
     EVALUATION_TIMEOUT,
 )
-
+from .scope_metadata import (
+    validate_capture_scope,
+    scope_identity,
+)
 
 def load_capture_records(file_path):
 
@@ -29,6 +32,12 @@ def load_capture_records(file_path):
     seen = set()
 
     for line in content.splitlines():
+
+        if line.startswith("CAPTURE_FAILED:"):
+
+            raise ValueError(
+                "Capture log contains failed records."
+            )
 
         if not line.startswith("CAPTURE_JSON:"):
             continue
@@ -83,7 +92,7 @@ def load_capture_records(file_path):
             raise ValueError(
                 "Context character count mismatch."
             )
-
+        metadata = validate_capture_scope(record)
         key = (
             record["case_id"],
             record["engine"],
@@ -91,6 +100,7 @@ def load_capture_records(file_path):
             record["model"],
             record["top_k"],
             record["threshold"],
+            scope_identity(metadata),
         )
 
         if key in seen:
@@ -281,6 +291,7 @@ async def evaluate_application(
             print("Prompt:", record["prompt_profile"])
 
             result_data = {
+                "retrieval_metadata": validate_capture_scope(record),
                 "case_id": record["case_id"],
                 "engine": record["engine"],
                 "prompt_profile": record["prompt_profile"],
