@@ -119,7 +119,11 @@
     overflow-x: auto;
     font-size: 0.8rem;
 }
+/* Phase 10.9.7E - Langflow Evaluation Integration */
 
+.evaluation-bar.langflow {
+    background: #d946ef;
+}
 /* Scoped evaluation styling: do not alter other workspace pages. */
 main.rag-shell > section.evaluation-page > h2 { color: #f1f5f9 !important; font-size: 24px; line-height: 1.4; margin: 0 0 12px; }
 main.rag-shell > section.evaluation-page .evaluation-card,

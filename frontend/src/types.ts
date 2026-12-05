@@ -207,10 +207,12 @@ export type EvaluationAbstentionMetrics = {
     abstention_outcome: string;
 };
 
+export type EvaluationEngine = AIEngine | 'langflow';
+
 export type EvaluationResponse = {
     id: number;
     case_id: string;
-    engine: AIEngine;
+    engine: EvaluationEngine;
     prompt_profile: string;
     provider: string;
     generation_model: string;

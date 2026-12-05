@@ -1,16 +1,22 @@
-import type { AIEngine, EvaluationMetricName, EvaluationResponse } from '../../types';
+import type {
+    EvaluationEngine,
+    EvaluationMetricName,
+    EvaluationResponse
+} from '../../types';
 
-export const engines: AIEngine[] = [
+export const engines: EvaluationEngine[] = [
     'custom',
     'langchain',
     'langgraph',
     'llamaindex',
+    'langflow',
 ];
-export const engineLabels: Record<AIEngine, string> = {
+export const engineLabels: Record<EvaluationEngine, string> = {
     custom: 'Custom Python',
     langchain: 'LangChain',
     langgraph: 'LangGraph',
     llamaindex: 'LlamaIndex',
+    langflow: 'Langflow',
 };
 export const metricNames: { key: EvaluationMetricName; label: string }[] = [
     { key: 'context_precision', label: 'Context precision' },

@@ -1,7 +1,10 @@
-import type { EvaluationResponse, AIEngine } from '../../types';
+import type {
+    EvaluationResponse,
+    EvaluationEngine
+} from '../../types';
 import { comparisonGroups, engines, engineLabels, metricNames, metricAverage, finite, mean } from './evaluationMetrics';
 
-function Bar({engine,value,min,max,label}: {engine: AIEngine; value: number | null; min: number; max: number; label: string}) {
+function Bar({engine,value,min,max,label}: {engine: EvaluationEngine; value: number | null; min: number; max: number; label: string}) {
     const zero = (0-min)/(max-min)*100;
     const end = value === null ? zero : Math.max(0,Math.min(100,(value-min)/(max-min)*100));
     return <div className="evaluation-bar-row"><span>{engineLabels[engine]}</span><div className="evaluation-bar-track" aria-hidden="true">
