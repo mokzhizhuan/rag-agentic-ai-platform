@@ -2,10 +2,11 @@
 import os
 import json
 import hashlib
+import math
 from datetime import datetime, timezone
 
 from .application_dataset import APPLICATION_TEST_CASES
-
+from .dataset_scope import resolve_evaluation_scope
 from .pipeline_diagnostics import (
     resolve_owner,
     verify_local_configuration,
@@ -48,7 +49,11 @@ def run_application_capture():
     threshold = float(
         os.getenv("RAG_MIN_SIMILARITY", "0.15")
     )
+    if not 1 <= top_k <= 20:
+        raise ValueError("Invalid capture Top K.")
 
+    if not math.isfinite(threshold) or not -1 <= threshold <= 1:
+        raise ValueError("Invalid capture similarity threshold.")
     model = os.getenv(
         "OLLAMA_CHAT_MODEL",
         "llama3.2",
@@ -130,6 +135,26 @@ def run_application_capture():
 
         selected_cases = APPLICATION_TEST_CASES[:case_limit]
 
+    document_ids, scope_metadata = resolve_evaluation_scope(
+        owner_sub
+    )
+
+    scope_kwargs = (
+        {}
+        if document_ids is None
+        else {"document_ids": document_ids}
+    )
+
+    print(
+        "Retrieval scope:",
+        scope_metadata["retrieval_scope_profile"],
+    )
+
+    print(
+        "Dataset SHA256:",
+        scope_metadata["dataset_sha256"],
+    )
+
 
     print("Generation provider: Ollama")
     print("Generation model:", model)
@@ -157,6 +182,7 @@ def run_application_capture():
                     engine=engine,
                     provider="ollama",
                     capture_context=True,
+                    **scope_kwargs,
                 )
 
                 # Capture and validate context first.
@@ -203,7 +229,38 @@ def run_application_capture():
                     for context in contexts
                 ]
 
+                if document_ids is not None:
+
+                    allowed_documents = set(document_ids)
+
+                    if any(
+                        type(source["document_id"]) is not int
+                        or source["document_id"]
+                        not in allowed_documents
+                        for source in sources
+                    ):
+
+                        raise RuntimeError(
+                            "Captured source violates "
+                            "evaluation document scope."
+                        )
+
+                    current_ids, current_metadata = (
+                        resolve_evaluation_scope(owner_sub)
+                    )
+
+                    if (
+                        current_ids != document_ids
+                        or current_metadata != scope_metadata
+                    ):
+
+                        raise RuntimeError(
+                            "Evaluation dataset changed "
+                            "during capture."
+                        )
+
                 capture = {
+                    **scope_metadata,
                     "case_id": case["id"],
                     "engine": engine,
                     "provider": "ollama",

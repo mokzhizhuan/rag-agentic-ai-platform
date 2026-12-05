@@ -93,6 +93,7 @@ class LangflowEvaluationTests(SimpleTestCase):
                 "OLLAMA_CHAT_MODEL": "synthetic-model",
                 "RAG_TOP_K": "2",
                 "RAG_MIN_SIMILARITY": "0.15",
+                "RAG_CAPTURE_SCOPE": "owner-wide-v1",
             },
         )
 
