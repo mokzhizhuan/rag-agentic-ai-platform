@@ -34,6 +34,7 @@ def run_langflow_benchmark(
     provider="ollama",
     *,
     capture_context=False,
+    document_ids=None,
 ):
     """Execute Langflow and normalize its benchmark metrics."""
 
@@ -56,10 +57,17 @@ def run_langflow_benchmark(
         )
 
     # 4. Execute the existing secure RAG service.
+    scope_kwargs = (
+        {}
+        if document_ids is None
+        else {"document_ids": document_ids}
+    )
+
     response = answer_with_langflow(
         question,
         owner_sub,
         capture_context=capture_context,
+        **scope_kwargs,
     )
 
     answer = response["answer"]

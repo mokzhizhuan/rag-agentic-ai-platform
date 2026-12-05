@@ -6,7 +6,10 @@ from pgvector.django import CosineDistance
 
 from .models import KnowledgeChunk
 from .embeddings import embed, config
-
+from .document_scope import (
+    DocumentScopeError,
+    apply_document_scope,
+)
 
 class RetrievalError(Exception):
     """Controlled knowledge retrieval error."""
@@ -15,6 +18,8 @@ class RetrievalError(Exception):
 def retrieve_passages(
     question: str,
     owner_sub: str,
+    *,
+    document_ids=None,
 ) -> list[dict]:
     """Retrieve relevant passages for one authenticated owner."""
 
@@ -76,13 +81,21 @@ def retrieve_passages(
             "Similarity threshold must be between -1 and 1."
         )
 
-    # 5. Restrict retrieval to authorized documents.
-    base = KnowledgeChunk.objects.filter(
-        document__owner_sub=owner_sub,
-        document__status="ready",
-        document__embedding_provider=provider,
-        document__embedding_model=model,
-    )
+    try:
+
+        base = apply_document_scope(
+            queryset=KnowledgeChunk.objects.all(),
+            owner_sub=owner_sub,
+            document_ids=document_ids,
+            provider=provider,
+            model=model,
+        )
+
+    except DocumentScopeError as exc:
+
+        raise RetrievalError(
+            str(exc)
+        ) from None
 
     # Do not generate embeddings when the owner has
     # no eligible indexed documents.

@@ -116,6 +116,7 @@ def _run_benchmark(
     provider="ollama",
     *,
     capture_context=False,
+    document_ids=None,
 ):
     """Measure one complete document-grounded AI pipeline."""
 
@@ -143,11 +144,19 @@ def _run_benchmark(
         )
 
     if engine == "langflow":
+
+        scope_kwargs = (
+            {}
+            if document_ids is None
+            else {"document_ids": document_ids}
+        )
+
         return run_langflow_benchmark(
             question,
             owner_sub,
             provider,
             capture_context=capture_context,
+            **scope_kwargs,
         )
     started_at = perf_counter()
 
@@ -180,7 +189,18 @@ def _run_benchmark(
     first_token_at = None
 
     generation_started = perf_counter()
+    if document_ids is not None:
 
+        if not capture_context:
+            raise ValueError(
+                "Document scope requires internal evaluation capture."
+            )
+
+        if engine != "langflow":
+            raise ValueError(
+                "Scoped retrieval is not yet implemented "
+                "for this benchmark engine."
+            )
     if passages:
 
         for token in stream_with_engine(

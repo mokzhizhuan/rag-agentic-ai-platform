@@ -21,6 +21,7 @@ def answer_with_langflow(
     owner_sub: str,
     *,
     capture_context: bool = False,
+    document_ids=None,
 ) -> dict:
     """Execute an owner-filtered Langflow RAG pipeline."""
 
@@ -51,10 +52,20 @@ def answer_with_langflow(
     # 4. Retrieve authorized passages.
     retrieval_started = time.perf_counter()
 
-    passages = retrieve_passages(
-        question,
-        owner_sub,
-    )
+    if document_ids is None:
+
+        passages = retrieve_passages(
+            question,
+            owner_sub,
+        )
+
+    else:
+
+        passages = retrieve_passages(
+            question,
+            owner_sub,
+            document_ids=document_ids,
+        )
 
     retrieval_ms = round(
         (time.perf_counter() - retrieval_started) * 1000,
