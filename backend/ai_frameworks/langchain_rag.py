@@ -2,7 +2,11 @@
 import os
 import math
 import logging
+from typing import Any
 
+from knowledge.document_scope import (
+    apply_document_scope,
+)
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.embeddings import Embeddings
@@ -106,6 +110,8 @@ class DjangoPGVectorRetriever(BaseRetriever):
     top_k: int = 2
     min_similarity: float = 0.15
 
+    document_ids: Any = None
+
     def _get_relevant_documents(
         self,
         query: str,
@@ -118,12 +124,13 @@ class DjangoPGVectorRetriever(BaseRetriever):
 
         provider, model = config()
 
-        # Security: filter by authenticated document owner.
-        base = KnowledgeChunk.objects.filter(
-            document__owner_sub=self.owner_sub,
-            document__status="ready",
-            document__embedding_provider=provider,
-            document__embedding_model=model,
+        # Security: validate ownership and optional document scope.
+        base = apply_document_scope(
+            queryset=KnowledgeChunk.objects.all(),
+            owner_sub=self.owner_sub,
+            document_ids=self.document_ids,
+            provider=provider,
+            model=model,
         )
 
         if not base.exists():
@@ -177,11 +184,20 @@ class DjangoPGVectorRetriever(BaseRetriever):
         return documents
 
 
+
 def retrieve_documents(
     question: str,
     owner_sub: str,
+    *,
+    document_ids=None,
 ) -> list[Document]:
     """Retrieve LangChain Document objects."""
+
+    scope_kwargs = (
+        {}
+        if document_ids is None
+        else {"document_ids": document_ids}
+    )
 
     retriever = DjangoPGVectorRetriever(
         owner_sub=owner_sub,
@@ -193,9 +209,11 @@ def retrieve_documents(
                 "RAG_MIN_SIMILARITY", "0.15"
             )
         ),
+        **scope_kwargs,
     )
 
     return retriever.invoke(question)
+
 
 
 def documents_to_passages(
@@ -216,15 +234,26 @@ def documents_to_passages(
     ]
 
 
+
 def retrieve_passages(
     question: str,
     owner_sub: str,
+    *,
+    document_ids=None,
 ) -> list[dict]:
     """Retrieve passages compatible with existing chat views."""
+
+    scope_kwargs = (
+        {}
+        if document_ids is None
+        else {"document_ids": document_ids}
+    )
 
     documents = retrieve_documents(
         question,
         owner_sub,
+        **scope_kwargs,
     )
 
     return documents_to_passages(documents)
+

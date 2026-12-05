@@ -150,7 +150,11 @@ def _run_benchmark(
                 "Document scope requires internal evaluation capture."
             )
 
-        if engine not in ("custom", "langflow"):
+        if engine not in (
+            "custom",
+            "langchain",
+            "langflow",
+        ):
             raise ValueError(
                 "Scoped retrieval is not yet implemented "
                 "for this benchmark engine."
@@ -185,9 +189,16 @@ def _run_benchmark(
 
     if engine == "langchain":
 
+        scope_kwargs = (
+            {}
+            if document_ids is None
+            else {"document_ids": document_ids}
+        )
+
         passages = langchain_retrieve_passages(
             question,
             owner_sub,
+            **scope_kwargs,
         )
 
     elif engine == "llamaindex":
