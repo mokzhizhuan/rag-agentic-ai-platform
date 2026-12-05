@@ -127,7 +127,6 @@ class LangflowBenchmarkDispatcherTests(
     def test_unsupported_scope_rejected_before_dispatch(self):
 
         targets = {
-            "custom": "custom_retrieve",
             "langchain": "langchain_retrieve_passages",
             "langgraph": "run_langgraph_benchmark",
             "llamaindex": "llamaindex_retrieve_passages",

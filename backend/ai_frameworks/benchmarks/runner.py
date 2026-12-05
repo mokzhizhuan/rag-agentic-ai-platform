@@ -9,6 +9,7 @@ from time import perf_counter
 from pgvector.django import CosineDistance
 
 from knowledge.models import KnowledgeChunk
+from knowledge.document_scope import apply_document_scope
 from knowledge.embeddings import embed, config
 
 from ai_frameworks.engine import stream_with_engine
@@ -45,7 +46,12 @@ BENCHMARK_ENGINES = (
 )
 
 
-def custom_retrieve(question, owner_sub):
+def custom_retrieve(
+    question,
+    owner_sub,
+    *,
+    document_ids=None,
+):
     """Retrieve documents using the original Python approach."""
 
     provider, model = config()
@@ -59,11 +65,12 @@ def custom_retrieve(question, owner_sub):
         os.getenv("RAG_MIN_SIMILARITY", "0.15")
     )
 
-    base = KnowledgeChunk.objects.filter(
-        document__owner_sub=owner_sub,
-        document__status="ready",
-        document__embedding_provider=provider,
-        document__embedding_model=model,
+    base = apply_document_scope(
+        queryset=KnowledgeChunk.objects.all(),
+        owner_sub=owner_sub,
+        document_ids=document_ids,
+        provider=provider,
+        model=model,
     )
 
     if not base.exists():
@@ -137,12 +144,13 @@ def _run_benchmark(
 
     # Validate scope before any retrieval or dispatch.
     if document_ids is not None:
+
         if not capture_context:
             raise ValueError(
                 "Document scope requires internal evaluation capture."
             )
 
-        if engine != "langflow":
+        if engine not in ("custom", "langflow"):
             raise ValueError(
                 "Scoped retrieval is not yet implemented "
                 "for this benchmark engine."
@@ -191,9 +199,16 @@ def _run_benchmark(
 
     else:
 
+        scope_kwargs = (
+            {}
+            if document_ids is None
+            else {"document_ids": document_ids}
+        )
+
         passages = custom_retrieve(
             question,
             owner_sub,
+            **scope_kwargs,
         )
 
     retrieval_finished = perf_counter()
