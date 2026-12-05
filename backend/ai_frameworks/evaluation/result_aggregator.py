@@ -2,7 +2,10 @@
 import json
 import math
 from pathlib import Path
-
+from .scope_metadata import (
+    get_result_scope_metadata,
+    scope_identity,
+)
 PROFILES = {
     "context_precision": "ragas-native-v1",
     "context_recall": "ragas-native-v1",
@@ -33,12 +36,43 @@ def read_records(path, prefix):
     return records
 
 
+
 def capture_key(row):
-    if any(key not in row or row[key] is None for key in IDENTITY):
-        raise ValueError("Missing capture identity fields.")
-    if not isinstance(row["captured_at"], str) or not row["captured_at"].strip():
-        raise ValueError("Missing capture timestamp.")
-    return json.dumps([row[key] for key in IDENTITY], separators=(",", ":"), allow_nan=False)
+    """Identify a capture and its retrieval configuration."""
+
+    if any(
+        key not in row or row[key] is None
+        for key in IDENTITY
+    ):
+        raise ValueError(
+            "Missing capture identity fields."
+        )
+
+    if (
+        not isinstance(row["captured_at"], str)
+        or not row["captured_at"].strip()
+    ):
+        raise ValueError(
+            "Missing capture timestamp."
+        )
+
+    metadata = get_result_scope_metadata(row)
+
+    identity = [
+        row[key]
+        for key in IDENTITY
+    ]
+
+    identity.append(
+        scope_identity(metadata)
+    )
+
+    return json.dumps(
+        identity,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+
 
 
 def validate_metric(row):
@@ -62,6 +96,45 @@ def validate_metric(row):
         raise ValueError("Non-successful metric must have null score.")
 
 
+def validate_abstention_profile(row):
+    """Validate the version of the abstention heuristic."""
+
+    metrics = row.get("abstention_metrics")
+
+    if not isinstance(metrics, dict):
+        raise ValueError(
+            "Invalid abstention metrics."
+        )
+
+    profile = metrics.get(
+        "abstention_profile",
+        "legacy-unspecified-v1",
+    )
+
+    if profile not in (
+        "legacy-unspecified-v1",
+        "abstention-heuristic-v1",
+        "abstention-heuristic-v2",
+    ):
+        raise ValueError(
+            "Unsupported abstention profile."
+        )
+
+    metadata = get_result_scope_metadata(row)
+
+    if (
+        metadata["retrieval_scope_profile"]
+        == "document-scoped-v1"
+        and profile != "abstention-heuristic-v2"
+    ):
+        raise ValueError(
+            "Controlled evaluation requires "
+            "abstention heuristic v2."
+        )
+
+    return profile
+
+
 def aggregate_records(quality_rows, metric_rows):
     responses = {}
     for row in quality_rows:
@@ -70,11 +143,16 @@ def aggregate_records(quality_rows, metric_rows):
             or row["quality_profile"] != "application-quality-v1"
         ):
             raise ValueError("Invalid quality record.")
+        validate_abstention_profile(row)
         key = capture_key(row)
         if key in responses:
             raise ValueError("Duplicate quality record.")
         responses[key] = {
             **{field: row[field] for field in IDENTITY},
+
+            "retrieval_metadata":
+                get_result_scope_metadata(row),
+
             "provider": row["provider"],
             "quality_profile": row["quality_profile"],
             "source_count": row["source_count"],

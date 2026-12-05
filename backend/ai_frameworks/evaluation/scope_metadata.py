@@ -285,3 +285,13 @@ def scope_identity(metadata):
     metadata = validate_scope_metadata(metadata)
 
     return canonical_sha256(metadata)
+
+def get_result_scope_metadata(record):
+    """Read downstream evaluation metadata safely."""
+
+    if "retrieval_metadata" not in record:
+        return legacy_metadata()
+
+    return validate_scope_metadata(
+        record["retrieval_metadata"]
+    )

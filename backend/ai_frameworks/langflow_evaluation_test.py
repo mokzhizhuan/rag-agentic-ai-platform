@@ -98,6 +98,7 @@ class LangflowEvaluationTests(SimpleTestCase):
         )
 
         env.start()
+
         self.addCleanup(env.stop)
 
     def capture_record(self):
@@ -336,7 +337,10 @@ class LangflowEvaluationTests(SimpleTestCase):
 
         self.assertEqual(result["source_count"], 1)
 
+
     def test_bundle_import_validation(self):
+
+        from copy import deepcopy
 
         record = self.capture_record()
 
@@ -361,18 +365,26 @@ class LangflowEvaluationTests(SimpleTestCase):
         metric_rows = [
             {
                 **identity,
+
+                "retrieval_metadata": deepcopy(
+                    quality["retrieval_metadata"]
+                ),
+
                 "metric": name,
                 "metric_profile": profile,
                 "judge_model": "qwen2.5:3b",
+
                 "embedding_model": (
                     "nomic-embed-text"
                     if name == "answer_relevancy"
                     else None
                 ),
+
                 "strictness": (
                     3 if name == "answer_relevancy"
                     else None
                 ),
+
                 "score": 0.8,
                 "status": "success",
             }
@@ -394,6 +406,11 @@ class LangflowEvaluationTests(SimpleTestCase):
         )
 
         self.assertEqual(bundle["metric_count"], 5)
+
+        self.assertEqual(
+            responses[0]["retrieval_metadata"],
+            quality["retrieval_metadata"],
+        )
 
         self.assertNotIn(
             "retrieved_contexts",
