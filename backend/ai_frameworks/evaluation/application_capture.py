@@ -13,15 +13,22 @@ from .pipeline_diagnostics import (
 
 from ai_frameworks.benchmarks.runner import (
     _run_benchmark,
+    BENCHMARK_ENGINES,
+    DEFAULT_BENCHMARK_ENGINES,
+)
+
+from ai_frameworks.benchmarks.langflow_runner import (
+    is_langflow_benchmark_enabled,
+)
+
+from ai_frameworks.langflow.config import (
+    is_langflow_enabled,
 )
 
 
-ENGINES = (
-    "custom",
-    "langchain",
-    "langgraph",
-    "llamaindex",
-)
+DEFAULT_ENGINES = DEFAULT_BENCHMARK_ENGINES
+
+ENGINES = BENCHMARK_ENGINES
 
 
 def run_application_capture():
@@ -61,7 +68,7 @@ def run_application_capture():
             for name in engine_names.split(",")
         )
         if engine_names
-        else ENGINES
+        else DEFAULT_ENGINES
     )
 
     if (
@@ -73,7 +80,17 @@ def run_application_capture():
         )
     ):
         raise ValueError("Invalid capture engines.")
+    if "langflow" in selected_engines:
 
+        if not is_langflow_enabled():
+            raise RuntimeError(
+                "Langflow integration is disabled."
+            )
+
+        if not is_langflow_benchmark_enabled():
+            raise RuntimeError(
+                "Langflow benchmarking is disabled."
+            )
     if case_ids:
 
         requested_ids = [
@@ -190,7 +207,11 @@ def run_application_capture():
                     "case_id": case["id"],
                     "engine": engine,
                     "provider": "ollama",
-                    "model": model,
+                    "model": (
+                        result["model"]
+                        if engine == "langflow"
+                        else model
+                    ),
                     "top_k": top_k,
                     "threshold": threshold,
                     "question": case["question"],
@@ -206,9 +227,13 @@ def run_application_capture():
                     "captured_at": datetime.now(
                         timezone.utc
                     ).isoformat(),
-                    "prompt_profile": os.getenv(
-                        "RAG_GENERATION_PROMPT_PROFILE",
-                        "original-v1",
+                    "prompt_profile": (
+                        "langflow-workflow-v1"
+                        if engine == "langflow"
+                        else os.getenv(
+                            "RAG_GENERATION_PROMPT_PROFILE",
+                            "original-v1",
+                        )
                     ),
                     "retrieved_contexts": contexts,
                     "context_capture_profile": (

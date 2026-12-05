@@ -60,6 +60,7 @@ class LlamaIndexEvaluationTests(SimpleTestCase):
                 "langchain",
                 "langgraph",
                 "llamaindex",
+                "langflow",
             },
         )
 

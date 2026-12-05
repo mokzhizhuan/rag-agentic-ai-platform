@@ -35,6 +35,7 @@ ENGINES = {
     "langchain",
     "langgraph",
     "llamaindex",
+    "langflow",
 }
 
 

@@ -67,12 +67,34 @@ def evaluate_quality_record(record):
                 f"Captured citation metric mismatch: {key}"
             )
 
-    if (
+    if record["engine"] == "langflow":
+
+        retrieved = benchmark_metrics.get(
+            "retrieved_chunks"
+        )
+
+        supplied = benchmark_metrics.get(
+            "supplied_chunks"
+        )
+
+        if (
+            type(retrieved) is not int
+            or type(supplied) is not int
+            or retrieved < 0
+            or supplied < 0
+            or supplied > retrieved
+            or supplied != source_count
+        ):
+            raise ValueError(
+                "Invalid Langflow retrieved or supplied "
+                "source count."
+            )
+
+    elif (
         "retrieved_chunks" in benchmark_metrics
         and benchmark_metrics["retrieved_chunks"]
         != source_count
     ):
-
         raise ValueError(
             "Captured source count mismatch."
         )
@@ -136,6 +158,7 @@ def evaluate_quality_record(record):
                 "total_ms",
                 "graph_nodes",
                 "retrieved_chunks",
+                "supplied_chunks",
                 "average_similarity",
                 "highest_similarity",
                 "answer_characters",
