@@ -65,7 +65,7 @@ export function BenchmarkPage({
 
                     <div>
                         <small>Frameworks</small>
-                        <strong>{engines.length} selected</strong>
+                        <strong>{engines.length}/5 selected</strong>
                     </div>
 
                     <div>
@@ -94,7 +94,7 @@ export function BenchmarkPage({
 
                 <button
                     className="benchmark-run-button"
-                    disabled={running || engines.length < 2 || question.trim().length < 2}
+                    disabled={running || engines.length < 2 || Array.from(question.trim()).length < 2 || Array.from(question.trim()).length > 1000}
                     onClick={() => void runComparison()}
                 >
                     {running ? 'Running benchmarks...' : 'Run comparison'}
@@ -108,6 +108,7 @@ export function BenchmarkPage({
 
                         Comparing selected frameworks using Ollama.
                         Results appear after all executions finish.
+                        {engines.includes('langflow') && ' Langflow returns a complete answer without streaming.'}
 
                     </div>
                 )}

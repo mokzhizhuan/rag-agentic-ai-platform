@@ -32,7 +32,10 @@ export function useBenchmarkActions(api: Api) {
 
         const text = question.trim();
 
-        if (running || engines.length < 2 || text.length < 2 || text.length > 1000) {
+        const length = Array.from(text).length;
+
+        if (running || engines.length < 2 || engines.length > 5 ||
+            new Set(engines).size !== engines.length || length < 2 || length > 1000) {
             return;
         }
 

@@ -80,7 +80,7 @@ export type Artifact = {
     download_path: string;
     created_at: string;
 };
-export type BenchmarkEngine = AIEngine;
+export type BenchmarkEngine = AIEngine | 'langflow';
 export type BenchmarkOrder = 'normal' | 'reverse' | 'random';
 
 export type BenchmarkMetrics = {
@@ -92,6 +92,9 @@ export type BenchmarkMetrics = {
     generation_ms: number | null;
     total_ms: number;
     retrieved_chunks: number;
+    supplied_chunks?: number;
+    citation_validity_rate?: number | null;
+    cited_source_coverage?: number | null;
     average_similarity: number | null;
     highest_similarity: number | null;
     answer_characters: number;
