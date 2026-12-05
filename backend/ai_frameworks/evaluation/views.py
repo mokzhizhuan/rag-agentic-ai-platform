@@ -1,4 +1,3 @@
-
 from django.db.models import Count, Prefetch
 from django.shortcuts import get_object_or_404
 
@@ -9,6 +8,11 @@ from rest_framework.decorators import (
 
 from rest_framework.permissions import (
     IsAuthenticated,
+)
+
+from .scope_metadata import (
+    legacy_metadata,
+    validate_scope_metadata,
 )
 
 from rest_framework.response import Response
@@ -50,6 +54,14 @@ def serialize_metric(metric):
 
 def serialize_response(item):
 
+    retrieval_metadata = (
+        legacy_metadata()
+        if item.retrieval_metadata == {}
+        else validate_scope_metadata(
+            item.retrieval_metadata
+        )
+    )
+
     return {
         "id": item.pk,
         "case_id": item.case_id,
@@ -70,6 +82,7 @@ def serialize_response(item):
             metric.metric_name: serialize_metric(metric)
             for metric in item.metrics.all()
         },
+        "retrieval_metadata": retrieval_metadata,
     }
 
 

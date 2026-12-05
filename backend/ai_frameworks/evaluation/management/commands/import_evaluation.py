@@ -27,6 +27,14 @@ from ai_frameworks.evaluation.result_aggregator import (
     validate_metric,
 )
 
+from ai_frameworks.evaluation.scope_metadata import (
+    get_result_scope_metadata,
+    LEGACY_PROFILE,
+)
+
+from ai_frameworks.evaluation.result_aggregator import (
+    validate_abstention_profile,
+)
 
 SCHEMA_VERSION = "evaluation-bundle-v1"
 
@@ -54,6 +62,28 @@ def fingerprint(value):
 
     return hashlib.sha256(
         canonical_json(value).encode("utf-8")
+    ).hexdigest()
+
+
+def database_capture_fingerprint(row):
+    """Generate a compatible database capture identity."""
+
+    metadata = get_result_scope_metadata(row)
+
+    # Preserve the original identity for historical records.
+    if (
+        metadata["retrieval_scope_profile"]
+        == LEGACY_PROFILE
+    ):
+
+        return fingerprint({
+            key: row[key]
+            for key in IDENTITY
+        })
+
+    # Include retrieval scope in new evaluation identities.
+    return hashlib.sha256(
+        capture_key(row).encode("utf-8")
     ).hexdigest()
 
 
@@ -109,6 +139,8 @@ def validate_bundle(bundle):
     metric_count = 0
 
     for row in responses:
+        get_result_scope_metadata(row)
+        validate_abstention_profile(row)
 
         identity = capture_key(row)
 
@@ -389,10 +421,7 @@ class Command(BaseCommand):
 
                     run=run,
 
-                    capture_key=fingerprint({
-                        key: row[key]
-                        for key in IDENTITY
-                    }),
+                    capture_key=database_capture_fingerprint(row),
 
                     case_id=row["case_id"],
 
@@ -413,6 +442,8 @@ class Command(BaseCommand):
                     ),
 
                     context_sha256=row["context_sha256"],
+
+                    retrieval_metadata=get_result_scope_metadata(row),
 
                     quality_profile=row["quality_profile"],
 

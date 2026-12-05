@@ -111,6 +111,10 @@ class EvaluationResponse(models.Model):
         default=list,
     )
 
+    retrieval_metadata = models.JSONField(
+        default=dict,
+    )
+
     quality_profile = models.CharField(
         max_length=60,
     )
