@@ -13,6 +13,10 @@ import {
     engineLabels,
     metricNames,
     comparisonGroups,
+    metricAudit,
+    isProvisional,
+    isReviewRequired,
+    finite,
 } from './evaluationMetrics';
 import {
     retrievalDescription,
@@ -179,7 +183,7 @@ export function EvaluationPage({
             <h2>AI Evaluation</h2>
 
             <p className="evaluation-muted">
-                Local RAGAS evaluation results.
+                Local evaluation results (native RAGAS and integrated metrics).
                 Imported experiments are read-only.
             </p>
 
@@ -224,7 +228,7 @@ export function EvaluationPage({
                                     key={run.id}
                                     value={run.id}
                                 >
-                                    {run.name}
+                                    [{run.schema_version}] {run.name}
                                 </option>
 
                             ))}
@@ -305,12 +309,29 @@ export function EvaluationPage({
 
 function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
     const [filters,setFilters]=useState<Filters>({...emptyFilters});
+    const [excludeProvisional,setExcludeProvisional]=useState(false);
+    const integrated = detail.run.schema_version === 'evaluation-bundle-v2';
     const responses=filterResponses(detail.responses,filters);
     const groups = comparisonGroups(responses);
+    const audit = metricAudit(responses, excludeProvisional);
+    const provenance = detail.run.configuration.provenance;
+    const manifest = provenance && typeof provenance === 'object' && 'manifest_sha256' in provenance
+        ? provenance.manifest_sha256 : null;
     const comparisonRows=filterResponses(detail.responses,{...filters,prompt:"",status:""});
     return (
                 <>
 
+                    <article className="evaluation-card">
+                        <h3>{integrated ? 'Integrated evaluator (Bundle V2)' : 'Evaluation bundle: ' + detail.run.schema_version}</h3>
+                        <p className="evaluation-muted">Bundle versions describe evaluation methods, not generation prompt versions. Different metric protocols are not interchangeable.</p>
+                        <p>Numeric scores included: {audit.included} / {audit.numeric} | Metric records: {audit.total} | Failed: {audit.failed}</p>
+                        {integrated ? <>
+                            <p>Provisional numeric scores: {audit.provisional} | Review-required metrics: {audit.reviewRequired}</p>
+                            <label><input type="checkbox" checked={excludeProvisional} onChange={event => setExcludeProvisional(event.target.checked)} /> Exclude provisional scores from averages and prompt pairs</label>
+                            <p className="evaluation-muted">Counts reflect response filters. Exclusion affects semantic averages and prompt pairs only; all recorded scores, statuses and application quality remain visible. Unflagged does not mean manually verified.</p>
+                            {typeof manifest === 'string' && <p className="evaluation-dataset-hash">Reference manifest: {manifest}</p>}
+                        </> : <p className="evaluation-muted">Legacy runs do not record the new provisional flags.</p>}
+                    </article>
                     <EvaluationFilters rows={detail.responses} filters={filters} onChange={setFilters} shown={responses.length} />
 
                     {groups.length === 0 ? (
@@ -366,6 +387,7 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
                                     />
 
                                     <EvaluationCharts
+                                        excludeProvisional={excludeProvisional}
                                         responses={group}
                                     />
 
@@ -381,7 +403,7 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
 
                     )}
 
-                    <EvaluationPromptComparison rows={comparisonRows} />
+                    <EvaluationPromptComparison rows={comparisonRows} excludeProvisional={excludeProvisional} />
 
                     <article className="evaluation-card">
 
@@ -454,19 +476,25 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
                                                     <td
                                                         key={metric.key}
                                                         title={
-                                                            result?.status
-                                                            ?? 'Missing'
+                                                            [result?.status ?? 'Missing', result?.metric_profile, isReviewRequired(result) ? 'Review required' : null].filter(Boolean).join(' | ')
                                                         }
                                                     >
 
                                                         {
                                                             result?.status
                                                                 === 'success'
-                                                            && score != null
+                                                            && finite(score)
                                                                 ? score.toFixed(4)
                                                                 : result?.status
                                                                     ?? 'N/A'
                                                         }
+                                                        {isProvisional(result) && <span className="evaluation-warning"> *{excludeProvisional ? ' (excluded)' : ' provisional'}</span>}
+                                                        {isReviewRequired(result) && !isProvisional(result) && <span className="evaluation-warning"> (review required)</span>}
+                                                        {metric.key === 'factual_correctness' && result && integrated && <details>
+                                                            <summary>Precision / recall</summary>
+                                                            <div>Precision: {finite(result.execution_metadata.precision) ? result.execution_metadata.precision.toFixed(4) : 'N/A'}</div>
+                                                            <div>Recall: {finite(result.execution_metadata.recall) ? result.execution_metadata.recall.toFixed(4) : 'N/A'}</div>
+                                                        </details>}
 
                                                     </td>
 

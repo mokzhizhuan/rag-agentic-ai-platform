@@ -115,10 +115,73 @@ def parse_timestamp(value):
     return value.astimezone(timezone.utc)
 
 
+V2_SCHEMA = "evaluation-bundle-v2"
+APPROVED_V2_SHA256 = "87ba96efce6b807963e832664056d6f1ed5811559426b4c2948b7bc0dba2f185"
+BASELINE_SHA256 = "bdb0751cfbdc7f62a1406009223a1861456385096a753d9fae9d61522c732388"
+
+
+def validate_v2_bundle(bundle):
+    """Accept only the reviewed, immutable controlled V2 experiment."""
+    if not isinstance(bundle, dict) or bundle.get("schema_version") != V2_SCHEMA:
+        raise ValueError("Unsupported V2 bundle schema.")
+    # The pinned canonical digest covers every field, including nested metadata.
+    # This is an allowlist, not general-purpose V2 schema validation.
+    if fingerprint(bundle) != APPROVED_V2_SHA256:
+        raise ValueError("V2 bundle is not the approved controlled experiment.")
+    return bundle["responses"]
+
+
+def validate_v2_owner(owner_sub):
+    if not EvaluationRun.objects.filter(
+        owner_sub=owner_sub,
+        schema_version=SCHEMA_VERSION,
+        bundle_sha256=BASELINE_SHA256,
+    ).exists():
+        raise ValueError("V2 requires the original historical baseline owner.")
+
+
+def run_configuration(bundle, responses):
+    result = {
+        "metric_profiles": bundle["metric_profiles"],
+        "response_count": len(responses),
+        "metric_count": bundle["metric_count"],
+        "ownership_method": "operator-confirmed",
+    }
+    if bundle["schema_version"] == V2_SCHEMA:
+        result["provenance"] = bundle["provenance"].copy()
+        result["ownership_method"] = "operator-confirmed-baseline-owner"
+    return result
+
+
+def metric_execution_metadata(schema, row, result):
+    if schema == V2_SCHEMA:
+        # Only invoked for a fingerprint-validated bundle. Preserve all approved
+        # diagnostic fields, excluding columns already stored on the model.
+        columns = {
+            "metric_profile", "judge_model", "embedding_model", "strictness",
+            "score", "status", "duration_seconds",
+        }
+        return {
+            **{key: value for key, value in result.items() if key not in columns},
+            "response_sha256": row["response_sha256"],
+            "extraction_summary": row["extraction_summary"].copy(),
+        }
+    return {
+        key: result.get(key)
+        for key in (
+            "retry_policy", "attempts", "validation_failures", "recovered",
+            "score_origin", "error_type",
+        )
+    }
+
+
 def validate_bundle(bundle):
 
     if not isinstance(bundle, dict):
         raise ValueError("Invalid bundle object.")
+
+    if bundle.get("schema_version") == V2_SCHEMA:
+        return validate_v2_bundle(bundle)
 
     if bundle["schema_version"] != SCHEMA_VERSION:
         raise ValueError("Unsupported bundle schema.")
@@ -335,6 +398,9 @@ class Command(BaseCommand):
 
             bundle_hash = fingerprint(bundle)
 
+            if bundle["schema_version"] == V2_SCHEMA:
+                validate_v2_owner(owner_sub)
+
         except (
             OSError,
             ValueError,
@@ -348,7 +414,7 @@ class Command(BaseCommand):
             ) from exc
 
         self.stdout.write(
-            f"Schema: {SCHEMA_VERSION}"
+            f"Schema: {bundle['schema_version']}"
         )
 
         self.stdout.write(
@@ -390,18 +456,19 @@ class Command(BaseCommand):
 
         with transaction.atomic():
 
+            if bundle["schema_version"] == V2_SCHEMA:
+                try:
+                    validate_v2_owner(owner_sub)
+                except ValueError as exc:
+                    raise CommandError(str(exc)) from exc
+
             run, created = EvaluationRun.objects.get_or_create(
                 owner_sub=owner_sub,
                 bundle_sha256=bundle_hash,
                 defaults={
                     "name": name,
-                    "schema_version": SCHEMA_VERSION,
-                    "configuration": {
-                        "metric_profiles": bundle["metric_profiles"],
-                        "response_count": len(responses),
-                        "metric_count": bundle["metric_count"],
-                        "ownership_method": "operator-confirmed",
-                    },
+                    "schema_version": bundle["schema_version"],
+                    "configuration": run_configuration(bundle, responses),
                 },
             )
 
@@ -486,17 +553,9 @@ class Command(BaseCommand):
                             "duration_seconds"
                         ),
 
-                        execution_metadata={
-                            key: result.get(key)
-                            for key in (
-                                "retry_policy",
-                                "attempts",
-                                "validation_failures",
-                                "recovered",
-                                "score_origin",
-                                "error_type",
-                            )
-                        },
+                        execution_metadata=metric_execution_metadata(
+                            bundle["schema_version"], row, result,
+                        ),
                     )
 
         self.stdout.write(

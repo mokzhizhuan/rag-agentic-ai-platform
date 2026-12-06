@@ -1,6 +1,7 @@
 import type {
     EvaluationEngine,
     EvaluationMetricName,
+    EvaluationMetricResult,
     EvaluationResponse
 } from '../../types';
 
@@ -57,8 +58,29 @@ export function summarize(rows: EvaluationResponse[]) {
         latency: mean(latencies), latencyCount: latencies.length,
         successful: metrics.filter(m => m.status === 'success' && finite(m.score)).length, metricCount: metrics.length };
 }
-export function metricAverage(rows: EvaluationResponse[], key: EvaluationMetricName) {
-    const scores = rows.map(r => r.metrics[key]).filter(m => m?.status === 'success').map(m => m?.score).filter(finite);
+export function isProvisional(metric: EvaluationMetricResult | undefined): boolean {
+    return metric?.execution_metadata?.score_provisional === true;
+}
+export function isReviewRequired(metric: EvaluationMetricResult | undefined): boolean {
+    return metric?.execution_metadata?.review_required === true;
+}
+export function eligibleScore(metric: EvaluationMetricResult | undefined, excludeProvisional = false): metric is EvaluationMetricResult & {score: number} {
+    return metric?.status === 'success' && finite(metric.score)
+        && (!excludeProvisional || !isProvisional(metric));
+}
+export function metricAudit(rows: EvaluationResponse[], excludeProvisional = false) {
+    const metrics = rows.flatMap(row => Object.values(row.metrics));
+    return {
+        total: metrics.length,
+        numeric: metrics.filter(m => eligibleScore(m)).length,
+        included: metrics.filter(m => eligibleScore(m, excludeProvisional)).length,
+        provisional: metrics.filter(m => eligibleScore(m) && isProvisional(m)).length,
+        reviewRequired: metrics.filter(isReviewRequired).length,
+        failed: metrics.filter(m => m?.status === 'failed').length,
+    };
+}
+export function metricAverage(rows: EvaluationResponse[], key: EvaluationMetricName, excludeProvisional = false) {
+    const scores = rows.map(r => r.metrics[key]).filter(m => eligibleScore(m, excludeProvisional)).map(m => m!.score as number);
     return { value: mean(scores), count: scores.length, total: rows.length };
 }
 // Never pool distinct prompt/model/retrieval configurations into one comparison.

@@ -6,7 +6,7 @@ import type {
 
 import {
     metricNames,
-    finite,
+    eligibleScore,
     comparisonKey,
 } from './evaluationMetrics';
 
@@ -163,16 +163,15 @@ export function pairedScore(
     a: EvaluationResponse,
     b: EvaluationResponse,
     key: typeof metricNames[number]['key'],
+    excludeProvisional = false,
 ) {
 
     const x = a.metrics[key];
     const y = b.metrics[key];
 
     return (
-        x?.status === 'success'
-        && y?.status === 'success'
-        && finite(x.score)
-        && finite(y.score)
+        eligibleScore(x, excludeProvisional)
+        && eligibleScore(y, excludeProvisional)
     )
         ? {
             before: x.score,

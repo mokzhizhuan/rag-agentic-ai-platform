@@ -18,8 +18,10 @@ import {
 
 export function EvaluationPromptComparison({
     rows,
+    excludeProvisional = false,
 }: {
     rows: EvaluationResponse[];
+    excludeProvisional?: boolean;
 }) {
 
     const {
@@ -122,6 +124,7 @@ export function EvaluationPromptComparison({
                                                             pair.before,
                                                             pair.after,
                                                             key,
+                                                            excludeProvisional,
                                                         )
                                                     )
                                                     .filter(
@@ -238,7 +241,7 @@ export function EvaluationPromptComparison({
 
             <p className="evaluation-muted">
                 Only pairs with successful finite scores
-                contribute to each metric.
+                contribute to each metric. {excludeProvisional ? "Pairs containing a provisional score are excluded for that metric." : "Provisional numeric scores are included."}
                 Differences are descriptive, not causal.
                 Historical and owner-wide evaluations
                 do not establish identical corpus contents.
