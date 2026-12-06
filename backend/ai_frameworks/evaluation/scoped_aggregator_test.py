@@ -349,3 +349,62 @@ class ScopedAggregatorTests(SimpleTestCase):
             "response",
             response,
         )
+
+    def test_scoped_bundle_preserves_abstention_v3(self):
+
+        self.quality["abstention_metrics"][
+            "abstention_profile"
+        ] = "abstention-heuristic-v3"
+
+        bundle = self.aggregate()
+
+        response = bundle["responses"][0]
+
+        self.assertEqual(
+            response["abstention_metrics"][
+                "abstention_profile"
+            ],
+            "abstention-heuristic-v3",
+        )
+
+        self.assertEqual(
+            bundle["metric_count"],
+            5,
+        )
+
+    def test_abstention_version_does_not_change_capture_identity(
+        self,
+    ):
+
+        v2 = deepcopy(self.quality)
+        v3 = deepcopy(self.quality)
+
+        v3["abstention_metrics"][
+            "abstention_profile"
+        ] = "abstention-heuristic-v3"
+
+        self.assertEqual(
+            capture_key(v2),
+            capture_key(v3),
+        )
+
+    def test_v2_and_v3_duplicate_quality_capture_rejected(
+        self,
+    ):
+
+        v2 = deepcopy(self.quality)
+        v3 = deepcopy(self.quality)
+
+        v3["abstention_metrics"][
+            "abstention_profile"
+        ] = "abstention-heuristic-v3"
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Duplicate quality record",
+        ):
+
+            aggregate_records(
+                [v2, v3],
+                self.metrics,
+            )

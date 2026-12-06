@@ -438,7 +438,7 @@ class ScopeMetadataIntegrationTests(SimpleTestCase):
             quality["abstention_metrics"][
                 "abstention_profile"
             ],
-            "abstention-heuristic-v2",
+            "abstention-heuristic-v3",
         )
 
     def test_quality_rejects_outside_scope_source(self):

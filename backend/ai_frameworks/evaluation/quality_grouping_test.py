@@ -601,3 +601,56 @@ class QualityGroupingTests(SimpleTestCase):
             summaries[0]["failed"],
             1,
         )
+
+    def test_controlled_v2_and_v3_groups_separate(self):
+
+        v3 = quality_row()
+        v2 = deepcopy(v3)
+
+        v2["abstention_metrics"][
+            "abstention_profile"
+        ] = "abstention-heuristic-v2"
+
+        self.assertEqual(
+            v3["abstention_metrics"][
+                "abstention_profile"
+            ],
+            "abstention-heuristic-v3",
+        )
+
+        summaries = summarize_quality_groups(
+            [v2, v3]
+        )
+
+        self.assertEqual(len(summaries), 2)
+
+        profiles = {
+            summary["configuration"][
+                "abstention_profile"
+            ]
+            for summary in summaries
+        }
+
+        self.assertEqual(
+            profiles,
+            {
+                "abstention-heuristic-v2",
+                "abstention-heuristic-v3",
+            },
+        )
+
+    def test_mixed_abstention_versions_cannot_be_pooled(self):
+
+        v3 = quality_row()
+        v2 = deepcopy(v3)
+
+        v2["abstention_metrics"][
+            "abstention_profile"
+        ] = "abstention-heuristic-v2"
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "incompatible quality",
+        ):
+
+            summarize_quality([v2, v3])

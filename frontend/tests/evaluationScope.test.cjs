@@ -760,3 +760,185 @@ test('45 - non-finite scores are excluded', () => {
         }
     );
 });
+
+
+// --------------------------------------------------
+// Abstention heuristic V3 compatibility
+// --------------------------------------------------
+
+function v3Row(overrides = {}) {
+    const result = row(overrides);
+
+    result.abstention_metrics.abstention_profile =
+        'abstention-heuristic-v3';
+
+    return result;
+}
+
+test('46 - V3 abstention profile is recognized', () => {
+    const item = v3Row();
+
+    assert.equal(
+        abstentionProfile(item),
+        'abstention-heuristic-v3'
+    );
+});
+
+test('47 - controlled V2 and V3 configurations remain separate', () => {
+    const v2 = row();
+    const v3 = v3Row();
+
+    assert.equal(
+        comparisonGroups([v2, v3]).length,
+        2
+    );
+
+    assert.notEqual(
+        comparisonKey(v2),
+        comparisonKey(v3)
+    );
+});
+
+test('48 - compatible V3 frameworks share one group', () => {
+    const rows = engines.map(
+        engine => v3Row({ engine })
+    );
+
+    const groups = comparisonGroups(rows);
+
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0][1].length, 5);
+});
+
+test('49 - abstention filter independently selects V3', () => {
+    const v2 = row();
+    const v3 = v3Row();
+
+    const result = filterResponses(
+        [v2, v3, legacyRow()],
+        {
+            ...emptyFilters,
+            abstention: 'abstention-heuristic-v3',
+        }
+    );
+
+    assert.deepEqual(result, [v3]);
+});
+
+test('50 - V2 and V3 cannot form comparable prompt pairs', () => {
+    const before = originalRow();
+    const after = v3Row();
+
+    const result = promptPairs([
+        before,
+        after,
+    ]);
+
+    assert.equal(result.pairs.length, 0);
+    assert.equal(result.unmatched, 2);
+});
+
+test('51 - matching V3 prompt profiles can form prompt pairs', () => {
+    const before = v3Row({
+        prompt_profile: 'original-v1',
+    });
+
+    const after = v3Row({
+        prompt_profile: 'grounded-v2',
+    });
+
+    const result = promptPairs([
+        before,
+        after,
+    ]);
+
+    assert.equal(result.pairs.length, 1);
+    assert.equal(result.unmatched, 0);
+    assert.equal(result.ambiguous, 0);
+});
+
+test('52 - V3 retrieval description preserves dataset and profile', () => {
+    const item = v3Row();
+
+    const description = retrievalDescription(item);
+
+    assert.ok(
+        description.includes(
+            'Controlled document scope'
+        )
+    );
+
+    assert.ok(
+        description.includes(
+            item.retrieval_metadata
+                .dataset_sha256.slice(0, 12)
+        )
+    );
+
+    assert.ok(
+        description.includes(
+            'abstention-heuristic-v3'
+        )
+    );
+
+    assert.ok(
+        description.includes(
+            'nomic-embed-text'
+        )
+    );
+});
+
+test('53 - V2 and V3 quality results remain independent', () => {
+    const v2 = row();
+    const v3 = v3Row();
+
+    v2.abstention_metrics.answerable = false;
+    v2.abstention_metrics.false_refusal = null;
+    v2.abstention_metrics.correct_abstention = false;
+    v2.abstention_metrics.abstention_decision_correct =
+        false;
+
+    v3.abstention_metrics.answerable = false;
+    v3.abstention_metrics.false_refusal = null;
+    v3.abstention_metrics.correct_abstention = true;
+    v3.abstention_metrics.abstention_decision_correct =
+        true;
+
+    const summaries = comparisonGroups([v2, v3])
+        .map(([, members]) => ({
+            profile: abstentionProfile(members[0]),
+            summary: summarize(members),
+        }));
+
+    assert.equal(summaries.length, 2);
+
+    const oldResult = summaries.find(
+        item => item.profile ===
+            'abstention-heuristic-v2'
+    );
+
+    const newResult = summaries.find(
+        item => item.profile ===
+            'abstention-heuristic-v3'
+    );
+
+    assert.equal(
+        oldResult.summary.correctAbstentions,
+        0
+    );
+
+    assert.equal(
+        newResult.summary.correctAbstentions,
+        1
+    );
+
+    assert.equal(
+        oldResult.summary.correctDecisions,
+        0
+    );
+
+    assert.equal(
+        newResult.summary.correctDecisions,
+        1
+    );
+});

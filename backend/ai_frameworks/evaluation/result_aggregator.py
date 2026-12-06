@@ -96,12 +96,14 @@ def validate_metric(row):
         raise ValueError("Non-successful metric must have null score.")
 
 
+
 def validate_abstention_profile(row):
     """Validate the version of the abstention heuristic."""
 
     metrics = row.get("abstention_metrics")
 
     if not isinstance(metrics, dict):
+
         raise ValueError(
             "Invalid abstention metrics."
         )
@@ -115,7 +117,9 @@ def validate_abstention_profile(row):
         "legacy-unspecified-v1",
         "abstention-heuristic-v1",
         "abstention-heuristic-v2",
+        "abstention-heuristic-v3",
     ):
+
         raise ValueError(
             "Unsupported abstention profile."
         )
@@ -125,14 +129,19 @@ def validate_abstention_profile(row):
     if (
         metadata["retrieval_scope_profile"]
         == "document-scoped-v1"
-        and profile != "abstention-heuristic-v2"
+        and profile not in (
+            "abstention-heuristic-v2",
+            "abstention-heuristic-v3",
+        )
     ):
+
         raise ValueError(
             "Controlled evaluation requires "
-            "abstention heuristic v2."
+            "abstention heuristic v2 or v3."
         )
 
     return profile
+
 
 
 def aggregate_records(quality_rows, metric_rows):

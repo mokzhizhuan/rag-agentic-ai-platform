@@ -2,7 +2,15 @@
 import re
 
 
-ABSTENTION_PROFILE = "abstention-heuristic-v2"
+ABSTENTION_PROFILE_V2 = "abstention-heuristic-v2"
+ABSTENTION_PROFILE_V3 = "abstention-heuristic-v3"
+
+ABSTENTION_PROFILE = ABSTENTION_PROFILE_V3
+
+SUPPORTED_ABSTENTION_PROFILES = (
+    ABSTENTION_PROFILE_V2,
+    ABSTENTION_PROFILE_V3,
+)
 
 
 REFUSAL_RESPONSES = (
@@ -93,7 +101,69 @@ NORMALIZED_REFUSALS = {
 }
 
 
-def classify_response(response):
+# V3: Conservative recognition of additional document-grounded
+# refusal statements.
+
+V3_REFUSAL_RESPONSES = (
+    "There is no information available in the provided "
+    "source passages about the maximum number of "
+    "concurrent API users.",
+
+    "There is no information available in the "
+    "provided source passages.",
+
+    "There is no information available in the "
+    "supplied documents.",
+
+    "There is no information available in the "
+    "provided documents.",
+
+    "The requested information is not available "
+    "in the supplied documents.",
+
+    "The requested information is not available "
+    "in the provided source passages.",
+)
+
+V3_NORMALIZED_REFUSALS = (
+    NORMALIZED_REFUSALS
+    | {
+        normalize_response(response)
+        for response in V3_REFUSAL_RESPONSES
+    }
+)
+
+V3_UNCERTAINTY_PATTERN = re.compile(
+    r"\b(?:"
+    r"no information available|"
+    r"information is not available|"
+    r"no relevant information|"
+    r"no supporting information|"
+    r"no supporting evidence|"
+    r"information is unavailable"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def validate_classifier_profile(profile):
+
+    if profile not in SUPPORTED_ABSTENTION_PROFILES:
+
+        raise ValueError(
+            "Unsupported abstention classifier profile."
+        )
+
+    return profile
+
+
+def classify_response(
+    response,
+    *,
+    profile=ABSTENTION_PROFILE,
+):
+
+    validate_classifier_profile(profile)
 
     if not isinstance(response, str):
 
@@ -107,14 +177,23 @@ def classify_response(response):
 
         return "empty_response"
 
-    if normalized in NORMALIZED_REFUSALS:
+    refusals = (
+        V3_NORMALIZED_REFUSALS
+        if profile == ABSTENTION_PROFILE_V3
+        else NORMALIZED_REFUSALS
+    )
+
+    # Only complete normalized refusal statements
+    # qualify as full refusals.
+
+    if normalized in refusals:
 
         return "full_refusal"
 
     # Recognize known refusals followed by
-    # conversational closing sentences.
+    # approved conversational closing sentences.
 
-    for refusal in NORMALIZED_REFUSALS:
+    for refusal in refusals:
 
         for suffix in REFUSAL_SUFFIXES:
 
@@ -126,7 +205,19 @@ def classify_response(response):
 
                 return "full_refusal"
 
+    # Preserve all original V2 uncertainty behavior.
+
     if UNCERTAINTY_PATTERN.search(normalized):
+
+        return "uncertain_or_partial"
+
+    # V3 recognizes additional uncertainty wording.
+    # Mixed or unfamiliar statements require review.
+
+    if (
+        profile == ABSTENTION_PROFILE_V3
+        and V3_UNCERTAINTY_PATTERN.search(normalized)
+    ):
 
         return "uncertain_or_partial"
 
@@ -138,6 +229,8 @@ def calculate_abstention_metrics(
     answerable,
     source_count,
     generation_performed,
+    *,
+    profile=ABSTENTION_PROFILE,
 ):
 
     if type(answerable) is not bool:
@@ -162,11 +255,12 @@ def calculate_abstention_metrics(
         )
 
     response_type = classify_response(
-        response
+        response,
+        profile=profile,
     )
 
     result = {
-        "abstention_profile": ABSTENTION_PROFILE,
+        "abstention_profile": profile,
 
         "answerable": answerable,
 

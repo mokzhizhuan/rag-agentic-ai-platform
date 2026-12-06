@@ -404,3 +404,96 @@ class ScopedEvaluationImportTests(TestCase):
             ],
             legacy_metadata(),
         )
+
+
+    def test_scoped_import_preserves_abstention_v3(self):
+
+        self.bundle["responses"][0][
+            "abstention_metrics"
+        ]["abstention_profile"] = (
+            "abstention-heuristic-v3"
+        )
+
+        self.import_bundle()
+
+        response = EvaluationResponse.objects.get()
+
+        self.assertEqual(
+            response.abstention_metrics[
+                "abstention_profile"
+            ],
+            "abstention-heuristic-v3",
+        )
+
+        self.assertEqual(
+            EvaluationMetricResult.objects.count(),
+            5,
+        )
+
+    def test_v2_and_v3_bundles_remain_separate(self):
+
+        v2 = deepcopy(self.bundle)
+        v3 = deepcopy(self.bundle)
+
+        v3["responses"][0]["abstention_metrics"][
+            "abstention_profile"
+        ] = "abstention-heuristic-v3"
+
+        self.import_bundle(v2)
+        self.import_bundle(v3)
+
+        self.assertEqual(
+            EvaluationRun.objects.count(),
+            2,
+        )
+
+        self.assertEqual(
+            EvaluationResponse.objects.count(),
+            2,
+        )
+
+        profiles = {
+            item.abstention_metrics[
+                "abstention_profile"
+            ]
+            for item in EvaluationResponse.objects.all()
+        }
+
+        self.assertEqual(
+            profiles,
+            {
+                "abstention-heuristic-v2",
+                "abstention-heuristic-v3",
+            },
+        )
+
+        self.assertEqual(
+            EvaluationMetricResult.objects.count(),
+            10,
+        )
+
+    def test_v3_duplicate_import_is_idempotent(self):
+
+        self.bundle["responses"][0][
+            "abstention_metrics"
+        ]["abstention_profile"] = (
+            "abstention-heuristic-v3"
+        )
+
+        self.import_bundle()
+        self.import_bundle()
+
+        self.assertEqual(
+            EvaluationRun.objects.count(),
+            1,
+        )
+
+        self.assertEqual(
+            EvaluationResponse.objects.count(),
+            1,
+        )
+
+        self.assertEqual(
+            EvaluationMetricResult.objects.count(),
+            5,
+        )
