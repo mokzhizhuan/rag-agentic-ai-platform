@@ -1,4 +1,4 @@
-﻿"""Experimental recall with a fixed reference claim denominator."""
+"""Experimental recall with a fixed reference claim denominator."""
 
 from .id_verification import verify_claims_by_id
 
@@ -175,4 +175,3 @@ async def evaluate_reference_claims(
         "logical_calls": logical_calls,
         "classifications": classifications,
     }
-
