@@ -13,6 +13,7 @@ export function ChatToolbar({
         engine,
         mode,
         provider,
+        chatFiles,
         setEngine,
         setMode,
         setProvider,
@@ -25,7 +26,7 @@ export function ChatToolbar({
 
     const isLangflow = engine === 'langflow';
 
-    const localOnly = isLlamaIndex || isLangflow;
+    const localOnly = isLlamaIndex || isLangflow || mode === 'advanced';
 
     function changeEngine(next: ChatEngine) {
 
@@ -46,6 +47,8 @@ export function ChatToolbar({
         ) {
             setProvider('ollama');
         }
+
+        if (mode === 'advanced' && next !== 'langgraph') setMode('auto');
 
         if (next === 'langflow') {
 
@@ -124,12 +127,16 @@ export function ChatToolbar({
                 <select
                     value={isLangflow ? 'rag' : mode}
                     disabled={busy || isLangflow}
-                    onChange={e =>
-                        setMode(
-                            e.target.value as
-                                'auto' | 'rag' | 'agent'
-                        )
-                    }
+                    onChange={e => {
+                        const next = e.target.value as 'auto' | 'rag' | 'agent' | 'advanced';
+                        if (next === 'advanced' && chatFiles.length) {
+                            setError('Remove selected attachments before entering Advanced Agent mode.');
+                            return;
+                        }
+                        if (next === 'advanced') setProvider('ollama');
+                        setError('');
+                        setMode(next);
+                    }}
                 >
 
                     {!isLangflow && (
@@ -148,6 +155,7 @@ export function ChatToolbar({
                         </option>
                     )}
 
+                    {engine === 'langgraph' && <option value="advanced">Advanced Agent · Experimental</option>}
                 </select>
             </label>
 

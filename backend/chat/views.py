@@ -219,6 +219,8 @@ def ask_stream(request):
     question = request.data.get('question', '')
     owner_sub = request.user.sub
     incoming = request.FILES.getlist('files')
+    if request.data.get('mode') == 'advanced' and incoming:
+        return Response({'detail': 'Advanced agent does not accept attachments.'}, status=400)
     try:
         chat_files = extract_chat_files(incoming)
     except AttachmentError as exc:
@@ -227,7 +229,7 @@ def ask_stream(request):
         return Response({'detail': 'Question must contain 2–1500 characters'}, status=400)
     question = question.strip()
     mode = request.data.get('mode', 'rag')
-    if mode not in ('rag', 'agent', 'auto'):
+    if mode not in ('rag', 'agent', 'auto', 'advanced'):
         return Response(
             {'detail': 'Unsupported chat mode'},
             status=400
@@ -258,6 +260,11 @@ def ask_stream(request):
             {'detail': 'Unsupported AI framework'},
             status=400
         )
+    if mode == 'advanced':
+        if selected_engine != 'langgraph' or selected_provider != 'ollama':
+            return Response({'detail': 'Advanced agent requires LangGraph and local Ollama.'}, status=400)
+        if set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id'}:
+            return Response({'detail': 'Unsupported advanced agent request fields.'}, status=400)
     # Phase 10.8 - LlamaIndex currently supports
     # local Ollama generation only.
     if (
@@ -282,6 +289,7 @@ def ask_stream(request):
     conversation_id = None
     if cid is not None:
         conversation_id = get_object_or_404(Conversation, pk=cid, owner_sub=owner_sub).pk
+    principal = request.user  # Capture trusted authenticated principal before lazy streaming.
     # Do not use request inside the lazy generator; it runs after the view returns.
     telemetry = {}
     graph_nodes = []
@@ -294,13 +302,49 @@ def ask_stream(request):
                 selected_provider,
                 mode,
             )
-            prior_grounded = _contextual_document_question(question, c) if not chat_files else None
+            prior_grounded = _contextual_document_question(question, c) if not chat_files and mode != 'advanced' else None
             document_followup = prior_grounded is not None
             resolved_question = question
             if document_followup and mode in ('auto', 'rag'):
                 yield _sse('status', {'stage': 'resolving', 'message': 'Resolving document follow-up...'} )
                 resolved_question = rewrite_followup(question, *prior_grounded, selected_provider)
-            if selected_engine == 'langgraph':
+            if mode == 'advanced':
+                from contextlib import closing
+                from ai_frameworks.langgraph_agent.advanced.api_adapter import execute_advanced, progress_payload, result_metadata
+                from ai_frameworks.langgraph_agent.advanced.admission import AdvancedBusy
+                from ai_frameworks.langgraph_agent.advanced.owner_context import OwnerAccessDenied
+                telemetry['route'] = 'advanced'
+                yield _sse('status', {'stage': 'graph', 'message': 'Executing advanced agent...'})
+                state = None
+                try:
+                    with closing(execute_advanced(principal, question, c.pk if c else None)) as run:
+                        for event in run:
+                            if event['type'] == 'progress':
+                                payload = progress_payload(event)
+                                graph_nodes.append(payload['node'])
+                                telemetry.update(agent_iterations=payload['iteration_count'], agent_tool_calls=payload['tool_call_count'], agent_model_calls=payload['model_call_count'])
+                                yield _sse('graph_node', payload)
+                                yield _sse('status', {'stage': 'graph', 'message': f"Advanced agent: {payload['node'].removeprefix('advanced_')} · {payload['iteration_count']} iterations · {payload['tool_call_count']} tools"})
+                                if 'tool' in payload:
+                                    yield _sse('tool', {'name': payload['tool'], 'status': payload['tool_status']})
+                            elif event['type'] == 'result':
+                                state = event['state']
+                except (AdvancedBusy, OwnerAccessDenied) as exc:
+                    yield _sse('error', {'detail': str(exc)})
+                    return
+                if state is None:
+                    yield _sse('error', {'detail': 'Advanced agent did not finish.'})
+                    return
+                telemetry.update(result_metadata(state))
+                if state['status'] != 'completed':
+                    yield _sse('error', {'detail': 'Advanced agent cancelled.' if state['status'] == 'cancelled' else 'Advanced agent failed: ' + state['error_code']})
+                    return
+                sources = [{**{k:p[k] for k in ('document_id','filename','page','chunk_index','similarity')}, 'excerpt':p['text'][:700]} for p in state['retrieved_evidence']]
+                answer = state['final_answer']
+                _, model = chat_settings(selected_provider)
+                yield _sse('sources', {'sources': sources})
+                yield _sse('token', {'text': answer})
+            elif selected_engine == 'langgraph':
                 history, conversation_summary = conversation_context(c)
                 if chat_files or (document_followup and mode in ('auto', 'rag')):
                     history = []
@@ -566,10 +610,11 @@ def ask_stream(request):
                     conversation=c, role='assistant', content=answer, sources=sources, model=model,
                 )
                 c.save(update_fields=['updated_at'])
-                update_summary(c)
+                if mode != 'advanced':
+                    update_summary(c)
             # Saving chat history must succeed even if memory extraction has a problem.
             try:
-                added_memories = auto_remember(owner_sub, question, has_attachments=bool(chat_files))
+                added_memories = [] if mode == 'advanced' else auto_remember(owner_sub, question, has_attachments=bool(chat_files))
                 if added_memories:
                     yield _sse('memory_saved', {'memories': [{'id': m.pk, 'content': m.content} for m in added_memories]})
             except Exception:
@@ -593,7 +638,7 @@ def ask_stream(request):
         new_graph_conversation = False
         c = None
         try:
-            if conversation_id is None and selected_engine != 'langgraph':
+            if conversation_id is None and (selected_engine != 'langgraph' or mode == 'advanced'):
                 yield from execute_events(None)
                 return
             if conversation_id is None:
@@ -608,7 +653,7 @@ def ask_stream(request):
                     yield _sse('error', {'detail': 'Conversation no longer exists.'})
                     return
                 try:
-                    yield from execute_events(c, thread_id if selected_engine == 'langgraph' else None)
+                    yield from execute_events(c, thread_id if selected_engine == 'langgraph' and mode != 'advanced' else None)
                 finally:
                     # Preserve existing save-on-success semantics for new graph chats.
                     # Existing conversations may retain incomplete workflow metadata.

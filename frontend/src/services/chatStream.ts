@@ -14,7 +14,15 @@ export function validateChatEvent(event: string, payload: unknown): ChatStreamEv
         case 'tool': valid = str('name') && str('status'); break;
         case 'sources': case 'web_sources': valid = Array.isArray(payload.sources) && payload.sources.every(object); break;
         case 'graph_route': valid = str('route'); break;
-        case 'graph_node': valid = str('node'); break;
+        case 'graph_node': {
+            valid = str('node');
+            if (valid && (payload.node as string).startsWith('advanced_')) {
+                const count = (key: string, maximum: number) => typeof payload[key] === 'number' && Number.isInteger(payload[key]) && (payload[key] as number) >= 0 && (payload[key] as number) <= maximum;
+                valid = ['advanced_initialize','advanced_plan','advanced_tool','advanced_observe','advanced_finalize'].includes(payload.node as string) && payload.status === 'completed' && count('iteration_count',5) && count('tool_call_count',5) && count('model_call_count',6);
+                if ('tool' in payload || 'tool_status' in payload) valid = valid && payload.node === 'advanced_tool' && ['calculator','knowledge_search'].includes(payload.tool as string) && ['success','error'].includes(payload.tool_status as string);
+            }
+            break;
+        }
         case 'graph_tool_error': valid = str('message'); break;
         case 'memory_saved': valid = Array.isArray(payload.memories) && payload.memories.every(m => object(m) && id(m.id) && typeof m.content === 'string'); break;
         case 'error': valid = str('detail'); break;

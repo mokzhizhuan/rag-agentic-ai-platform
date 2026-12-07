@@ -86,6 +86,10 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             return;
         const text = question.trim() || 'Please analyze the selected file(s).';
         const requestFiles = [...chatFiles];
+        if (mode === 'advanced' && (engine !== 'langgraph' || requestFiles.length)) {
+            setError('Advanced Agent requires LangGraph and no attachments.');
+            return;
+        }
         const attachmentError = validateChatAttachments(requestFiles);
         if (attachmentError) {
             setError(attachmentError);
@@ -112,7 +116,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             controller.signal.throwIfAborted();
             const form = new FormData();
             const effectiveProvider =
-                engine === 'llamaindex'
+                engine === 'llamaindex' || mode === 'advanced'
                     ? 'ollama'
                     : provider;
 

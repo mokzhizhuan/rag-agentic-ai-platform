@@ -73,7 +73,7 @@ export function useWorkspaceState() {
 
     const [langflowResult, setLangflowResult] =
         useState<LangflowChatResult | null>(null);
-    const [mode, setMode] = useState<'auto' | 'rag' | 'agent'>('auto');
+    const [mode, setMode] = useState<'auto' | 'rag' | 'agent' | 'advanced'>('auto');
     const [graphExecution, setGraphExecution] = useState<GraphExecution>({ route: null, nodes: [], error: '' });
     const [toolStatus, setToolStatus] = useState('');
     const [tab, setTab] = useState<

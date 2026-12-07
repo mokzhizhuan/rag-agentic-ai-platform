@@ -28,6 +28,8 @@ export function ChatPage({
     const modeDescription =
         isLangflow
             ? 'Langflow answers using only your authorized Knowledge Base documents. Responses are temporary and are not saved to conversation history.'
+            : mode === 'advanced'
+            ? 'Experimental local agent: bounded calculator and knowledge tools, no attachments or conversation memory. Progress streams; the final answer arrives together.'
             : engine === 'langgraph' && mode === 'auto'
             ? 'LangGraph uses rule-based routing between documents, calculator and general AI. Web search is disabled.'
             : mode === 'auto'
@@ -104,7 +106,7 @@ export function ChatPage({
                     />
                 )}
 
-                {!isLangflow && (
+                {!isLangflow && mode !== 'advanced' && (
 
                     <ChatAttachments
                         workspace={workspace}

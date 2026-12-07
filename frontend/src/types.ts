@@ -137,10 +137,22 @@ export type GraphNodeName =
     'general' |
     'generate';
 
+export type AdvancedGraphNodeName = 'advanced_initialize' | 'advanced_plan' | 'advanced_tool' | 'advanced_observe' | 'advanced_finalize';
+
+export type AdvancedGraphNodeEvent = {
+    node: AdvancedGraphNodeName;
+    status: 'completed';
+    iteration_count: number;
+    tool_call_count: number;
+    model_call_count: number;
+    tool?: 'calculator' | 'knowledge_search';
+    tool_status?: 'success' | 'error';
+};
+
 export type GraphNodeEvent = {
     node: GraphNodeName;
     status: 'completed';
-};
+} | AdvancedGraphNodeEvent;
 
 export type GraphExecution = {
     route: GraphRoute | null;

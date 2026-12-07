@@ -20,6 +20,7 @@ ALLOWED_ROUTES = {
     "attachment_search",
     "general",
     "web_search",
+    "advanced",
 }
 
 ALLOWED_STATUSES = {
@@ -66,12 +67,18 @@ def sanitize_metadata(metadata: dict) -> dict:
         if type(value) is int and 0 <= value <= 10**9:
             safe[field] = value
 
+    for field, cap in (("agent_iterations", 5), ("agent_tool_calls", 5), ("agent_model_calls", 6), ("agent_tool_errors", 5)):
+        value = metadata.get(field)
+        if type(value) is int and 0 <= value <= cap:
+            safe[field] = value
+
     if isinstance(metadata.get("execution_path"), list):
         safe["execution_path"] = sanitize_nodes(metadata["execution_path"])
     return safe
 
 
-ALLOWED_NODES = {"initialize", "router", "knowledge_search", "calculator", "general", "generate"}
+ALLOWED_NODES = {"initialize", "router", "knowledge_search", "calculator", "general", "generate",
+                 "advanced_initialize", "advanced_plan", "advanced_tool", "advanced_observe", "advanced_finalize"}
 
 def sanitize_nodes(nodes):
     if not isinstance(nodes, (list, tuple)):

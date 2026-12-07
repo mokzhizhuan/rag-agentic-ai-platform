@@ -2,14 +2,16 @@ import type { Workspace } from '../../hooks/useWorkspace';
 import { AgentWorkflowPanel } from './AgentWorkflowPanel';
 import { PipelinePanel } from './PipelinePanel';
 import { GraphMemoryPanel } from './GraphMemoryPanel';
+import { AdvancedWorkflowPanel } from './AdvancedWorkflowPanel';
 export function MessageList({ workspace }: {
     workspace: Workspace;
 }) {
     const { busy, messages, pendingQuestion, streamSources, streamStatus, streamText, toolStatus } = workspace;
     return (<div className="message-list">
-        <PipelinePanel workspace={workspace}/>
-        {workspace.engine === 'langgraph' && <GraphMemoryPanel key={workspace.activeId ?? 'new'} workspace={workspace} />}
-        {workspace.engine === 'langgraph' && <AgentWorkflowPanel execution={workspace.graphExecution} running={busy && !!pendingQuestion} />}
+        {workspace.mode !== 'advanced' && <PipelinePanel workspace={workspace}/>}
+        {workspace.engine === 'langgraph' && workspace.mode !== 'advanced' && <GraphMemoryPanel key={workspace.activeId ?? 'new'} workspace={workspace} />}
+        {workspace.engine === 'langgraph' && workspace.mode !== 'advanced' && <AgentWorkflowPanel execution={workspace.graphExecution} running={busy && !!pendingQuestion} />}
+        {workspace.engine === 'langgraph' && workspace.mode === 'advanced' && <AdvancedWorkflowPanel execution={workspace.graphExecution} running={busy && !!pendingQuestion} />}
     {messages.length ? messages.map(m => <div className={`message ${m.role}`} key={m.id}>
           <div className="message-label">{m.role === 'assistant' ? 'AI Assistant' : 'You'}{m.model && <small> · {m.model}</small>}</div>
           <p>{m.content}</p>
