@@ -13,7 +13,7 @@ def owner(request):
 
 
 def serialize(run, detail=False):
-    result={'id':str(run.pk),'objective':run.objective,'status':run.status,'cancel_requested':run.cancel_requested,'created_at':run.created_at.isoformat(),'error_code':run.error_code}
+    result={'id':str(run.pk),'objective':run.objective,'mode':run.mode,'status':run.status,'cancel_requested':run.cancel_requested,'created_at':run.created_at.isoformat(),'error_code':run.error_code}
     if detail: result.update(answer=run.answer,sources=run.sources,events=list(run.events.values_list('payload',flat=True)[:40]))
     return result
 
@@ -26,8 +26,10 @@ def runs(request):
     if request.method=='GET':
         return Response({'runs':[serialize(r) for r in AgentRun.objects.filter(owner_sub=sub).order_by('-created_at')[:50]]})
     data=request.data
-    if type(data) is not dict or set(data)!={'objective','request_id'}: return Response({'detail':'Invalid request.'},status=400)
+    if type(data) is not dict or set(data) not in ({'objective','request_id'},{'objective','request_id','mode'}): return Response({'detail':'Invalid request.'},status=400)
     objective=data['objective']
+    mode=data.get('mode','single')
+    if mode not in ('single','multi'): return Response({'detail':'Invalid mode.'},status=400)
     try:
         key=UUID(data['request_id'])
         if key.version!=4 or not isinstance(objective,str) or not 2<=len(objective.strip())<=1500: raise ValueError()
@@ -38,11 +40,11 @@ def runs(request):
         with connection.cursor() as cur: cur.execute('SELECT pg_advisory_xact_lock(%s,%s)',[1101003,2])
         run=AgentRun.objects.filter(owner_sub=sub,request_id=key).first()
         if run:
-            if run.objective!=objective.strip(): return Response({'detail':'Idempotency conflict.'},status=409)
+            if run.objective!=objective.strip() or run.mode!=mode: return Response({'detail':'Idempotency conflict.'},status=409)
             return Response(serialize(run,True))
         if AgentRun.objects.filter(status__in=ACTIVE).count()>=10 or AgentRun.objects.filter(owner_sub=sub,status__in=ACTIVE).count()>=2:
             return Response({'detail':'Agent queue full.'},status=429)
-        run=AgentRun.objects.create(owner_sub=sub,request_id=key,objective=objective.strip())
+        run=AgentRun.objects.create(owner_sub=sub,request_id=key,objective=objective.strip(),mode=mode)
     return Response(serialize(run,True),status=202)
 
 

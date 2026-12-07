@@ -29,15 +29,17 @@ def finish(run, status, code='', state=None):
     run.status=status; run.error_code=code; run.finished_at=timezone.now()
     run.in_flight=False; run.next_node='end'; run.checkpoint={}
     if status=='completed' and state is not None:
-        run.answer=state['final_answer']
+        run.answer=state['answer'] if run.mode=='multi' else state['final_answer']
         # No raw document passages are kept in completed run records.
-        run.sources=[{k:p[k] for k in ('document_id','chunk_index','page','filename','similarity')} for p in state['retrieved_evidence']]
+        run.sources=[{k:p[k] for k in ('document_id','chunk_index','page','filename','similarity')} for p in (state['evidence'] if run.mode=='multi' else state['retrieved_evidence'])]
     run.save()
     append_event(run, {'status':status,'error_code':code})
-    meta={'engine':'langgraph','provider':'ollama','route':'advanced','status':{'completed':'success','cancelled':'interrupted','interrupted':'interrupted'}.get(status,'error')}
-    if state is not None: meta.update(result_metadata(state))
+    meta={'engine':'langgraph','provider':'ollama','route':'multi' if run.mode=='multi' else 'advanced','status':{'completed':'success','cancelled':'interrupted','interrupted':'interrupted'}.get(status,'error')}
+    if state is not None and run.mode=='multi':
+        meta.update(multi_tasks=len(state['tasks']),multi_model_calls=state['model_calls'],agent_tool_calls=state['tool_calls'],retrieved_chunks=len(state['evidence']))
+    elif state is not None: meta.update(result_metadata(state))
     Execution.objects.create(owner_sub=run.owner_sub,source='chat',started_at=run.created_at,ended_at=run.finished_at,
-        metadata=sanitize_metadata(meta),nodes=sanitize_nodes(state['execution_path'] if state else []))
+        metadata=sanitize_metadata(meta),nodes=sanitize_nodes(list(run.events.exclude(payload__node__isnull=True).values_list('payload__node',flat=True)) if run.mode=='multi' else (state['execution_path'] if state else [])))
 
 
 @transaction.atomic
@@ -57,7 +59,7 @@ def claim_next():
     if run:
         # Crash while executing a node: the operation may already have happened.
         # Never repeat it or refund budgets. Evidence-bearing checkpoints are not replayed.
-        if run.in_flight or run.checkpoint.get('retrieved_evidence') or any(r.get('name')=='knowledge_search' for r in run.checkpoint.get('tool_history',[])):
+        if run.in_flight or (run.mode=='multi' and run.checkpoint) or run.checkpoint.get('retrieved_evidence') or any(r.get('name')=='knowledge_search' for r in run.checkpoint.get('tool_history',[])):
             finish(run,'interrupted','uncertain_execution'); return None
         if run.cancel_requested:
             finish(run,'cancelled'); return None
@@ -114,7 +116,11 @@ def process_one():
     with locked_advanced_run():
         run_id=claim_next()
         if run_id is None: return False
-        try: drive(run_id)
+        try:
+            if AgentRun.objects.get(pk=run_id).mode=='multi':
+                from .multi_execution import drive_multi
+                drive_multi(run_id)
+            else: drive(run_id)
         except Exception:
             with transaction.atomic():
                 run=AgentRun.objects.select_for_update().get(pk=run_id)
