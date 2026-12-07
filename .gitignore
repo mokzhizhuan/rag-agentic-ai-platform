@@ -15,3 +15,6 @@ frontend/.evaluation-test-build/
 /backend/media/knowledge/
 *.tsbuildinfo
 /phase10-*.zip
+
+# Private runtime media
+/backend/media/
