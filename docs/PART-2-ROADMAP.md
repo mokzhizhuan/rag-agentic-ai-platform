@@ -78,9 +78,9 @@ Existing Part 1 graph execution must remain compatible.
 
 - [x] 11.1A.1 Create and publish Part 2 branch
 - [x] 11.1A.2 Document Part 2 roadmap
-- [ ] 11.1A.3 Reproduce attachment endpoint failure
-- [ ] 11.1A.4 Repair attachment data contract
-- [ ] 11.1A.5 Add attachment regression tests
+- [x] 11.1A.3 Reproduce attachment endpoint failure
+- [x] 11.1A.4 Repair attachment data contract
+- [x] 11.1A.5 Add attachment regression tests
 - [ ] 11.1A.6 Compare duplicate worker functions
 - [ ] 11.1A.7 Consolidate worker implementation
 - [ ] 11.1A.8 Worker cancellation and concurrency tests
@@ -103,6 +103,18 @@ Full endpoint failure reproduction remains pending.
 
 Attachment retention behaviour must be established before
 changing the implementation.
+
+Resolution: Completed in Phase 11.1A.4-5.
+
+- Confirmed runtime KeyError in temporary attachment processing.
+- Corrected both streaming execution paths.
+- Preserved temporary attachment retention behaviour.
+- Improved frontend attachment colour contrast.
+- Added nine automated attachment regression tests.
+- All nine tests passed using TransactionTestCase.
+- Existing 16 LangGraph regression tests passed.
+- Frontend production build passed.
+- Cumulative verified regression baseline: 169 tests.
 
 ### AGENT-002: Duplicate generation worker definitions
 

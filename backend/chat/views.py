@@ -309,7 +309,7 @@ def ask_stream(request):
                                                       use_personal=(mode != 'rag' and not chat_files))
                 attachment_passages = [dict(document_id=0, filename=f['filename'], page=None,
                     chunk_index=i, text=f['text'], similarity=1.0, attachment=True,
-                    saved_file_id=f['saved_file_id']) for i, f in enumerate(chat_files)]
+                    saved_file_id=f.get('saved_file_id')) for i, f in enumerate(chat_files)]
                 graph_question = resolved_question if document_followup and mode in ('auto', 'rag') else question
                 if not 2 <= len(graph_question.strip()) <= 1500:
                     graph_question = question
@@ -375,7 +375,7 @@ def ask_stream(request):
                 provider, model = chat_settings(selected_provider)
                 passages = [dict(document_id=0, filename=f['filename'], page=None,
                                  chunk_index=i, text=f['text'], similarity=1.0,
-                                 attachment=True, saved_file_id=f['saved_file_id']) for i, f in enumerate(chat_files)]
+                                 attachment=True, saved_file_id=f.get('saved_file_id')) for i, f in enumerate(chat_files)]
                 if chat_files:
                     yield _sse('status', {'stage':'attachments', 'message':f'Reading {len(chat_files)} attached file(s)...'})
                 if mode == 'agent' and chosen_tool == 'calculator':
