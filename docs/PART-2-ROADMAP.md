@@ -116,6 +116,26 @@ Resolution: Completed in Phase 11.1A.4-5.
 - Frontend production build passed.
 - Cumulative verified regression baseline: 169 tests.
 
+Resolution: Completed in Phase 11.1A.6-8.
+
+- Compared duplicate generation worker implementations.
+- Removed 81 redundant lines.
+- Preserved all active worker functions and Command class.
+- Added atomic cancellation with PostgreSQL row locking.
+- Preserved completed artifacts and running job states.
+- Moved queued input file deletion to transaction.on_commit().
+- Verified authenticated owner isolation.
+- Added eight worker regression tests.
+- Added eight cancellation regression tests.
+- Added two concurrent PostgreSQL transaction tests.
+- All 18 worker tests passed.
+- Cumulative verified regression baseline: 187 tests.
+
+Remaining limitations:
+- Single generation worker deployment.
+- In-flight provider cancellation remains best effort.
+- Distributed leases and crash recovery are not yet implemented.
+
 ### AGENT-002: Duplicate generation worker definitions
 
 Priority: High for foundation hardening

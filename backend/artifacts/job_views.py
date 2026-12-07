@@ -50,22 +50,83 @@ def generation_jobs(request):
             inp.file.save(safe_name, f, save=True)
     return Response({'job': _job_record(job)},status=202)
 
-@api_view(['GET','DELETE'])
+
+@api_view(['GET', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def generation_job_detail(request, pk):
-    job = get_object_or_404(GenerationJob, pk=pk, owner_sub=request.user.sub)
-    if request.method == 'DELETE':
-        if job.status in ('queued','running'):
-            job.cancel_requested=True
-            if job.status == 'queued':
-                job.status='cancelled';job.stage='Cancelled';job.finished_at=timezone.now()
-            job.save(update_fields=['cancel_requested','status','stage','finished_at'])
-            if job.status == 'cancelled':
-                for upload in list(job.uploads.all()):
-                    upload.file.delete(save=False)
-                    upload.delete()
-        return Response({'job':_job_record(job)})
-    return Response({'job':_job_record(job)})
+    owner = request.user.sub
+
+    if request.method == 'GET':
+        job = get_object_or_404(
+            GenerationJob,
+            pk=pk,
+            owner_sub=owner,
+        )
+
+        return Response({
+            'job': _job_record(job)
+        })
+
+    with transaction.atomic():
+        # Lock the same database row used by the worker.
+        job = get_object_or_404(
+            GenerationJob.objects.select_for_update(),
+            pk=pk,
+            owner_sub=owner,
+        )
+
+        if job.status == 'queued':
+            job.cancel_requested = True
+            job.status = 'cancelled'
+            job.stage = 'Cancelled'
+            job.finished_at = timezone.now()
+
+            job.save(update_fields=[
+                'cancel_requested',
+                'status',
+                'stage',
+                'finished_at',
+            ])
+
+            uploads = list(job.uploads.all())
+
+            paths = [
+                upload.file.name
+                for upload in uploads
+                if upload.file.name
+            ]
+
+            storage = GenerationJobInput._meta.get_field(
+                'file'
+            ).storage
+
+            job.uploads.all().delete()
+
+            # Remove physical files only after DB commit.
+            transaction.on_commit(
+                lambda: _delete_job_uploads(
+                    storage,
+                    paths,
+                )
+            )
+
+        elif job.status == 'running':
+            if not job.cancel_requested:
+                job.cancel_requested = True
+
+                # Never overwrite the worker's status,
+                # progress, stage or completion timestamp.
+                job.save(update_fields=[
+                    'cancel_requested',
+                ])
+
+        # Terminal states remain unchanged.
+        result = _job_record(job)
+
+    return Response({
+        'job': result
+    })
+
 
 
 # PHASE8_4_FAILED_JOB_CLEANUP_V1: cleanup is distinct from cancellation.
