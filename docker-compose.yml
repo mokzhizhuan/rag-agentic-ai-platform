@@ -39,6 +39,13 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Phase 11.4 - Permanent Durable Agent Worker
+  agent-worker:
+    extends:
+      service: generation-worker
+    command: ["python", "-u", "manage.py", "agent_worker"]
+    restart: unless-stopped
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1
     command: ["start-dev", "--import-realm"]

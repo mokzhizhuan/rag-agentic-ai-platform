@@ -52,3 +52,6 @@ class MemoryPreference(models.Model):
     mode = models.CharField(max_length=8, default='manual', choices=[('manual','Manual'),('auto','Auto')])
     updated_at = models.DateTimeField(auto_now=True)
 
+
+# Durable agent models are registered under the existing chat app.
+from .durable_models import AgentRun, AgentEvent

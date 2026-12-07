@@ -12,6 +12,6 @@ export function useWorkspace(keycloak: Keycloak) {
     const artifacts = useArtifactActions(state, api, keycloak);
     const chat = useChatActions(state, api, keycloak, refresh.refresh);
     const knowledge = useKnowledgeActions(state, api, refresh.refresh);
-    return { ...state, ...refresh, ...artifacts, ...chat, ...knowledge };
+    return { api, ...state, ...refresh, ...artifacts, ...chat, ...knowledge };
 }
 export type Workspace = ReturnType<typeof useWorkspace>;

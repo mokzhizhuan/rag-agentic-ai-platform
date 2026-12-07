@@ -7,6 +7,7 @@ import { ConversationSidebar } from './ConversationSidebar';
 import { ChatAttachments } from './ChatAttachments';
 import { ChatEntry } from './ChatEntry';
 import { ChatToolbar } from './ChatToolbar';
+import { DurableAgentPanel } from './DurableAgentPanel';
 
 export function ChatPage({
     workspace
@@ -112,6 +113,8 @@ export function ChatPage({
                         workspace={workspace}
                     />
                 )}
+
+                {mode === 'advanced' && engine === 'langgraph' && <DurableAgentPanel api={workspace.api}/> }
 
                 <ChatEntry
                     workspace={workspace}

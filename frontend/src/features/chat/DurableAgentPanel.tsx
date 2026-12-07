@@ -1,0 +1,78 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Api } from '../../services/api';
+import './durableAgent.css';
+
+type Run = {id:string; objective:string; status:string; cancel_requested:boolean; error_code:string; answer?:string; sources?:{filename:string;document_id:number;chunk_index:number;page:number|null}[]; events?:{node?:string;status:string;tool?:string;tool_status?:string;iteration_count?:number;tool_call_count?:number;model_call_count?:number}[]};
+const active = (r:Run) => ['queued','running'].includes(r.status);
+export function DurableAgentPanel({api}:{api:Api}) {
+    const [objective,setObjective]=useState('');
+    const [runs,setRuns]=useState<Run[]>([]);
+    const [selected,setSelected]=useState<string|null>(null);
+    const [detail,setDetail]=useState<Run|null>(null);
+    const [error,setError]=useState('');
+    const [busy,setBusy]=useState(false);
+    const request=useRef<{id:string;objective:string}|null>(null);
+    const locked=useRef(false);
+    const apiRef=useRef(api); apiRef.current=api;
+    const [revision,setRevision]=useState(0);
+    useEffect(()=>{
+        let disposed=false, pending=false;
+        const abort=new AbortController();
+        async function refresh(){
+            if(pending||disposed)return;
+            pending=true;
+            try {
+                const list=await apiRef.current('/api/chat/agent-runs/',{signal:abort.signal});
+                const item=selected?await apiRef.current(`/api/chat/agent-runs/${selected}/`,{signal:abort.signal}):null;
+                if(!disposed){setRuns(list.runs);setDetail(item);}
+            }catch(e){if(!disposed)setError(String(e));}
+            finally{pending=false;}
+        }
+        void refresh(); const timer=window.setInterval(()=>void refresh(),3000);
+        return ()=>{disposed=true;abort.abort();window.clearInterval(timer);};
+    },[selected,revision]);
+    async function submit(){
+        if(locked.current||objective.trim().length<2)return;
+        locked.current=true;setBusy(true);setError('');
+        const text=objective.trim();
+        if(!request.current||request.current.objective!==text)request.current={id:crypto.randomUUID(),objective:text};
+        try{
+            const run=await apiRef.current('/api/chat/agent-runs/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({objective:text,request_id:request.current.id})});
+            request.current=null;setObjective('');setSelected(run.id);setDetail(run);setRevision(v=>v+1);
+        }catch(e){setError(String(e));}finally{locked.current=false;setBusy(false);}
+    }
+    async function action(remove:boolean){
+        if(!detail||locked.current)return;
+        locked.current=true;setBusy(true);setError('');
+        try{
+            await apiRef.current(`/api/chat/agent-runs/${detail.id}/${remove?'':'cancel/'}`,{method:remove?'DELETE':'POST'});
+            if(remove){setSelected(null);setDetail(null);}setRevision(v=>v+1);
+        }catch(e){setError(String(e));}finally{locked.current=false;setBusy(false);}
+    }
+    const labels: Record<string,string> = {
+        advanced_initialize:'Initialize authorized state', advanced_plan:'Plan / check budget',
+        advanced_tool:'Execute tool', advanced_observe:'Observe tool result', advanced_finalize:'Finalize response'
+    };
+    return <section className="durable-agent" aria-label="Durable agent">
+        <header className="durable-heading"><h3>Durable Agent · Experimental</h3><span>Local Ollama · PostgreSQL</span></header>
+        <p className="durable-muted">Independent queued runs. Objectives and results are stored privately in PostgreSQL; active checkpoints may contain evidence. Results are separate from chat history. Delete finished runs to remove their content.</p>
+        <label className="durable-label" htmlFor="durable-objective">Agent objective</label>
+        <textarea id="durable-objective" placeholder="Describe the task for your durable agent…" rows={3} maxLength={1500} value={objective} disabled={busy} onChange={e=>setObjective(e.target.value)}/>
+        <div className="durable-actions">
+            <button type="button" disabled={busy||objective.trim().length<2} onClick={()=>void submit()}>Queue durable run</button>
+            <button type="button" className="durable-secondary" disabled={busy} onClick={()=>setRevision(v=>v+1)}>Refresh runs</button>
+        </div>
+        {error&&<p className="durable-error" role="alert">{error}</p>}
+        <label className="durable-label" htmlFor="durable-history">Run history</label>
+        <select id="durable-history" value={selected||''} disabled={busy} onChange={e=>{setDetail(null);setSelected(e.target.value||null);setError('');}}><option value="">Select run</option>{runs.map(r=><option key={r.id} value={r.id}>{r.status} — {r.objective.slice(0,80)}</option>)}</select>
+        {detail&&detail.id===selected&&<div className="durable-detail">
+            <div className="durable-heading"><h4>Selected run</h4><span className={'durable-status durable-status-'+detail.status}>{detail.status}{detail.cancel_requested?' · cancellation requested':''}</span></div>
+            <p className="durable-objective">{detail.objective}</p>{detail.error_code&&<p className="durable-error">{detail.error_code}</p>}
+            <div className="durable-actions">{active(detail)?<button type="button" className="durable-danger" disabled={busy||detail.cancel_requested} onClick={()=>void action(false)}>Request backend cancellation</button>:<button type="button" className="durable-danger" disabled={busy} onClick={()=>{if(window.confirm('Delete this finished run and its history?'))void action(true);}}>Delete run</button>}</div>
+            <h4>Execution history</h4>
+            <ol className="durable-events">{detail.events?.map((e,i)=><li key={i}><div><strong>{e.node?(labels[e.node]||e.node):e.status}</strong>{e.tool&&<span className={e.tool_status==='error'?'durable-error':'durable-tool'}> · {e.tool} ({e.tool_status})</span>}</div>{typeof e.model_call_count==='number'&&<span className="durable-muted">Iterations {e.iteration_count}/5 · Tools {e.tool_call_count}/5 · Models {e.model_call_count}/6</span>}</li>)}</ol>
+            {detail.answer&&<div className="durable-result"><h4>Saved result</h4><p>{detail.answer}</p></div>}
+            {!!detail.sources?.length&&<div className="durable-sources"><h4>Sources</h4>{detail.sources.map((s,i)=><p key={i}>[{i+1}] {s.filename} · chunk {s.chunk_index}</p>)}</div>}
+        </div>}
+    </section>;
+}

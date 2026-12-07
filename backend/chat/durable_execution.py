@@ -1,0 +1,122 @@
+"""Durable, sequential controller driver. Commit before and after each node.
+Uncertain in-flight nodes are never replayed automatically. Only settled boundaries
+without retrieved private evidence may resume after worker loss.
+"""
+from types import SimpleNamespace
+from copy import deepcopy
+from django.db import transaction
+from django.utils import timezone
+from ai_frameworks.langgraph_agent.advanced.controller import Controller
+from ai_frameworks.langgraph_agent.advanced.validation import validate_state
+from ai_frameworks.langgraph_agent.advanced.lifecycle import TERMINAL
+from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
+from ai_frameworks.langgraph_agent.advanced.api_adapter import progress_payload, result_metadata
+from ai_frameworks.observability.models import Execution
+from ai_frameworks.observability.privacy import sanitize_metadata, sanitize_nodes
+from .durable_models import AgentRun, AgentEvent
+
+ACTIVE = ('queued','running')
+NODES = {'initialize':'advanced_initialize','plan':'advanced_plan','tool':'advanced_tool','observe':'advanced_observe','final':'advanced_finalize'}
+
+
+def append_event(run, payload):
+    # Caller holds the run row lock; all writers use the same lock.
+    last = run.events.order_by('-sequence').values_list('sequence',flat=True).first() or 0
+    AgentEvent.objects.create(run=run,sequence=last+1,payload=payload)
+
+
+def finish(run, status, code='', state=None):
+    run.status=status; run.error_code=code; run.finished_at=timezone.now()
+    run.in_flight=False; run.next_node='end'; run.checkpoint={}
+    if status=='completed' and state is not None:
+        run.answer=state['final_answer']
+        # No raw document passages are kept in completed run records.
+        run.sources=[{k:p[k] for k in ('document_id','chunk_index','page','filename','similarity')} for p in state['retrieved_evidence']]
+    run.save()
+    append_event(run, {'status':status,'error_code':code})
+    meta={'engine':'langgraph','provider':'ollama','route':'advanced','status':{'completed':'success','cancelled':'interrupted','interrupted':'interrupted'}.get(status,'error')}
+    if state is not None: meta.update(result_metadata(state))
+    Execution.objects.create(owner_sub=run.owner_sub,source='chat',started_at=run.created_at,ended_at=run.finished_at,
+        metadata=sanitize_metadata(meta),nodes=sanitize_nodes(state['execution_path'] if state else []))
+
+
+@transaction.atomic
+def cancel_run(owner, run_id):
+    run=AgentRun.objects.select_for_update().get(pk=run_id,owner_sub=owner)
+    if run.status in ACTIVE:
+        run.cancel_requested=True
+        if run.status=='queued': finish(run,'cancelled')
+        else: run.save(update_fields=['cancel_requested','updated_at'])
+    return run
+
+
+@transaction.atomic
+def claim_next():
+    # Called only while holding the shared cross-process advanced admission lock.
+    run=AgentRun.objects.select_for_update().filter(status='running').order_by('created_at').first()
+    if run:
+        # Crash while executing a node: the operation may already have happened.
+        # Never repeat it or refund budgets. Evidence-bearing checkpoints are not replayed.
+        if run.in_flight or run.checkpoint.get('retrieved_evidence') or any(r.get('name')=='knowledge_search' for r in run.checkpoint.get('tool_history',[])):
+            finish(run,'interrupted','uncertain_execution'); return None
+        if run.cancel_requested:
+            finish(run,'cancelled'); return None
+        return run.pk
+    run=AgentRun.objects.select_for_update().filter(status='queued').order_by('created_at').first()
+    if not run: return None
+    run.status='running'; run.save(update_fields=['status','updated_at'])
+    append_event(run,{'status':'running'})
+    return run.pk
+
+
+def drive(run_id, controller_factory=Controller):
+    # No database transaction held during provider or tool calls.
+    while True:
+        with transaction.atomic():
+            run=AgentRun.objects.select_for_update().get(pk=run_id)
+            if run.status!='running': return
+            if run.in_flight: raise RuntimeError('Unsettled node.')
+            if run.cancel_requested:
+                finish(run,'cancelled'); return
+            owner=run.owner_sub; node=run.next_node
+            state=deepcopy(run.checkpoint)
+            controller=controller_factory(SimpleNamespace(is_authenticated=True,sub=owner),cancelled=lambda: AgentRun.objects.filter(pk=run_id,owner_sub=owner,cancel_requested=True).exists())
+            if not state:
+                if node!='initialize': raise ValueError('Invalid checkpoint.')
+                state=controller.initial(run.objective,'ollama'); state['run_id']=str(run.pk)
+            validate_state(state)
+            if state['owner_sub']!=owner or state['run_id']!=str(run.pk) or state['objective']!=run.objective or state['conversation_id'] is not None or state['provider']!='ollama': raise ValueError('Invalid checkpoint identity.')
+            if node not in NODES: raise ValueError('Invalid checkpoint node.')
+            run.in_flight=True; run.save(update_fields=['in_flight','updated_at'])
+        if node=='initialize':
+            controller.initialize(state); nxt='plan'
+        else:
+            nxt=getattr(controller,{'plan':'plan','tool':'execute','observe':'observe','final':'final'}[node])(state) or 'end'
+        validate_state(state)
+        event={'node':NODES[node],**{k:state[k] for k in ('iteration_count','tool_call_count','model_call_count')}}
+        if node=='tool' and state['tool_history']:
+            t=state['tool_history'][-1]; event.update(tool=t['name'],tool_status=t['status'])
+        with transaction.atomic():
+            run=AgentRun.objects.select_for_update().get(pk=run_id)
+            if run.status!='running' or not run.in_flight: raise RuntimeError('Run changed unexpectedly.')
+            append_event(run,progress_payload(event))
+            if state['status'] in TERMINAL:
+                # Cancellation accepted before result commit wins, unlike a late request.
+                if run.cancel_requested and state['status']=='completed': finish(run,'cancelled',state=state)
+                else: finish(run,state['status'],state['error_code'] or '',state)
+                return
+            if nxt not in NODES: raise RuntimeError('Invalid next node.')
+            run.checkpoint=state; run.next_node=nxt; run.in_flight=False
+            run.save(update_fields=['checkpoint','next_node','in_flight','updated_at'])
+
+
+def process_one():
+    with locked_advanced_run():
+        run_id=claim_next()
+        if run_id is None: return False
+        try: drive(run_id)
+        except Exception:
+            with transaction.atomic():
+                run=AgentRun.objects.select_for_update().get(pk=run_id)
+                if run.status=='running': finish(run,'interrupted','execution_error')
+        return True
