@@ -3,11 +3,14 @@ import logging
 
 from rest_framework.decorators import (
     api_view,
+    authentication_classes,
     permission_classes,
 )
 
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+
+from core.authentication import KeycloakJWTAuthentication
 
 from .runner import (
     run_comparison,
@@ -20,8 +23,20 @@ logger = logging.getLogger(__name__)
 
 
 @api_view(["POST"])
+@authentication_classes([KeycloakJWTAuthentication])
 @permission_classes([IsAuthenticated])
 def compare_frameworks(request):
+
+    if not isinstance(request.data, dict):
+        return Response({"detail": "Invalid request body."}, status=400)
+
+    allowed_fields = {"question", "provider", "engines", "order", "reverse_order"}
+    if set(request.data) - allowed_fields:
+        return Response({"detail": "Unsupported request fields."}, status=400)
+
+    owner_sub = getattr(request.user, "sub", None)
+    if not isinstance(owner_sub, str) or not owner_sub.strip() or len(owner_sub) > 120:
+        return Response({"detail": "Invalid authenticated identity."}, status=403)
 
     question = request.data.get(
         "question",
@@ -88,7 +103,7 @@ def compare_frameworks(request):
 
         result = run_comparison(
             question=question,
-            owner_sub=request.user.sub,
+            owner_sub=owner_sub,
             provider=provider,
             reverse_order=reverse_order,
             engines=engines,

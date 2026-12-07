@@ -1,5 +1,6 @@
 
 import logging
+import math
 import jwt
 
 from django.conf import settings
@@ -14,6 +15,32 @@ _jwks_client = jwt.PyJWKClient(
     cache_jwk_set=True,
     lifespan=300
 )
+
+
+def validate_identity_claims(payload):
+    subject = payload.get('sub')
+    if (not isinstance(subject, str) or not subject.strip()
+            or len(subject) > 120 or subject != subject.strip()):
+        raise ValueError('Invalid subject')
+
+    for name in ('preferred_username', 'email'):
+        if name in payload and not isinstance(payload[name], str):
+            raise ValueError('Invalid identity claim')
+
+    realm_access = payload.get('realm_access', {})
+    if not isinstance(realm_access, dict):
+        raise ValueError('Invalid realm access')
+    roles = realm_access.get('roles', [])
+    if not isinstance(roles, list) or any(
+        not isinstance(role, str) for role in roles
+    ):
+        raise ValueError('Invalid roles')
+
+    for name in ('exp', 'iat', 'nbf'):
+        if name in payload:
+            value = payload[name]
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError('Invalid time claim')
 
 
 class TokenUser:
@@ -64,51 +91,17 @@ class KeycloakJWTAuthentication(BaseAuthentication):
                 },
             )
 
-        
-        except (jwt.PyJWTError, jwt.PyJWKClientError, ValueError) as exc:
+            validate_identity_claims(payload)
+            user = TokenUser(payload)
 
-            logger.warning(
-                "JWT validation failed: %s",
-                type(exc).__name__
-            )
-
-            try:
-                claims = jwt.decode(
-                    parts[1],
-                    options={"verify_signature": False}
-                )
-
-                logger.warning(
-                    "Received audience: %r",
-                    claims.get("aud")
-                )
-
-                logger.warning(
-                    "Expected audience: %r",
-                    settings.KEYCLOAK_AUDIENCE
-                )
-
-                logger.warning(
-                    "Received issuer: %r",
-                    claims.get("iss")
-                )
-
-                logger.warning(
-                    "Authorized party: %r",
-                    claims.get("azp")
-                )
-
-            except Exception:
-                logger.warning(
-                    "Unable to inspect JWT claims"
-                )
-
+        except (jwt.PyJWTError, ValueError, TypeError, OverflowError) as exc:
+            # Never inspect or log unverified token claims or token contents.
+            logger.warning("JWT validation failed: %s", type(exc).__name__)
             raise AuthenticationFailed(
                 'Invalid or expired access token'
             ) from exc
 
-
-        return (TokenUser(payload), payload)
+        return (user, payload)
 
     def authenticate_header(self, request):
         return 'Bearer realm="rag-app"'
