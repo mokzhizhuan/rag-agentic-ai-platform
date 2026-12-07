@@ -4,6 +4,7 @@ from .admission import locked_advanced_run
 from .controller import Controller
 from .graph import stream_advanced, NODES
 from .validation import validate_state
+from ..mcp_local.protocol import public_diagnostics
 
 def execute_advanced(user, objective, conversation_id):
     controller=Controller(user,conversation_id)
@@ -19,7 +20,9 @@ def progress_payload(event):
         if type(value) is not int or not 0<=value<=cap: raise ValueError('Invalid progress counter.')
         result[key]=value
     if node=='advanced_tool' and event.get('tool') in ('calculator','knowledge_search') and event.get('tool_status') in ('success','error'):
-        result.update(tool=event['tool'],tool_status=event['tool_status'])
+        diagnostic=public_diagnostics(event)
+        if event['tool_status']!='error': diagnostic.pop('tool_error_code',None)
+        result.update(tool=event['tool'],tool_status=event['tool_status'],**diagnostic)
     return result
 
 def result_metadata(state):

@@ -6,6 +6,7 @@ from .state import AdvancedAgentState
 from .controller import Controller
 from .validation import validate_state
 from .lifecycle import TERMINAL
+from ..mcp_local.protocol import public_diagnostics
 
 class GraphState(TypedDict):
     agent: AdvancedAgentState
@@ -54,7 +55,7 @@ def stream_advanced(controller, objective, provider='ollama'):
                 event={'type':'progress','node':name,'status':'completed','iteration_count':s['iteration_count'], 'tool_call_count':s['tool_call_count'], 'model_call_count':s['model_call_count']}
                 if name=='advanced_tool' and s['tool_history']:
                     tool=s['tool_history'][-1]
-                    event.update(tool=tool['name'],tool_status=tool['status'])
+                    event.update(tool=tool['name'],tool_status=tool['status'],**public_diagnostics(getattr(controller,'tool_diagnostics',{})))
                 yield event
     if last is None or last['status'] not in TERMINAL: raise RuntimeError('Advanced execution did not terminate.')
     yield {'type':'result','state':last}

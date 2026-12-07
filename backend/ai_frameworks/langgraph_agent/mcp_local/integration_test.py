@@ -1,0 +1,162 @@
+"""Docker acceptance: real Django/pgvector, real stdio, synthetic local embeddings.
+
+TransactionTestCase is required because the child uses its own DB connection.
+The child receives the active test database name rather than POSTGRES_DB.
+No real Ollama model or paid API is required by these tests.
+"""
+import json
+import os
+import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
+from uuid import uuid4
+
+from django.db import connection
+from django.test import TransactionTestCase
+
+from chat.durable_execution import process_one, drive
+from chat.durable_models import AgentRun
+from chat.multi_execution import drive_multi
+from knowledge.models import KnowledgeDocument, KnowledgeChunk
+from ..advanced.controller import Controller
+from ..multi.engine import Team
+from .client import child_env, call_tool, verify_scope, ROOT
+from .protocol import MCPError
+
+MODEL = 'mcp-regression-embed'
+A, B = 'mcp-regression-owner-a', 'mcp-regression-owner-b'
+ATLAS = "Search my knowledge base for Project Atlas's equipment cost per unit, then calculate the total cost for 25 units using the retrieved price."
+
+
+class EmbeddingHandler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        length = int(self.headers.get('Content-Length', '0'))
+        if not 0 < length <= 65536:
+            self.send_error(400); return
+        try:
+            data = json.loads(self.rfile.read(length))
+        except (ValueError, UnicodeError):
+            self.send_error(400); return
+        if self.path == '/api/embed' and data.get('model') in (MODEL, MODEL+':latest'):
+            inputs = data.get('input')
+            count = 1 if isinstance(inputs, str) else len(inputs) if isinstance(inputs, list) else 0
+            if not 1 <= count <= 8:
+                self.send_error(400); return
+            payload = {'model': MODEL, 'embeddings': [[1.0, 0.0, 0.0] for _ in range(count)]}
+        elif self.path == '/api/show':
+            payload = {'model': MODEL, 'capabilities': ['embedding'], 'details': {}}
+        else:
+            self.send_error(404); return
+        body = json.dumps(payload).encode()
+        self.send_response(200); self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+
+
+class MCPDatabaseTests(TransactionTestCase):
+    def setUp(self):
+        # Refuse accidental execution against the application database.
+        self.assertTrue(str(connection.settings_dict['NAME']).startswith('test_'))
+        self.http = ThreadingHTTPServer(('127.0.0.1', 0), EmbeddingHandler)
+        self.thread = threading.Thread(target=self.http.serve_forever, daemon=True); self.thread.start()
+        self.addCleanup(self.http.server_close)
+        self.addCleanup(self.thread.join, 5)
+        self.addCleanup(self.http.shutdown)
+        self.config = patch.dict(os.environ, {'RAG_AGENT_TOOL_TRANSPORT': 'mcp', 'EMBEDDING_PROVIDER': 'ollama',
+                                              'OLLAMA_EMBED_MODEL': MODEL, 'OLLAMA_BASE_URL': f'http://127.0.0.1:{self.http.server_port}',
+                                              'RAG_TOP_K': '2', 'RAG_MIN_SIMILARITY': '0.15'})
+        self.config.start(); self.addCleanup(self.config.stop)
+        self.a = self.document(A, 'atlas-a.txt', 'Project Atlas — Equipment Inventory. Each equipment unit costs 120 Singapore dollars.')
+        self.b = self.document(B, 'atlas-b.txt', 'Project Atlas — Equipment Inventory. Each equipment unit costs 999 Singapore dollars.')
+        self.document(A, 'wrong-model.txt', 'Wrong embedding model.', model='other-model')
+        self.document(A, 'not-ready.txt', 'Not indexed.', status='processing')
+
+    def document(self, owner, filename, text, *, model=MODEL, status='ready'):
+        d = KnowledgeDocument.objects.create(owner_sub=owner, filename=filename, file='synthetic-test.txt',
+                byte_size=len(text), status=status, chunk_count=1, embedding_provider='ollama', embedding_model=model)
+        KnowledgeChunk.objects.create(document=d, index=0, text=text, embedding=[1.0, 0.0, 0.0])
+        return d
+
+    def search(self, owner):
+        return call_tool('knowledge_search', {'question': 'Project Atlas equipment cost per unit'}, owner)
+
+    def test_real_child_owner_isolation(self):
+        a, b = self.search(A), self.search(B)
+        self.assertEqual([p['document_id'] for p in a], [self.a.pk])
+        self.assertEqual([p['document_id'] for p in b], [self.b.pk])
+        self.assertIn('120 Singapore dollars', a[0]['text']); self.assertIn('999 Singapore dollars', b[0]['text'])
+        self.assertNotIn('999', a[0]['text']); self.assertNotIn('120', b[0]['text'])
+
+    def test_no_documents_for_unknown_owner(self):
+        self.assertEqual(self.search('mcp-unknown-owner'), [])
+
+    def test_parent_rechecks_owner_and_chunk_text(self):
+        result = self.search(A)
+        with self.assertRaisesRegex(MCPError, '^mcp_scope_error$'):
+            verify_scope(result, B)
+        with self.assertRaisesRegex(MCPError, '^mcp_scope_error$'):
+            verify_scope([{**result[0], 'text': 'Tampered evidence.'}], A)
+
+    def test_child_database_and_readonly_connection(self):
+        import sys
+        env = child_env(A, knowledge=True)
+        env['DJANGO_SETTINGS_MODULE'] = 'ai_frameworks.langgraph_agent.mcp_local.django_settings'
+        code = "import django; django.setup(); from django.db import connection; c=connection.cursor(); c.execute('SELECT current_database(), current_setting(%s)', ['default_transaction_read_only']); print('|'.join(c.fetchone())); c.close()"
+        r = subprocess.run([sys.executable, '-B', '-c', code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, 0, 'Read-only DB diagnostic failed.')
+        self.assertEqual(r.stdout.strip(), f"{connection.settings_dict['NAME']}|on")
+        self.assertNotIn('DJANGO_SECRET_KEY', env)
+        self.assertNotIn('OPENAI_API_KEY', env)
+
+    def test_durable_grounded_mcp_handoff_and_events(self):
+        run = AgentRun.objects.create(owner_sub=A, request_id=uuid4(), objective=ATLAS, mode='multi')
+        with patch('chat.multi_execution.drive_multi', side_effect=lambda pk: drive_multi(pk, lambda *a, **kw: Team(*a, **kw, model=lambda *_: '{"question":"Project Atlas equipment cost per unit"}'))):
+            self.assertTrue(process_one())
+        run.refresh_from_db()
+        self.assertEqual(run.status, 'completed', run.error_code)
+        self.assertIn('SGD 3,000.00', run.answer); self.assertIn('[1]', run.answer)
+        self.assertEqual([p['document_id'] for p in run.sources], [self.a.pk])
+        self.assertEqual(run.checkpoint, {})
+        events = list(run.events.values_list('payload', flat=True))
+        tools = [e for e in events if e.get('tool_transport') == 'mcp']
+        self.assertEqual([(e['tool'], e['tool_status']) for e in tools], [('knowledge_search', 'success'), ('calculator', 'success')])
+        self.assertNotIn('120 Singapore dollars', repr(events))
+
+    def test_durable_mcp_error_code_without_private_payload(self):
+        run = AgentRun.objects.create(owner_sub=A, request_id=uuid4(), objective='Calculate 10 / 0.', mode='multi')
+        self.assertTrue(process_one())
+        run.refresh_from_db(); self.assertEqual((run.status, run.error_code), ('failed', 'tool_error'))
+        events = list(run.events.values_list('payload', flat=True))
+        self.assertTrue(any(e.get('tool_transport')=='mcp' and e.get('tool_error_code')=='mcp_tool_error' and e.get('tool_status')=='error' for e in events))
+        self.assertNotIn('division by zero', repr(events).lower())
+
+    def test_durable_single_mcp_calculator(self):
+        run = AgentRun.objects.create(owner_sub=A, request_id=uuid4(), objective='Calculate 25 * 12', mode='single')
+        decisions = iter(['{"action":"tool","name":"calculator","arguments":{"expression":"25*12"}}', '{"action":"final"}'])
+        def model(state, purpose):
+            return next(decisions) if purpose == 'planning' else 'The result is 300.'
+        with patch('chat.durable_execution.drive', side_effect=lambda pk: drive(pk, lambda *a, **kw: Controller(*a, **kw, model=model))):
+            self.assertTrue(process_one())
+        run.refresh_from_db(); self.assertEqual(run.status, 'completed', run.error_code)
+        self.assertEqual(run.answer, 'The result is 300.')
+        self.assertTrue(run.events.filter(payload__node='advanced_tool', payload__tool_transport='mcp', payload__tool_status='success').exists())
+
+    def test_advanced_sse_mcp_marker(self):
+        from rest_framework.test import APIRequestFactory, force_authenticate
+        from core.authentication import TokenUser
+        from chat.views import ask_stream
+        req = APIRequestFactory().post('/api/chat/ask-stream/', dict(question='Calculate 25 * 12', provider='ollama', engine='langgraph', mode='advanced'), format='multipart')
+        force_authenticate(req, user=TokenUser({'sub': A}))
+        with patch('ai_frameworks.langgraph_agent.advanced.controller.model_text', side_effect=['{"action":"tool","name":"calculator","arguments":{"expression":"25*12"}}', '{"action":"final"}', 'The result is 300.']):
+            response = ask_stream(req)
+            self.assertEqual(response.status_code, 200)
+            try:
+                raw = b''.join(response.streaming_content).decode('utf-8')
+            finally:
+                response.close()
+        frames = [(frame.splitlines()[0][7:], json.loads(frame.splitlines()[1][6:])) for frame in raw.split('\n\n') if frame]
+        self.assertEqual(frames[-1][0], 'done')
+        self.assertTrue(any(event == 'graph_node' and p.get('node') == 'advanced_tool' and p.get('tool_transport') == 'mcp' and p.get('tool_status') == 'success' for event, p in frames))

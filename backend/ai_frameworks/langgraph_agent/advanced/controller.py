@@ -9,6 +9,7 @@ from .limits import reserve_iteration, reserve_model_call, reserve_tool_call, Bu
 from .cancellation import cancellation_checkpoint
 from .registry import dispatch, normalize_output, InvalidDecision, validate_arguments
 import re
+from ..mcp_local.protocol import MCPError
 from .planner import parse_decision, model_text
 
 class Controller:
@@ -18,8 +19,9 @@ class Controller:
         self.lookup=_django_owns_conversation if lookup is None else lookup
         self.context=resolve_owner_context(user, conversation_id, owns_conversation=self.lookup)
         self.model=model_text if model is None else model
-        self.tool=dispatch if tool is None else tool
         self.cancelled=(lambda:False) if cancelled is None else cancelled
+        self.tool_diagnostics={}
+        self.tool=(lambda name,args,owner: dispatch(name,args,owner,cancelled=self.cancelled,diagnostics=self.tool_diagnostics)) if tool is None else tool
 
     def initial(self, objective, provider='ollama'):
         return create_advanced_state(objective,self.context.owner_sub,provider=provider,conversation_id=self.cid)
@@ -65,6 +67,7 @@ class Controller:
         return 'tool'
 
     def execute(self,s):
+        self.tool_diagnostics.clear()
         validate_state(s)
         require_state_owner(s,self.user,conversation_id=self.cid,owns_conversation=self.lookup)
         if s['owner_sub']!=self.context.owner_sub: raise ValueError('Agent access denied.')
@@ -80,6 +83,8 @@ class Controller:
                 arguments=validate_arguments(call['name'],call['arguments'])
                 output=normalize_output(call['name'], self.tool(call['name'],arguments,self.context.owner_sub))
                 status='success'
+            except MCPError as exc:
+                if exc.code=='mcp_cancelled': request_cancel(s)
             except Exception:
                 pass
         s['tool_history'].append(dict(call_id=call['call_id'],name=call['name'],status=status,output=output))

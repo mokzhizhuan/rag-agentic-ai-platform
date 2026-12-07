@@ -7,6 +7,7 @@ from copy import deepcopy
 from django.db import transaction
 from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.controller import Controller
+from ai_frameworks.langgraph_agent.mcp_local.protocol import public_diagnostics
 from ai_frameworks.langgraph_agent.advanced.validation import validate_state
 from ai_frameworks.langgraph_agent.advanced.lifecycle import TERMINAL
 from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
@@ -97,7 +98,7 @@ def drive(run_id, controller_factory=Controller):
         validate_state(state)
         event={'node':NODES[node],**{k:state[k] for k in ('iteration_count','tool_call_count','model_call_count')}}
         if node=='tool' and state['tool_history']:
-            t=state['tool_history'][-1]; event.update(tool=t['name'],tool_status=t['status'])
+            t=state['tool_history'][-1]; event.update(tool=t['name'],tool_status=t['status'],**public_diagnostics(getattr(controller,'tool_diagnostics',{})))
         with transaction.atomic():
             run=AgentRun.objects.select_for_update().get(pk=run_id)
             if run.status!='running' or not run.in_flight: raise RuntimeError('Run changed unexpectedly.')

@@ -147,6 +147,8 @@ export type AdvancedGraphNodeEvent = {
     model_call_count: number;
     tool?: 'calculator' | 'knowledge_search';
     tool_status?: 'success' | 'error';
+    tool_transport?: 'mcp';
+    tool_error_code?: string;
 };
 
 export type GraphNodeEvent = {

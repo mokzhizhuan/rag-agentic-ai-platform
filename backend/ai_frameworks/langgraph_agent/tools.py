@@ -3,7 +3,10 @@ import ast
 import math
 import operator
 
-from ai_frameworks.langchain_rag import retrieve_passages
+def retrieve_passages(*args, **kwargs):
+    # Lazy import keeps calculator-only MCP processes free of Django/LangChain.
+    from ai_frameworks.langchain_rag import retrieve_passages as retrieve
+    return retrieve(*args, **kwargs)
 
 
 

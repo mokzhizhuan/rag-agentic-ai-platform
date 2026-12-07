@@ -20,6 +20,8 @@ export function validateChatEvent(event: string, payload: unknown): ChatStreamEv
                 const count = (key: string, maximum: number) => typeof payload[key] === 'number' && Number.isInteger(payload[key]) && (payload[key] as number) >= 0 && (payload[key] as number) <= maximum;
                 valid = ['advanced_initialize','advanced_plan','advanced_tool','advanced_observe','advanced_finalize'].includes(payload.node as string) && payload.status === 'completed' && count('iteration_count',5) && count('tool_call_count',5) && count('model_call_count',6);
                 if ('tool' in payload || 'tool_status' in payload) valid = valid && payload.node === 'advanced_tool' && ['calculator','knowledge_search'].includes(payload.tool as string) && ['success','error'].includes(payload.tool_status as string);
+                if ('tool_transport' in payload || 'tool_error_code' in payload) valid = valid && payload.node === 'advanced_tool' && ['calculator','knowledge_search'].includes(payload.tool as string) && ['success','error'].includes(payload.tool_status as string) && payload.tool_transport === 'mcp';
+                if ('tool_error_code' in payload) valid = valid && payload.tool_status === 'error' && ['mcp_timeout','mcp_cancelled','mcp_protocol_error','mcp_tool_error','mcp_unavailable','mcp_discovery_error','mcp_invalid_output','mcp_config_error','mcp_scope_error'].includes(payload.tool_error_code as string);
             }
             break;
         }

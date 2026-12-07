@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
 import './durableAgent.css';
 
-type Run = {id:string; mode?:'single'|'multi'; objective:string; status:string; cancel_requested:boolean; error_code:string; answer?:string; sources?:{filename:string;document_id:number;chunk_index:number;page:number|null}[]; events?:{node?:string;status:string;tool?:string;tool_status?:string;task_count?:number;iteration_count?:number;tool_call_count?:number;model_call_count?:number}[]};
+type Run = {id:string; mode?:'single'|'multi'; objective:string; status:string; cancel_requested:boolean; error_code:string; answer?:string; sources?:{filename:string;document_id:number;chunk_index:number;page:number|null}[]; events?:{node?:string;status:string;tool?:string;tool_status?:string;tool_transport?:'mcp';tool_error_code?:string;task_count?:number;iteration_count?:number;tool_call_count?:number;model_call_count?:number}[]};
 const active = (r:Run) => ['queued','running'].includes(r.status);
 export function DurableAgentPanel({api}:{api:Api}) {
     const [objective,setObjective]=useState('');
@@ -74,7 +74,7 @@ export function DurableAgentPanel({api}:{api:Api}) {
             <p className="durable-objective">{detail.objective}</p>{detail.error_code&&<p className="durable-error">{detail.error_code}</p>}
             <div className="durable-actions">{active(detail)?<button type="button" className="durable-danger" disabled={busy||detail.cancel_requested} onClick={()=>void action(false)}>Request backend cancellation</button>:<button type="button" className="durable-danger" disabled={busy} onClick={()=>{if(window.confirm('Delete this finished run and its history?'))void action(true);}}>Delete run</button>}</div>
             <h4>Execution history</h4>
-            <ol className="durable-events">{detail.events?.map((e,i)=><li key={i}><div><strong>{e.node?(labels[e.node]||e.node):e.status}</strong>{e.tool&&<span className={e.tool_status==='error'?'durable-error':'durable-tool'}> · {e.tool} ({e.tool_status})</span>}</div>{typeof e.model_call_count==='number'&&<span className="durable-muted">{detail.mode==='multi'?`Tasks ${e.task_count}/4 · Tools ${e.tool_call_count}/5 · Models ${e.model_call_count}/10`:`Iterations ${e.iteration_count}/5 · Tools ${e.tool_call_count}/5 · Models ${e.model_call_count}/6`}</span>}</li>)}</ol>
+            <ol className="durable-events">{detail.events?.map((e,i)=><li key={i}><div><strong>{e.node?(labels[e.node]||e.node):e.status}</strong>{e.tool&&<span className={e.tool_status==='error'?'durable-error':'durable-tool'}> · {e.tool} ({e.tool_status}){e.tool_transport==='mcp'?' · MCP':''}{e.tool_error_code?` · ${e.tool_error_code}`:''}</span>}</div>{typeof e.model_call_count==='number'&&<span className="durable-muted">{detail.mode==='multi'?`Tasks ${e.task_count}/4 · Tools ${e.tool_call_count}/5 · Models ${e.model_call_count}/10`:`Iterations ${e.iteration_count}/5 · Tools ${e.tool_call_count}/5 · Models ${e.model_call_count}/6`}</span>}</li>)}</ol>
             {detail.answer&&<div className="durable-result"><h4>Saved result</h4><p>{detail.answer}</p></div>}
             {!!detail.sources?.length&&<div className="durable-sources"><h4>Sources</h4>{detail.sources.map((s,i)=><p key={i}>[{i+1}] {s.filename} · chunk {s.chunk_index}</p>)}</div>}
         </div>}

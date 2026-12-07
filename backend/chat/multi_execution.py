@@ -5,6 +5,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 from django.db import transaction
 from ai_frameworks.langgraph_agent.multi.engine import Team, initial, validate, NODES, ROLES, MAX_TASKS, MAX_MODELS, MAX_TOOLS
+from ai_frameworks.langgraph_agent.mcp_local.protocol import public_diagnostics
 from .durable_models import AgentRun
 
 
@@ -30,7 +31,11 @@ def drive_multi(run_id, team_factory=Team):
         nxt=team.step(state,node)
         validate(state,owner,run_id,objective)
         payload=dict(node='multi_'+node,status='completed' if state['status'] in ('running','completed') else state['status'],task_count=len(state['tasks']),tool_call_count=state['tool_calls'],model_call_count=state['model_calls'])
-        if node in ROLES and ROLES[node] and state['status']=='running':payload.update(tool=ROLES[node],tool_status='success')
+        if node in ROLES and ROLES[node]:
+            diagnostic=public_diagnostics(getattr(team,'tool_diagnostics',{}))
+            if diagnostic:
+                payload.update(tool=ROLES[node],tool_status='error' if 'tool_error_code' in diagnostic else 'success',**diagnostic)
+            elif state['status']=='running':payload.update(tool=ROLES[node],tool_status='success')
         with transaction.atomic():
             run=AgentRun.objects.select_for_update().get(pk=run_id)
             if run.status!='running' or not run.in_flight or run.owner_sub!=owner or run.mode!='multi':raise ValueError('Run changed.')

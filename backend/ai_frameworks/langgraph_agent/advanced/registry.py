@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 import math
+import os
 
 @dataclass(frozen=True)
 class ToolSpec:
@@ -28,8 +29,8 @@ def validate_arguments(name, arguments):
         raise InvalidDecision('Invalid tool argument.')
     return {spec.argument: value.strip()}
 
-def dispatch(name, arguments, owner):
-    """Only the trusted controller may call this with a server-bound owner."""
+def dispatch_native(name, arguments, owner):
+    """Existing local implementations; also called by the trusted MCP server."""
     args = validate_arguments(name, arguments)
     from ..tools import calculate, knowledge_search
     if name == 'calculator':
@@ -38,6 +39,33 @@ def dispatch(name, arguments, owner):
     if config()[0] != 'ollama':
         raise ValueError('Advanced knowledge search requires local embeddings.')
     return knowledge_search(args['question'], owner)
+
+def configured_transport():
+    value = os.getenv('RAG_AGENT_TOOL_TRANSPORT', 'native').strip().lower()
+    if value not in ('native', 'mcp'):
+        from ..mcp_local.protocol import MCPError
+        raise MCPError('mcp_config_error')
+    return value
+
+
+def dispatch(name, arguments, owner, *, cancelled=None, diagnostics=None):
+    """Host-controlled transport; no model-selected transport or fallback."""
+    if diagnostics is not None:
+        diagnostics.clear()
+    args = validate_arguments(name, arguments)
+    if configured_transport() == 'native':
+        return dispatch_native(name, args, owner)
+    from ..mcp_local.client import call_tool
+    from ..mcp_local.protocol import MCPError
+    if diagnostics is not None:
+        diagnostics['tool_transport'] = 'mcp'
+    try:
+        return call_tool(name, args, owner, cancelled=cancelled)
+    except MCPError as exc:
+        if diagnostics is not None:
+            diagnostics['tool_error_code'] = exc.code
+        raise
+
 
 def normalize_output(name, output):
     if name == 'calculator':

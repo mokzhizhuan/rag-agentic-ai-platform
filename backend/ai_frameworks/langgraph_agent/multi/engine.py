@@ -8,6 +8,7 @@ from decimal import Decimal
 from types import MappingProxyType
 from uuid import UUID
 from ..advanced.registry import dispatch, normalize_output, validate_arguments
+from ..mcp_local.protocol import MCPError
 from ..advanced.planner import _unique
 from ..advanced.owner_context import resolve_owner_context
 
@@ -216,9 +217,11 @@ def contains_result(draft,result):
 
 
 class Team:
-    def __init__(self,user,run_id,objective,*,model=ollama,tool=dispatch,cancelled=lambda:False):
+    def __init__(self,user,run_id,objective,*,model=ollama,tool=None,cancelled=lambda:False):
         self.owner=resolve_owner_context(user,owns_conversation=lambda *_:False).owner_sub
-        self.run_id=str(run_id); self.objective=objective; self.model=model; self.tool=tool; self.cancelled=cancelled
+        self.run_id=str(run_id); self.objective=objective; self.model=model; self.cancelled=cancelled
+        self.tool_diagnostics={}
+        self.tool=(lambda name,args,owner: dispatch(name,args,owner,cancelled=self.cancelled,diagnostics=self.tool_diagnostics)) if tool is None else tool
     def check(self,s):
         validate(s,self.owner,self.run_id,self.objective)
         if s['status']!='running': return False
@@ -232,6 +235,7 @@ class Team:
     def context(self,s):
         return dict(objective=s['objective'],settled_tasks=[dict(task_id=i,**deepcopy(t)) for i,t in enumerate(s['tasks'],1)],evidence=[dict(citation=i,text=p['text']) for i,p in enumerate(s['evidence'],1)])
     def step(self,s,node):
+        self.tool_diagnostics.clear()
         if node not in NODES: raise MultiError('invalid_state')
         if not self.check(s): return 'end'
         try:
@@ -304,6 +308,10 @@ class Team:
                 if s['tool_calls']>=MAX_TOOLS: raise MultiError('budget_limit')
                 s['tool_calls']+=1
                 try: output=normalize_output(tool,self.tool(tool,args,self.owner))
+                except MCPError as exc:
+                    if exc.code=='mcp_cancelled':
+                        s.update(status='cancelled',current=None);return 'end'
+                    raise MultiError('tool_error') from None
                 except Exception: raise MultiError('tool_error') from None
                 if not self.check(s):return 'end'
                 if node=='calculation':result=output
