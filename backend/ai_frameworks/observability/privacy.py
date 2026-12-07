@@ -1,4 +1,3 @@
-
 import math
 
 
@@ -7,6 +6,7 @@ ALLOWED_ENGINES = {
     "langchain",
     "langgraph",
     "llamaindex",
+    "langflow",
 }
 ALLOWED_PROVIDERS = {
     "ollama",
@@ -25,12 +25,15 @@ ALLOWED_ROUTES = {
 ALLOWED_STATUSES = {
     "success",
     "error",
+    "interrupted",
 }
 
 
 def sanitize_metadata(metadata: dict) -> dict:
 
     safe = {}
+    if not isinstance(metadata, dict):
+        return safe
 
     allowed_fields = {
         "engine": ALLOWED_ENGINES,
@@ -71,4 +74,6 @@ def sanitize_metadata(metadata: dict) -> dict:
 ALLOWED_NODES = {"initialize", "router", "knowledge_search", "calculator", "general", "generate"}
 
 def sanitize_nodes(nodes):
+    if not isinstance(nodes, (list, tuple)):
+        return []
     return [n for n in nodes if isinstance(n, str) and n in ALLOWED_NODES][:32]

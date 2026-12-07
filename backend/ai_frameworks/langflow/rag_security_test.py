@@ -1,4 +1,3 @@
-
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -48,6 +47,10 @@ class LangflowRAGSecurityTests(SimpleTestCase):
         self.mock_run = self.run_patch.start()
         self.addCleanup(self.run_patch.stop)
 
+        record_patch = patch(f"{MODULE}.record")
+        self.mock_record = record_patch.start()
+        self.addCleanup(record_patch.stop)
+
         self.mock_run.return_value = {
             "engine": "langflow",
             "mode": "rag",
@@ -71,6 +74,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 401)
         self.mock_run.assert_not_called()
+        self.mock_record.assert_not_called()
 
     def test_invalid_bearer_token(self):
 
@@ -86,6 +90,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 401)
         self.mock_run.assert_not_called()
+        self.mock_record.assert_not_called()
 
     def test_authenticated_owner_forwarded(self):
 
@@ -165,6 +170,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
                 )
 
         self.mock_run.assert_not_called()
+        self.mock_record.assert_not_called()
 
     def test_invalid_questions(self):
 
@@ -194,6 +200,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
                 )
 
         self.mock_run.assert_not_called()
+        self.mock_record.assert_not_called()
 
     def test_missing_question(self):
 
@@ -207,6 +214,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 400)
         self.mock_run.assert_not_called()
+        self.mock_record.assert_not_called()
 
     def test_invalid_request_body(self):
 
@@ -220,6 +228,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 400)
         self.mock_run.assert_not_called()
+        self.mock_record.assert_not_called()
 
     def test_invalid_owner(self):
 
@@ -239,6 +248,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 403)
         self.mock_run.assert_not_called()
+        self.mock_record.assert_not_called()
 
     def test_rag_api_disabled(self):
 
@@ -257,6 +267,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 503)
         self.mock_run.assert_not_called()
+        self.mock_record.assert_not_called()
 
     def test_langflow_disabled(self):
 
@@ -330,3 +341,4 @@ class LangflowRAGSecurityTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 405)
         self.mock_run.assert_not_called()
+        self.mock_record.assert_not_called()

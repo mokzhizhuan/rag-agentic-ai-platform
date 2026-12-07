@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from time import perf_counter
 from ai_frameworks.observability.recorder import record
+from ai_frameworks.observability.stream_outcome import observe_stream
 from django.db import transaction
 from rest_framework.renderers import BaseRenderer, JSONRenderer
 
@@ -625,18 +626,11 @@ def ask_stream(request):
     def observed_events():
         started = datetime.now(timezone.utc)
         clock = perf_counter()
-        status = 'error'
-        try:
-            for event in events():
-                if event.startswith('event: done\n'):
-                    status = 'error' if telemetry.get('tool_failed') else 'success'
-                elif event.startswith('event: error\n'):
-                    status = 'error'
-                yield event
-        finally:
+        def finish(status):
             record(owner_sub, 'chat', started, clock,
                    {**telemetry, 'engine': selected_engine, 'provider': selected_provider,
                     'status': status, **({'graph_nodes': len(graph_nodes)} if selected_engine == 'langgraph' else {})}, graph_nodes)
+        yield from observe_stream(events(), telemetry, finish)
 
     result = StreamingHttpResponse(observed_events(), content_type='text/event-stream; charset=utf-8')
     result['Cache-Control'] = 'no-cache, no-transform'

@@ -1,4 +1,6 @@
-
+from datetime import datetime, timezone
+from time import perf_counter
+from ai_frameworks.observability.recorder import record
 import logging
 import os
 
@@ -106,13 +108,22 @@ def run_rag_workflow(request):
         )
 
     # 5. Execute owner-isolated RAG.
+    started = datetime.now(timezone.utc)
+    clock = perf_counter()
+    metadata = {"engine": "langflow", "provider": "ollama", "route": "knowledge_search", "status": "error"}
     try:
         result = answer_with_langflow(
             question,
             owner_sub,
         )
 
-        return Response(result)
+        response = Response(result)
+        metrics = result.get("metrics", {})
+        if isinstance(metrics, dict):
+            for field in ("retrieval_ms", "generation_ms", "retrieved_chunks"):
+                metadata[field] = metrics.get(field)
+        metadata["status"] = "success"
+        return response
 
     except LangflowDisabledError:
         return Response(
@@ -141,3 +152,5 @@ def run_rag_workflow(request):
             {"detail": "Langflow RAG execution failed."},
             status=503,
         )
+    finally:
+        record(owner_sub, "chat", started, clock, metadata)

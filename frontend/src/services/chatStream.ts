@@ -1,0 +1,123 @@
+/** Incremental SSE parser for the authenticated chat endpoint. */
+export type ChatStreamEvent = { event: string; payload: Record<string, unknown> };
+const object = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+const id = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+
+export function validateChatEvent(event: string, payload: unknown): ChatStreamEvent {
+    if (!object(payload)) throw new Error(`Invalid ${event} event payload`);
+    const str = (key: string) => typeof payload[key] === 'string';
+    let valid = true;
+    switch (event) {
+        case 'token': valid = str('text'); break;
+        case 'status': valid = str('message'); break;
+        case 'tool': valid = str('name') && str('status'); break;
+        case 'sources': case 'web_sources': valid = Array.isArray(payload.sources) && payload.sources.every(object); break;
+        case 'graph_route': valid = str('route'); break;
+        case 'graph_node': valid = str('node'); break;
+        case 'graph_tool_error': valid = str('message'); break;
+        case 'memory_saved': valid = Array.isArray(payload.memories) && payload.memories.every(m => object(m) && id(m.id) && typeof m.content === 'string'); break;
+        case 'error': valid = str('detail'); break;
+        case 'done': {
+            const message = (m: unknown, role: string) => object(m) && id(m.id) && m.role === role && typeof m.content === 'string' && Array.isArray(m.sources);
+            valid = object(payload.conversation) && id(payload.conversation.id) && message(payload.user_message, 'user') && message(payload.assistant_message, 'assistant');
+            break;
+        }
+    }
+    if (!valid) throw new Error(`Invalid ${event} event payload`);
+    return { event, payload };
+}
+
+export class ChatSseParser {
+    private decoder = new TextDecoder('utf-8', { fatal: true });
+    private line = '';
+    private skipLF = false;
+    private event = 'message';
+    private data: string[] = [];
+    private size = 0;
+    private ended = false;
+    constructor(private emit: (event: ChatStreamEvent) => void, private maxFrame = 2 * 1024 * 1024) {}
+    push(bytes: Uint8Array) {
+        if (this.ended) throw new Error('Stream already ended');
+        this.consume(this.decoder.decode(bytes, { stream: true }));
+    }
+    finish() {
+        if (this.ended) return;
+        this.ended = true;
+        this.consume(this.decoder.decode());
+        // An unterminated SSE event is not a committed message.
+        if (this.line || this.data.length) throw new Error('Incomplete chat stream event');
+    }
+    private consume(text: string) {
+        for (const char of text) {
+            if (this.skipLF) {
+                this.skipLF = false;
+                if (char === '\n') continue;
+            }
+            if (char === '\r' || char === '\n') {
+                this.processLine(this.line);
+                this.line = '';
+                this.skipLF = char === '\r';
+            } else {
+                this.line += char;
+                this.size += char.length;
+                if (this.size > this.maxFrame) throw new Error('Chat stream event exceeds size limit');
+            }
+        }
+    }
+    private processLine(line: string) {
+        if (!line) {
+            const event = this.event;
+            const data = this.data;
+            this.event = 'message'; this.data = []; this.size = 0;
+            if (!data.length) return;
+            let payload: unknown;
+            try { payload = JSON.parse(data.join('\n')); }
+            catch { throw new Error(`Invalid JSON in ${event} event`); }
+            this.emit(validateChatEvent(event, payload));
+            return;
+        }
+        if (line.startsWith(':')) return;
+        const colon = line.indexOf(':');
+        const field = colon < 0 ? line : line.slice(0, colon);
+        let value = colon < 0 ? '' : line.slice(colon + 1);
+        if (value.startsWith(' ')) value = value.slice(1);
+        if (field === 'event') this.event = value || 'message';
+        if (field === 'data') {
+            if (++this.size > this.maxFrame) throw new Error('Chat stream event exceeds size limit');
+            this.data.push(value);
+        }
+    }
+}
+
+/** Completion is authoritative only after a validated done event. */
+export async function readChatStream(body: ReadableStream<Uint8Array>, onEvent: (event: ChatStreamEvent) => void, signal?: AbortSignal): Promise<void> {
+    const reader = body.getReader();
+    const abort = () => { void reader.cancel().catch(() => {}); };
+    signal?.addEventListener('abort', abort, { once: true });
+    let completed = false;
+    let eof = false;
+    const parser = new ChatSseParser(event => {
+        if (completed) return;
+        signal?.throwIfAborted();
+        if (event.event === 'error') throw new Error(String(event.payload.detail));
+        onEvent(event);
+        if (event.event === 'done') completed = true;
+    });
+    try {
+        signal?.throwIfAborted();
+        while (!completed) {
+            const { done, value } = await reader.read();
+            signal?.throwIfAborted();
+            if (done) { eof = true; parser.finish(); break; }
+            parser.push(value);
+        }
+        if (!completed) throw new Error('Connection closed before the answer was saved');
+    } catch (error) {
+        if (!completed) throw error;
+    } finally {
+        signal?.removeEventListener('abort', abort);
+        if (!eof) { try { await reader.cancel(); } catch { /* original outcome retained */ } }
+        reader.releaseLock();
+    }
+}

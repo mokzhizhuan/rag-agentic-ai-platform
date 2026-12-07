@@ -1,4 +1,5 @@
-
+import { useState } from 'react';
+import { CHAT_ATTACHMENT_ACCEPT, appendChatAttachments } from '../../services/chatAttachmentValidation';
 import type { Workspace } from '../../hooks/useWorkspace';
 import { MemoryPanel } from './MemoryPanel';
 
@@ -6,6 +7,7 @@ export function ChatAttachments({ workspace }: {
     workspace: Workspace;
 }) {
     const { busy, chatFiles, setChatFiles } = workspace;
+    const [attachmentError, setAttachmentError] = useState('');
 
     return (
         <div style={{
@@ -21,23 +23,33 @@ export function ChatAttachments({ workspace }: {
                 fontSize: 13,
                 color: '#e2e8f0'
             }}>
-                📎 Attach files (max 3 × 5 MB)
+                📎 Add files ({chatFiles.length}/3; max 5 MiB each, 10 MiB total)
 
                 <input
                     aria-label="Attach chat files"
                     type="file"
                     multiple
-                    disabled={busy}
+                    accept={CHAT_ATTACHMENT_ACCEPT}
+                    disabled={busy || chatFiles.length >= 3}
                     onChange={e => {
                         const selected = Array.from(
                             e.target.files || []
                         );
 
-                        setChatFiles(selected);
                         e.target.value = '';
+                        if (!selected.length) return;
+                        const { files, error } = appendChatAttachments(chatFiles, selected);
+                        setAttachmentError(error || '');
+                        if (!error) setChatFiles(files);
                     }}
                 />
             </label>
+
+            {attachmentError && (
+                <p role="alert" style={{ color: '#f87171', fontSize: 13, margin: '6px 0' }}>
+                    {attachmentError} Previous selection retained.
+                </p>
+            )}
 
             {/* Selected attachment files */}
             {chatFiles.length > 0 && (
@@ -91,13 +103,14 @@ export function ChatAttachments({ workspace }: {
                                 disabled={busy}
                                 title={`Remove ${file.name}`}
                                 aria-label={`Remove ${file.name}`}
-                                onClick={() =>
+                                onClick={() => {
+                                    setAttachmentError('');
                                     setChatFiles(previous =>
                                         previous.filter(
                                             (_, j) => j !== i
                                         )
-                                    )
-                                }
+                                    );
+                                }}
                                 style={{
                                     background: '#4f46e5',
                                     color: '#ffffff',

@@ -1,4 +1,3 @@
-
 import json
 
 from unittest.mock import patch, Mock
@@ -7,6 +6,8 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from core.authentication import TokenUser
+from ai_frameworks.observability.models import Execution
+from ai_frameworks.langflow.exceptions import LangflowTimeoutError
 
 from knowledge.models import (
     KnowledgeDocument,
@@ -419,3 +420,39 @@ class LangflowRAGIntegrationTests(TestCase):
 
         self.mock_embed.assert_not_called()
         self.mock_post.assert_not_called()
+
+    def test_observability_success_metadata_and_owner(self):
+        self.request_rag("owner-a")
+        self.request_rag("owner-b")
+        self.assertEqual(Execution.objects.count(), 2)
+        for owner in ("owner-a", "owner-b"):
+            run = Execution.objects.get(owner_sub=owner, source="chat")
+            self.assertEqual(run.metadata["engine"], "langflow")
+            self.assertEqual(run.metadata["provider"], "ollama")
+            self.assertEqual(run.metadata["status"], "success")
+            self.assertEqual(run.metadata["retrieved_chunks"], 1)
+            self.assertGreaterEqual(run.metadata["duration_ms"], 0)
+            self.assertLessEqual(set(run.metadata), {"engine", "provider", "route", "status", "retrieved_chunks", "duration_ms", "retrieval_ms", "generation_ms"})
+            self.assertEqual(run.nodes, [])
+
+    def test_observability_no_evidence(self):
+        self.request_rag("owner-c")
+        run = Execution.objects.get(owner_sub="owner-c", source="chat")
+        self.assertEqual(run.metadata["status"], "success")
+        self.assertEqual(run.metadata["retrieved_chunks"], 0)
+        self.mock_post.assert_not_called()
+
+    def test_observability_timeout(self):
+        self.authenticate("owner-a")
+        with patch(f"{LANGFLOW}.rag_views.answer_with_langflow", side_effect=LangflowTimeoutError()):
+            response = self.client.post(self.url, {"question": self.question}, format="json")
+        self.assertEqual(response.status_code, 504)
+        run = Execution.objects.get(owner_sub="owner-a", source="chat")
+        self.assertEqual(run.metadata["engine"], "langflow")
+        self.assertEqual(run.metadata["status"], "error")
+
+    def test_observability_rejected_request_not_recorded(self):
+        self.authenticate("owner-a")
+        response = self.client.post(self.url, {"question": self.question, "owner_sub": "owner-b"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Execution.objects.exists())

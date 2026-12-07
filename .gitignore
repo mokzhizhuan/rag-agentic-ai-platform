@@ -11,6 +11,7 @@ node_modules/
 dist/
 *.sqlite3
 frontend/.evaluation-test-build/
+frontend/.chat-stream-test-build/
 # Local uploads and generated artifacts
 /backend/media/knowledge/
 *.tsbuildinfo
@@ -18,3 +19,4 @@ frontend/.evaluation-test-build/
 
 # Private runtime media
 /backend/media/
+frontend/.chat-attachment-test-build/

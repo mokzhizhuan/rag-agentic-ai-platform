@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","module":"CommonJS","lib":["ES2022","DOM"],"strict":true,"skipLibCheck":true,"outDir":".chat-stream-test-build"},"include":["src/services/chatStream.ts"]}

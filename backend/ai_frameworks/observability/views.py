@@ -10,7 +10,7 @@ from .config import get_tracing_config, is_tracing_enabled
 from .langfuse_config import get_langfuse_config, is_langfuse_enabled
 from .langsmith_tracer import submit_trace
 from .langfuse_tracer import submit_langfuse_trace
-from .privacy import sanitize_metadata
+from .privacy import sanitize_metadata, sanitize_nodes
 
 DAILY_LIMIT = 20
 MONTHLY_LIMIT = 500
@@ -40,6 +40,8 @@ def overview(request):
     for item in exports:
         by_run[item["execution_id"]][item["provider"]] = {"export_state": item["export_state"], "trace_id": item["trace_id"]}
     for row in rows:
+        row["metadata"] = sanitize_metadata(row["metadata"])
+        row["nodes"] = sanitize_nodes(row["nodes"])
         row["exports"] = {p: by_run[row["id"]].get(p, {"export_state": "local", "trace_id": ""}) for p in PROVIDERS}
     now = timezone.now()
     config = get_tracing_config()
@@ -59,7 +61,7 @@ def export_run(request, pk, provider="langsmith"):
         return Response({"detail": "Cloud export disabled by server configuration."}, status=403)
     if not config()["configured"]:
         return Response({"detail": "Provider credentials not configured."}, status=503)
-    if request.data.get("confirm") is not True:
+    if not isinstance(request.data, dict) or request.data.get("confirm") is not True:
         return Response({"detail": "Explicit confirmation required."}, status=400)
     with transaction.atomic():
         with connection.cursor() as cursor:
@@ -76,7 +78,7 @@ def export_run(request, pk, provider="langsmith"):
             # Preserve legacy read compatibility; new table is authoritative.
             Execution.objects.filter(pk=pk).update(export_state="pending", attempted_at=now)
     try:
-        trace_id = exporter(sanitize_metadata({**run.metadata, "execution_path": run.nodes}), run.started_at, run.ended_at)
+        trace_id = exporter(sanitize_metadata({**sanitize_metadata(run.metadata), "execution_path": sanitize_nodes(run.nodes)}), run.started_at, run.ended_at)
         if not trace_id:
             raise RuntimeError("Export disabled")
         state = "submitted"
