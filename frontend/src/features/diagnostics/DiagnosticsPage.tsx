@@ -46,11 +46,11 @@ export function DiagnosticsPage({ workspace }: {
         <article className="diagnostics-card">
             <div className="failed-cleanup-toolbar">
               <h3>Generation activity</h3>
-              {generationJobs.some(j => j.status === 'failed') && <button type="button" className="failed-cleanup-all" onClick={() => void removeAllFailedGenerationJobs()}>Remove All Failed Jobs</button>}
+              {generationJobs.some(j => j.status === 'failed') && <button type="button" className="failed-cleanup-all" onClick={() => void removeAllFailedGenerationJobs('diagnostics')}>Remove All Failed Jobs</button>}
             </div>
             <ul>{generationJobs.length === 0 ? <li>No generation jobs returned.</li> : generationJobs.slice(0, 10).map(j => <li key={j.id}>
                 <span className="diagnostics-tag">#{j.id} · {j.status}</span> {j.stage || 'No stage reported'} · {j.percent ?? 0}%{j.error && <p>Reported error: {j.error}</p>}
-                {j.status === 'failed' && <button type="button" className="failed-cleanup-one" onClick={() => void removeFailedGenerationJob(j.id)} aria-label={`Remove failed job ${j.id}`}>Remove</button>}
+                {j.status === 'failed' && <button type="button" className="failed-cleanup-one" onClick={() => void removeFailedGenerationJob(j.id, 'diagnostics')} aria-label={`Remove failed job ${j.id}`}>Remove</button>}
               </li>)}</ul>
           </article>
         <article className="diagnostics-card">

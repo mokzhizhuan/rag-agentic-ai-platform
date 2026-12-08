@@ -54,3 +54,47 @@ export function fixtureActions(id: string): string {
         default: return 'Let the automatic run finish.';
     }
 }
+
+/** Partial historical and approval events may only carry a model count.
+ * Never invent zero counters or show undefined values. */
+type AgentCounters = {
+    task_count?: unknown; iteration_count?: unknown; tool_call_count?: unknown;
+    model_call_count?: unknown; retrieval_round?: unknown; retrieval_requested?: unknown;
+    retrieval_covered?: unknown; retrieval_conflicts?: unknown;
+};
+function count(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+export function agentCounterText(event: AgentCounters, mode: 'single' | 'multi' = 'single'): string {
+    const parts: string[] = [];
+    const multi = mode === 'multi';
+    const progress = multi ? event.task_count : event.iteration_count;
+    if (count(progress)) parts.push(`${multi ? 'Tasks' : 'Iterations'} ${progress}/${multi ? 4 : 5}`);
+    if (count(event.tool_call_count)) parts.push(`Tools ${event.tool_call_count}/5`);
+    if (count(event.model_call_count)) parts.push(`Models ${event.model_call_count}/${multi ? 10 : 6}`);
+    return parts.join(' · ');
+}
+export function agentRetrievalText(event: AgentCounters): string {
+    const parts: string[] = [];
+    if (count(event.retrieval_round)) parts.push(`Retrieval round ${event.retrieval_round}/2`);
+    if (count(event.retrieval_covered) && count(event.retrieval_requested)) {
+        parts.push(`Coverage ${event.retrieval_covered}/${event.retrieval_requested}`);
+    }
+    if (count(event.retrieval_conflicts)) parts.push(`Conflicts ${event.retrieval_conflicts}`);
+    return parts.join(' · ');
+}
+
+export type WorkspaceTab = 'chat' | 'documents' | 'create' | 'diagnostics' | 'benchmarks' | 'observability' | 'evaluation';
+export const workspaceTabs: readonly WorkspaceTab[] = ['chat','documents','create','diagnostics','benchmarks','observability','evaluation'];
+export type WorkspaceMessage = { error: string; notice: string };
+export type WorkspaceMessages = Partial<Record<WorkspaceTab, WorkspaceMessage>>;
+const emptyMessage: WorkspaceMessage = {error:'',notice:''};
+export function messagesForTab(messages: WorkspaceMessages, tab: WorkspaceTab): WorkspaceMessage {
+    return messages[tab] ?? emptyMessage;
+}
+export function updateWorkspaceMessage(messages: WorkspaceMessages, tab: WorkspaceTab,
+    field: keyof WorkspaceMessage, value: string | ((previous: string) => string)): WorkspaceMessages {
+    const previous = messagesForTab(messages, tab);
+    const next = typeof value === 'function' ? value(previous[field]) : value;
+    return next === previous[field] ? messages : {...messages, [tab]: {...previous, [field]: next}};
+}

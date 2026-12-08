@@ -9,10 +9,10 @@ import { useKnowledgeActions } from './useKnowledgeActions';
 export function useWorkspace(keycloak: Keycloak) {
     const state = useWorkspaceState();
     const api = useMemo(() => createApi(keycloak), [keycloak]);
-    const refresh = useWorkspaceRefresh(state, api);
-    const artifacts = useArtifactActions(state, api, keycloak);
-    const chat = useChatActions(state, api, keycloak, refresh.refresh);
-    const knowledge = useKnowledgeActions(state, api, refresh.refresh);
+    const refresh = useWorkspaceRefresh({...state, ...state.messageSetters.chat}, api);
+    const artifacts = useArtifactActions({...state, ...state.messageSetters.create}, api, keycloak);
+    const chat = useChatActions({...state, ...state.messageSetters.chat}, api, keycloak, refresh.refresh);
+    const knowledge = useKnowledgeActions({...state, ...state.messageSetters.documents}, api, refresh.refresh);
     return { api, ...state, ...refresh, ...artifacts, ...chat, ...knowledge };
 }
 export type Workspace = ReturnType<typeof useWorkspace>;

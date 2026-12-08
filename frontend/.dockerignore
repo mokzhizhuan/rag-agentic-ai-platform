@@ -1,0 +1,23 @@
+# Dependencies are installed inside the development image; never copy local build output.
+node_modules/
+dist/
+**/*.tsbuildinfo
+.evaluation-test-build/
+.chat-stream-test-build/
+.chat-attachment-test-build/
+.integration-test-build/
+.env
+.env.*
+**/.env
+**/.env.*
+secrets/
+**/secrets/
+.git/
+**/*.dump
+**/*.tar
+**/*.7z
+**/*.zip
+**/*.pem
+**/*.key
+**/*.bak*
+**/*.backup*

@@ -16,7 +16,7 @@ import { BenchmarkPage } from './features/benchmarks/BenchmarkPage';
 
 export default function App({ keycloak }: { keycloak: Keycloak }) {
   const workspace = useWorkspace(keycloak);
-  const { tab, setTab, docs, error, notice } = workspace;
+  const { tab, setTab, docs, error, notice, setError, setNotice } = workspace;
 
   return (
     <main className="rag-shell">
@@ -62,8 +62,8 @@ export default function App({ keycloak }: { keycloak: Keycloak }) {
         </button>
       </nav>
 
-      {error && <p className="error" role="alert">{error}</p>}
-      {notice && <p className="notice">{notice}</p>}
+      {error && <div className="error" role="alert">{error} <button type="button" onClick={() => setError('')}>Dismiss error</button></div>}
+      {notice && <div className="notice" role="status">{notice} <button type="button" onClick={() => setNotice('')}>Dismiss notice</button></div>}
 
       {tab === 'chat' ? <ChatPage workspace={workspace} />
       : tab === 'create' ? <ArtifactsPage workspace={workspace} />

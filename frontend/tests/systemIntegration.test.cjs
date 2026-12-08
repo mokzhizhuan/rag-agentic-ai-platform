@@ -63,3 +63,54 @@ test('manual fixture instructions distinguish reject and approve',()=>{
   assert.match(fixtureActions('manual-approve'),/Approve each/);
   assert.match(fixtureActions('missing-evidence'),/both automatic searches/);
 });
+
+const {agentCounterText,agentRetrievalText,messagesForTab,updateWorkspaceMessage}=require('../.integration-test-build/integration.js');
+test('partial approval events show model counter only, including zero',()=>{
+  assert.equal(agentCounterText({model_call_count:0},'multi'),'Models 0/10');
+});
+test('complete multi-agent counters retain all recorded values',()=>{
+  assert.equal(agentCounterText({task_count:1,tool_call_count:1,model_call_count:0},'multi'),'Tasks 1/4 · Tools 1/5 · Models 0/10');
+});
+test('single agent counters use single-agent labels and caps',()=>{
+  assert.equal(agentCounterText({iteration_count:0,tool_call_count:2,model_call_count:3},'single'),'Iterations 0/5 · Tools 2/5 · Models 3/6');
+});
+test('invalid or missing counters are omitted without inventing values',()=>{
+  assert.equal(agentCounterText({task_count:-1,tool_call_count:NaN,model_call_count:'0'},'multi'),'');
+  assert.equal(agentCounterText({tool_call_count:0,model_call_count:Infinity},'multi'),'Tools 0/5');
+  assert.equal(agentCounterText({iteration_count:0.5},'single'),'');
+});
+test('retrieval coverage preserves valid zero values',()=>{
+  assert.equal(agentRetrievalText({retrieval_round:1,retrieval_covered:0,retrieval_requested:1,retrieval_conflicts:0}),'Retrieval round 1/2 · Coverage 0/1 · Conflicts 0');
+});
+test('partial retrieval event does not print undefined or fictitious zero',()=>{
+  assert.equal(agentRetrievalText({retrieval_round:1,retrieval_covered:0}),'Retrieval round 1/2');
+  assert.equal(agentRetrievalText({retrieval_requested:1,retrieval_conflicts:-1}),'');
+});
+test('chat error never leaks to evaluation or diagnostics',()=>{
+  const messages=updateWorkspaceMessage({},'chat','error','Rejected');
+  assert.equal(messagesForTab(messages,'chat').error,'Rejected');
+  assert.equal(messagesForTab(messages,'evaluation').error,'');
+  assert.equal(messagesForTab(messages,'diagnostics').error,'');
+});
+test('late chat completion cannot overwrite another page error',()=>{
+  let messages=updateWorkspaceMessage({},'documents','error','Upload error');
+  messages=updateWorkspaceMessage(messages,'chat','error','Late chat error');
+  assert.equal(messagesForTab(messages,'documents').error,'Upload error');
+  assert.equal(messagesForTab(messages,'chat').error,'Late chat error');
+});
+test('dismissal and functional setters affect only the original field and tab',()=>{
+  let messages=updateWorkspaceMessage({},'chat','error','A');
+  messages=updateWorkspaceMessage(messages,'chat','notice','N');
+  messages=updateWorkspaceMessage(messages,'create','error','B');
+  messages=updateWorkspaceMessage(messages,'chat','error',previous=>previous+'!');
+  assert.equal(messagesForTab(messages,'chat').error,'A!');
+  messages=updateWorkspaceMessage(messages,'chat','error','');
+  assert.deepEqual(messagesForTab(messages,'chat'),{error:'',notice:'N'});
+  assert.equal(messagesForTab(messages,'create').error,'B');
+});
+test('updating a message is immutable and a no-op retains identity',()=>{
+  const before={chat:{error:'A',notice:''}};
+  assert.equal(updateWorkspaceMessage(before,'chat','error','A'),before);
+  assert.equal(updateWorkspaceMessage(before,'chat','error','B').chat.error,'B');
+  assert.equal(before.chat.error,'A');
+});

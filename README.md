@@ -1,53 +1,86 @@
-# RAG Knowledge AI — Phase 1
+# RAG Knowledge AI — Agentic AI Platform
 
-React + Django REST Framework + Keycloak + PostgreSQL, with configurable Ollama/OpenAI provider metadata. **Development only.** Document ingestion and inference are planned for later phases.
+A local-development, full-stack research and learning platform built with React, TypeScript, Django REST Framework, Keycloak, PostgreSQL/pgvector, Docker Compose and Ollama. Optional OpenAI generation/embeddings and opt-in metadata export to LangSmith/Langfuse are supported where applicable. **Not a production deployment.**
 
-## Requirements
-- Docker Desktop running (Windows / PowerShell).
-- Ports 5174, 8200, 8180 available.
+## Features
 
-## Run (PowerShell)
+- Owner-isolated document ingestion, chunking, embeddings, cosine retrieval and cited chat. Custom Python, LangChain, LangGraph, LlamaIndex and Langflow RAG routes; not every engine supports every mode/provider.
+- Chat history, temporary/saved attachments and optional personal memory for supported chat routes; Langflow uses a separate temporary RAG session.
+- LangGraph legacy read-only routing and persistence; experimental bounded Advanced Agent streaming; independent durable single/multi-agent jobs backed by PostgreSQL and a dedicated worker.
+- Allowlisted calculator and knowledge-search tools; native or local stdio MCP transport; manual per-operation approval, cancellation, idempotency and checkpoint recovery. Structured multi-field RAG with bounded refinement and abstention.
+- Private generated artifacts, character anchors and a separate generation worker. Model/provider capability depends on configuration; not a guarantee of image/video generation.
+- Five-framework benchmark comparison, historical RAGAS/integrated evaluation, deterministic seven-case agent fixture evaluation, local observability and readiness diagnostics.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  UI[React SPA] -->|Authorization Code + PKCE| KC[Keycloak]
+  UI -->|Bearer token / SSE / JSON| API[Django REST API]
+  API -->|JWKS validation| KC
+  API --> PG[(PostgreSQL + pgvector)]
+  KC --> KDB[(Keycloak database)]
+  API --> RAG[Custom / LangChain / LangGraph / LlamaIndex]
+  API --> LF[Langflow controlled workflow]
+  RAG --> PG
+  RAG --> Ollama[Host Ollama]
+  LF --> Ollama
+  API --> Queue[(Durable runs and artifact jobs)]
+  Queue --> AW[Agent worker]
+  Queue --> GW[Generation worker]
+  AW --> Tools[Closed tools: native or stdio MCP]
+  Tools --> PG
+  Tools --> Ollama
+  AW --> PG
+  GW --> Media[Private media]
+  GW --> PG
+```
+
+All seven Compose services are local: `db`, `keycloak`, `backend`, `frontend`, `generation-worker`, `agent-worker`, `langflow`. Ollama runs on the host. PostgreSQL holds separate `ragdb` and `keycloak` databases; Langflow has its own named volume. See [Architecture and API](docs/ARCHITECTURE-AND-API.md).
+
+## Start a new development environment (Windows PowerShell)
+
+Install Git, Docker Desktop and Ollama. On Windows use PowerShell 5.1 release scripts with Docker Python 3.10+; no host Python installation is required. Ports 5174, 8200, 8180 and 7860 must be available. For an existing environment **do not overwrite .env, secrets, workflows, or volumes**. Follow the recovery guide instead when transferring existing data.
+
 ```powershell
-Copy-Item .env.example .env
-# Edit .env and replace ALL sample passwords/secrets before starting
-# Optional: generate a Django secret: python -c "import secrets; print(secrets.token_urlsafe(48))"
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+New-Item -ItemType Directory -Path secrets -Force | Out-Null
+foreach ($name in @('openai_api_key.txt','langsmith_api_key.txt','langfuse_public_key.txt','langfuse_secret_key.txt','langflow_api_key.txt')) { if (-not (Test-Path "secrets/$name")) { New-Item -ItemType File -Path "secrets/$name" | Out-Null } }
+```
+
+Set strong local passwords and a random Django secret in `.env`, including the required Langflow administrator password. Set secret files only for providers you actually use (empty placeholder files satisfy the Compose mounts but do not configure a provider). Never commit these values. For existing PostgreSQL volumes, changing `.env` does not rotate database credentials. Install matching local models for a new empty knowledge base:
+
+```powershell
+ollama pull llama3.2
+ollama pull nomic-embed-text
+docker compose config --quiet
 docker compose up -d --build
 docker compose ps
 ```
 
-Open **http://localhost:8180/admin/** and sign in with `KEYCLOAK_ADMIN` and `KEYCLOAK_ADMIN_PASSWORD` from `.env`. Select realm `rag-app` (imported at first startup). Under **Users**, create a user, set a non-temporary password under Credentials, and assign realm role `rag-user` under Role mapping. Do not use the initial Keycloak bootstrap admin as the application user.
+The dependency installation/model downloads need network access and disk space. On your existing environment, reuse the working images/model tags instead of rebuilding unnecessarily. Verify the backend migration finishes before using the workers.
 
-Open **http://localhost:5174/**, log in as that user, and click **Test authenticated Django API**. You should see profile claims and the currently configured AI provider.
+| Interface | Local address |
+|---|---|
+| Application | http://localhost:5174/ |
+| Django health | http://localhost:8200/api/health/ |
+| Keycloak admin | http://localhost:8180/admin/ |
+| Langflow | http://localhost:7860/ |
 
-Health check: **http://localhost:8200/api/health/**
+Create an application user in realm `rag-app` via Keycloak, set a non-temporary password and assign the `rag-user` realm role for the intended local setup. Use the application user, not the bootstrap admin. JWT signature, expiry, issuer, audience and identity claims are checked by Django; authenticated subject and resource ownership are the primary application authorization boundary. Realm import happens on first creation, not on every restart.
 
-> Keycloak might need a little time to start after PostgreSQL becomes ready. If the first attempt fails, refresh once Keycloak is serving requests.
+For Langflow, follow [the workflow setup](langflow/README.md). Use the configured workflow IDs and backend-mounted API key; enable RAG/benchmark flags only after reviewing the controlled workflow and privacy settings. For local agents, retain Ollama embeddings and the existing embedding model; changing the model does not migrate existing vectors. Optional cloud providers may cost money and receive content; they are not needed for local acceptance.
 
-## Provider selection
-Edit `.env`:
-```env
-AI_PROVIDER=ollama
-OLLAMA_BASE_URL=http://host.docker.internal:11434
-OLLAMA_CHAT_MODEL=llama3.2
+## Verify and release
+
+```powershell
+docker compose exec -T backend python manage.py check
+docker compose exec -T backend python manage.py system_integration_check
+docker compose exec -T agent-worker python -m ai_frameworks.langgraph_agent.mcp_local.diagnostics
 ```
-or
-```env
-AI_PROVIDER=openai
-OPENAI_API_KEY=your_real_key_here
-OPENAI_CHAT_MODEL=gpt-4.1-mini
-```
-Then run `docker compose up -d --force-recreate backend`. **Phase 1 reports configuration only; it does not call either provider.** `OLLAMA_BASE_URL` is suitable for Ollama running on Windows host using Docker Desktop, provided Ollama listens on an interface reachable by Docker.
 
-## Endpoint list
-- Public `GET /api/health/`
-- Bearer token protected `GET /api/auth/me/`
-- Bearer token protected `GET /api/ai/provider/`
+Browser readiness measures connectivity/configuration, not full model execution. See [Phase 11.13 release guide](docs/phase11-13-release.md) for the selected regression runner, final browser checks, safe backups, isolated logical restore and release gate. [Part 2 roadmap](docs/PART-2-ROADMAP.md), [Part 1 completion](docs/PART-1-COMPLETION.md), and [Cross-laptop recovery](docs/CROSS-LAPTOP-RECOVERY.md) preserve the historical development context.
 
-## Notes
-- The SPA uses Keycloak Authorization Code + PKCE (no client secret in browser).
-- Django validates token signature via Keycloak JWKS, issuer, expiry and `rag-api` audience.
-- `start-dev`, HTTP, Django `DEBUG=True`, broad development CORS, and demo Vite server **must not be deployed to production**.
-- Keycloak realm JSON is imported only when realm does not already exist. To apply later changes, use the admin console or an intentional reimport strategy; avoid deleting volumes with user data.
-- PostgreSQL is split into `ragdb` and `keycloak` databases in the same container. pgvector is deferred until Phase 2.
-- Tokens are held in Keycloak JS memory; no tokens are manually written to localStorage.
-- OpenAI keys stay backend-side in `.env` (never commit that file).
+## Security and limits
+
+Keep the development stack on loopback. Django DEBUG, Keycloak start-dev, HTTP, local service credentials, local stdio MCP and the Vite development server are **not production hardening**. Do not expose the stack or publish local images/archives with private data. Current agents restrict tool capabilities but cannot guarantee semantic correctness or catch arbitrary secret strings. Agent fixture 7/7 is a finite synthetic acceptance result, not universal answer accuracy. Model invocation, tool budgets, approvals and cancellations have distinct limitations; see the release guide and phase-specific docs. No commercial cloud API is required for the local release checks.

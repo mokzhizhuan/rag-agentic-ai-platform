@@ -59,20 +59,20 @@ Existing Part 1 graph execution must remain compatible.
 | Phase | Objective | Status |
 |---|---|---|
 | 11.0 | Existing architecture review | Completed |
-| 11.1A | Part 1 foundation hardening | In progress |
-| 11.1B | Advanced agent architecture and state | Pending |
-| 11.2 | Secure central tool registry | Pending |
-| 11.3 | Structured tool calling and iterative LangGraph | Pending |
-| 11.4 | Durable execution state and persistence | Pending |
-| 11.5 | Sequential multi-agent orchestration | Pending |
-| 11.6 | Model Context Protocol integration | Pending |
-| 11.7 | Human-in-the-loop approvals | Pending |
-| 11.8 | Advanced agentic RAG | Pending |
-| 11.9 | Additional security and guardrails | Pending |
-| 11.10 | Agent evaluation and observability | Pending |
-| 11.11 | Resource and performance optimisation | Pending |
-| 11.12 | Integration and regression testing | Pending |
-| 11.13 | Documentation and release | Pending |
+| 11.1A | Part 1 foundation hardening | Implemented; foundation regression recorded |
+| 11.1B | Advanced agent architecture and state | Implemented |
+| 11.2 | Secure central tool registry | Implemented |
+| 11.3 | Structured tool calling and iterative LangGraph | Implemented |
+| 11.4 | Durable execution state and persistence | Implemented |
+| 11.5 | Sequential multi-agent orchestration | Implemented |
+| 11.6 | Model Context Protocol integration | Implemented |
+| 11.7 | Human-in-the-loop approvals | Implemented |
+| 11.8 | Advanced agentic RAG | Implemented |
+| 11.9 | Additional security and guardrails | Implemented |
+| 11.10 | Agent evaluation and observability | Implemented |
+| 11.11 | Resource and performance optimisation | Implemented |
+| 11.12 | Integration and regression testing | Committed 53927da; live fixture 7/7 |
+| 11.13 | Documentation and release | Release candidate; target regression, restore and tag pending |
 
 ## 5. Phase 11.1A - Foundation Hardening
 
@@ -301,3 +301,9 @@ Do not rewrite the Part 1 release history.
 Create meaningful commits after verified development
 milestones.
 
+
+## 15. Phase 11.13 release candidate (2026-12-08)
+
+Phase 11.12 is committed at `53927daf0d6f2a04326a1c9aa258f00fbc078136`. The supplied live evidence records all seven synthetic agent fixtures passing after outstanding approvals were cleared. The historical roadmap checkpoints above are preserved as development history, not a current checklist or complete regression count.
+
+Phase 11.13 provides the two UI corrections, current documentation, release regression runner, source audit, quiesced private backup, isolated logical database restore verification, and evidence gate. See [phase11-13-release.md](phase11-13-release.md). Final acceptance is conditional on target Docker execution and backup verification; do not label the candidate production-ready. No change to Part 1 release history.

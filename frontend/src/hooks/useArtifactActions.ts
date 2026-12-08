@@ -66,7 +66,8 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
         if (latest?.status === 'completed')
             await refreshArtifacts();
     }
-    async function removeFailedGenerationJob(id: number) {
+    async function removeFailedGenerationJob(id: number, origin: 'create' | 'diagnostics' = 'create') {
+        const {setError} = state.messageSetters[origin];
         if (!window.confirm(`Remove failed generation job #${id}? This removes its failed-job history and uploaded inputs, not generated files.`))
             return;
         try {
@@ -77,7 +78,8 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
             setError(String(e));
         }
     }
-    async function removeAllFailedGenerationJobs() {
+    async function removeAllFailedGenerationJobs(origin: 'create' | 'diagnostics' = 'create') {
+        const {setError, setNotice} = state.messageSetters[origin];
         if (!window.confirm('Remove ALL failed generation jobs belonging to your account, including older jobs not displayed here? Generated files and completed jobs will be kept.'))
             return;
         try {
