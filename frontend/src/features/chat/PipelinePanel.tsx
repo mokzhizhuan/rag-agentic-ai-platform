@@ -4,6 +4,12 @@ export function PipelinePanel({ workspace }: {
 }) {
     const { engine, provider } = workspace;
 
+    if (workspace.retrievalProfile !== 'standard') return <div className="ai-pipeline-panel">
+        <div className="ai-pipeline-title">{workspace.retrievalProfile === 'deep' ? 'Deep' : 'Advanced'} RAG · Shared retrieval</div>
+        <div className="ai-pipeline-flow"><span>JWT</span><b>→</b><span>Owner-filtered hybrid retrieval</span><b>→</b><span>Rerank / compress</span><b>→</b><span>{engine} generation</span><b>→</b><span>Buffered citation check</span></div>
+        <small className="ai-pipeline-note">Local Ollama only; lexical sufficiency and literal citation checks are not semantic verification.</small>
+    </div>;
+
     if (engine === 'langflow') return (
 
         <div className="ai-pipeline-panel">

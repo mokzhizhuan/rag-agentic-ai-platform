@@ -18,8 +18,9 @@ export function MessageList({ workspace }: {
           {m.sources?.length > 0 && <details>
             <summary>Sources ({m.sources.length})</summary>
             {m.sources.map((s, i) => <div className="source" key={`${s.document_id}-${s.chunk_index}-${i}`}>
-              <strong>[{i + 1}] {s.filename}</strong>
-              <small> · chunk {s.chunk_index}{s.page ? ` · page ${s.page}` : ''} · similarity {s.similarity}</small>
+              <strong>[{s.citation_id ?? i + 1}] {s.filename}</strong>
+              <small> · chunk {s.chunk_index}{s.page ? ` · page ${s.page}` : ''} · {s.rerank_score !== undefined ? `rerank ${s.rerank_score.toFixed(4)}` : `similarity ${s.similarity ?? 'N/A'}`}</small>
+              {s.source && <small>{Object.entries(s.source).map(([key,value]) => `${key}: ${value}`).join(' · ')}</small>}
               <p>{s.excerpt}</p>
             </div>)}
           </details>}
@@ -35,8 +36,8 @@ export function MessageList({ workspace }: {
           {streamSources.length > 0 && <details>
             <summary>Sources ({streamSources.length})</summary>
             {streamSources.map((src, i) => <div className="source" key={i}>
-              <strong>[{i + 1}] {src.filename}</strong>
-              <small> · chunk {src.chunk_index} · similarity {src.similarity}</small>
+              <strong>[{src.citation_id ?? i + 1}] {src.filename}</strong>
+              <small> · chunk {src.chunk_index} · {src.rerank_score !== undefined ? `rerank ${src.rerank_score.toFixed(4)}` : `similarity ${src.similarity ?? 'N/A'}`}</small>
               <p>{src.excerpt}</p>
             </div>)}
           </details>}

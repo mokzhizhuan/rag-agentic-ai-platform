@@ -4,6 +4,7 @@
   "scripts": {
       "dev": "vite --port 5174 --strictPort",
       "build": "tsc -b && vite build",
+      "test:retrieval": "tsc -p tsconfig.retrieval-test.json && node -e \"require('node:fs').writeFileSync('.retrieval-test-build/package.json', JSON.stringify({type:'commonjs'}))\" && node --test tests/retrievalComparison.test.cjs",
       "test:evaluation": "tsc -p tsconfig.evaluation-test.json && node -e \"require('node:fs').writeFileSync('.evaluation-test-build/package.json', JSON.stringify({type:'commonjs'}))\" && node --test tests/evaluationScope.test.cjs"
   },
 

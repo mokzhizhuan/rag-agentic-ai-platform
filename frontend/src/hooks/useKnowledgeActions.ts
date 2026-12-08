@@ -1,5 +1,6 @@
 import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
+import { effectiveChunking } from '../services/retrievalComparison';
 import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 export function useKnowledgeActions(state: WorkspaceState, api: Api, refresh: ReturnType<typeof useWorkspaceRefresh>['refresh']) {
     const {
@@ -7,6 +8,7 @@ export function useKnowledgeActions(state: WorkspaceState, api: Api, refresh: Re
         file,
         query,
         ingestionEngine,
+        chunkingStrategy,
         setBusy,
         setError,
         setFile,
@@ -28,6 +30,7 @@ export function useKnowledgeActions(state: WorkspaceState, api: Api, refresh: Re
                 'ingestion_engine',
                 ingestionEngine
             );
+            form.append('chunking_strategy', effectiveChunking(ingestionEngine, chunkingStrategy));
             const result = await api('/api/knowledge/documents/', { method: 'POST', body: form });
             if (result.status === 'ready') {
                 setUploadFeedback({ kind: 'success', message: `${result.filename || file.name} uploaded and indexed successfully (${result.chunk_count} chunk${result.chunk_count === 1 ? '' : 's'}).` });

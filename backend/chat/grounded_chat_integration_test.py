@@ -1,0 +1,98 @@
+import json
+from unittest.mock import patch
+from django.test import TestCase
+from rest_framework.test import APIClient
+from core.authentication import TokenUser
+from knowledge.models import KnowledgeDocument, KnowledgeChunk
+from knowledge.grounding import ABSTENTION
+from chat.models import ChatMessage
+
+
+class GroundedChatIntegrationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(user=TokenUser({'sub':'grounded-a'}))
+        for owner, text in [('grounded-a','Project Atlas uses PostgreSQL. The authentication service is Keycloak.'), ('grounded-b','Project Atlas uses PRIVATE-B. The authentication service is PRIVATE-B.')]:
+            doc = KnowledgeDocument.objects.create(owner_sub=owner,filename=owner+'.txt',byte_size=100,status='ready',embedding_provider='ollama',embedding_model='test')
+            KnowledgeChunk.objects.create(document=doc,index=0,text=text,embedding=[1.,0.,0.])
+        for target,value in [('knowledge.embeddings.config',('ollama','test')),('knowledge.hybrid.config',('ollama','test')),('knowledge.hybrid.embed',[[1.,0.,0.]]),('chat.views.chat_settings',('ollama','test-model'))]:
+            p=patch(target,return_value=value); p.start(); self.addCleanup(p.stop)
+        p=patch('chat.views.record'); p.start(); self.addCleanup(p.stop)
+
+    def post(self, **options):
+        data = dict(question='Which authentication service does Project Atlas use?', mode='rag', engine='custom', provider='ollama', retrieval_profile='advanced')
+        return self.client.post('/api/chat/ask-stream/', {**data, **options}, format='json')
+
+    def events(self, response):
+        self.assertEqual(response.status_code,200)
+        body=b''.join(response.streaming_content).decode()
+        self.assertNotIn('PRIVATE-B',body)
+        return [(frame.splitlines()[0][7:],json.loads(frame.splitlines()[1][6:])) for frame in body.strip().split('\n\n')]
+
+    def test_engines_and_sources(self):
+        for engine in ('custom','langchain','llamaindex'):
+            for profile in ('advanced','deep'):
+                answer='The authentication service is Keycloak. [1]'
+                with patch('chat.views.stream_with_engine',return_value=iter([answer])) as generation:
+                    # closing() expects a generator with close(), as the actual dispatcher provides.
+                    generation.return_value=(part for part in [answer])
+                    events=self.events(self.post(engine=engine,retrieval_profile=profile))
+                self.assertEqual([p['text'] for k,p in events if k=='token'],[answer])
+                sources=next(p['sources'] for k,p in events if k=='sources')
+                self.assertEqual([s['citation_id'] for s in sources],[1])
+                self.assertEqual(sources[0]['retrieval_profile'],profile)
+                self.assertEqual(generation.call_args.kwargs['engine'],engine)
+                self.assertNotIn('PRIVATE-B',generation.call_args.args[0])
+                self.assertEqual(events[-1][0],'done')
+                self.assertEqual(events[-1][1]['assistant_message']['content'],answer)
+
+    def test_insufficient_skips_generation(self):
+        with patch('chat.views.stream_with_engine') as generation:
+            events=self.events(self.post(question="What is Project Atlas's cloud hosting region?"))
+        generation.assert_not_called()
+        self.assertEqual([p['text'] for k,p in events if k=='token'],[ABSTENTION])
+        self.assertEqual(events[-1][0],'done')
+
+    def test_unsupported_never_published(self):
+        bad='The authentication service is Auth0. [1]'
+        with patch('chat.views.stream_with_engine',return_value=(x for x in [bad])):
+            events=self.events(self.post())
+        self.assertEqual([p['text'] for k,p in events if k=='token'],['Project Atlas uses PostgreSQL. [1]\nThe authentication service is Keycloak. [1]'])
+        self.assertFalse(ChatMessage.objects.filter(content=bad).exists())
+        self.assertEqual(events[-1][0],'done')
+
+    def test_incompatible_and_unauthorized(self):
+        with patch('knowledge.chat_grounding.prepare_chat') as retrieve:
+            for options in ({'mode':'auto'}, {'engine':'langgraph'}, {'provider':'openai'}, {'retrieval_profile':'bad'}, {'owner_sub':'grounded-b'}):
+                self.assertEqual(self.post(**options).status_code,400)
+            self.client.force_authenticate(user=None)
+            self.assertIn(self.post().status_code,(401,403))
+        retrieve.assert_not_called()
+
+    def test_invalid_citation_and_partial_never_published(self):
+        for bad in ('The authentication service is Keycloak. [99]', 'The authentication service is Keycloak. [1]\nUnsupported claim. [1]'):
+            with patch('chat.views.stream_with_engine',return_value=(x for x in [bad])):
+                events=self.events(self.post())
+            self.assertEqual([p['text'] for k,p in events if k=='token'],['Project Atlas uses PostgreSQL. [1]\nThe authentication service is Keycloak. [1]'])
+            self.assertFalse(ChatMessage.objects.filter(content=bad).exists())
+
+    def test_generation_error_does_not_save_partial_answer(self):
+        def failing():
+            yield 'The authentication service is Keycloak. [1]'
+            from chat.providers import ChatProviderError
+            raise ChatProviderError('Synthetic generation failure.')
+        with patch('chat.views.stream_with_engine',return_value=failing()):
+            events=self.events(self.post())
+        self.assertFalse(any(k=='token' or k=='done' for k,p in events))
+        self.assertEqual(events[-1][0],'error')
+        self.assertEqual(ChatMessage.objects.count(),0)
+
+    def test_paraphrase_fallback_labeled_and_scoped(self):
+        bad = 'Project Atlas uses Keycloak for authentication. [1]'
+        with patch('chat.views.stream_with_engine', return_value=(x for x in [bad])):
+            events = self.events(self.post())
+        answer = events[-1][1]['assistant_message']
+        self.assertEqual(answer['model'], 'retrieved excerpts (not a verified answer)')
+        self.assertIn('The authentication service is Keycloak. [1]', answer['content'])
+        self.assertNotIn(bad, answer['content'])
+        self.assertEqual([s['citation_id'] for s in answer['sources']], [1])

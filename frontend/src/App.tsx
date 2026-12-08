@@ -13,6 +13,7 @@ import { ArtifactsPage } from './features/artifacts/ArtifactsPage';
 import { DiagnosticsPage } from './features/diagnostics/DiagnosticsPage';
 import { KnowledgePage } from './features/knowledge/KnowledgePage';
 import { BenchmarkPage } from './features/benchmarks/BenchmarkPage';
+import { RetrievalLab } from './features/retrieval/RetrievalLab';
 
 export default function App({ keycloak }: { keycloak: Keycloak }) {
   const workspace = useWorkspace(keycloak);
@@ -49,6 +50,7 @@ export default function App({ keycloak }: { keycloak: Keycloak }) {
         >
             AI Benchmarks
         </button>
+        <button className={tab === 'retrieval' ? 'selected' : ''} onClick={() => setTab('retrieval')}>AI Retrieval Lab</button>
         <button className={tab === 'observability' ? 'selected' : ''} onClick={() => setTab('observability')}>AI Observability</button>
         <button
             className={
@@ -68,6 +70,7 @@ export default function App({ keycloak }: { keycloak: Keycloak }) {
       {tab === 'chat' ? <ChatPage workspace={workspace} />
       : tab === 'create' ? <ArtifactsPage workspace={workspace} />
       : tab === 'benchmarks' ? <BenchmarkPage keycloak={keycloak} />
+      : tab === 'retrieval' ? <RetrievalLab workspace={workspace} />
       : tab === 'observability' ? <ObservabilityPage keycloak={keycloak} />
       : tab === 'evaluation' ? <EvaluationPage keycloak={keycloak} />
       : tab === 'diagnostics' ? <DiagnosticsPage workspace={workspace} />

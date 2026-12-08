@@ -5,6 +5,7 @@ import type { WorkspaceTab, WorkspaceMessages } from '../services/integration';
 import type { Doc, Source, Msg, Conversation, Memory, CharacterProfile, GenerationJob, ZipValidationReport, Artifact } from '../types';
 import type {
     IngestionEngine,
+    ChunkingStrategy,
     ChatEngine,
     GraphExecution,
     LangflowChatResult,
@@ -44,6 +45,7 @@ export function useWorkspaceState() {
     const [file, setFile] = useState<File | null>(null);
     const [ingestionEngine, setIngestionEngine] =
         useState<IngestionEngine>('custom');
+    const [chunkingStrategy, setChunkingStrategy] = useState<ChunkingStrategy>('standard');
     const [uploadFeedback, setUploadFeedback] = useState<{
         kind: 'success' | 'error' | 'info';
         message: string;
@@ -80,6 +82,7 @@ export function useWorkspaceState() {
 
     const [langflowResult, setLangflowResult] =
         useState<LangflowChatResult | null>(null);
+    const [retrievalProfile, setRetrievalProfile] = useState<'standard' | 'advanced' | 'deep'>('standard');
     const [mode, setMode] = useState<'auto' | 'rag' | 'agent' | 'advanced'>('auto');
     const [graphExecution, setGraphExecution] = useState<GraphExecution>({ route: null, nodes: [], error: '' });
     const [toolStatus, setToolStatus] = useState('');
@@ -88,6 +91,6 @@ export function useWorkspaceState() {
     const {setError, setNotice} = messageSetters[tab];
     return { graphExecution, setGraphExecution, docs, setDocs, artifacts, setArtifacts, zipReports, setZipReports, zipValidating, setZipValidating, zipValidationErrors, setZipValidationErrors, artifactPrompt, setArtifactPrompt, artifactFormat, setArtifactFormat, videoDuration, setVideoDuration, artifactBusy, setArtifactBusy, generationJobs, setGenerationJobs, clockNow, setClockNow, artifactStatus, setArtifactStatus, artifactFiles, setArtifactFiles, characters, setCharacters, referencePreset, setReferencePreset, referenceWeights, setReferenceWeights, referenceHandling, setReferenceHandling, presetWeights, roles, characterLock, setCharacterLock, selectedCharacter, setSelectedCharacter, newCharacterName, setNewCharacterName, newCharacterDescription, setNewCharacterDescription, newCharacterImage, setNewCharacterImage, characterBusy, setCharacterBusy, previewArtifactId, setPreviewArtifactId, previewType, setPreviewType, previewSrc, setPreviewSrc, previewText, setPreviewText, previewLoading, setPreviewLoading, previewNote, setPreviewNote, file, setFile, uploadFeedback, setUploadFeedback, chatFiles, setChatFiles, memories, setMemories, memoryMode, setMemoryMode, memoryDraft, setMemoryDraft, memoryFeedback, setMemoryFeedback, query, setQuery, question, setQuestion, results, setResults, conversations, setConversations, activeId, setActiveId, messages, setMessages, busy, setBusy, streamText, setStreamText, streamStatus, setStreamStatus, streamSources, setStreamSources, pendingQuestion, setPendingQuestion, error, setError, notice, setNotice, messageSetters, provider, setProvider, engine, setEngine,
 langflowResult, setLangflowResult,
-mode, setMode, toolStatus, setToolStatus, tab, setTab, ingestionEngine,setIngestionEngine };
+mode, setMode, retrievalProfile, setRetrievalProfile, toolStatus, setToolStatus, tab, setTab, ingestionEngine,setIngestionEngine,chunkingStrategy,setChunkingStrategy };
 }
 export type WorkspaceState = ReturnType<typeof useWorkspaceState>;

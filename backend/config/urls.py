@@ -3,6 +3,7 @@ from core.views import health, me, provider_info
 from core.integration_views import system_readiness
 
 from knowledge.views import documents, document_detail, semantic_search
+from knowledge.comparison_views import retrieval_comparison
 urlpatterns = [
     path('api/health/', health),
     path('api/diagnostics/system-readiness/', system_readiness),
@@ -11,6 +12,7 @@ urlpatterns = [
     path('api/knowledge/documents/', documents),
     path('api/knowledge/documents/<int:pk>/', document_detail),
     path('api/knowledge/search/', semantic_search),
+    path('api/knowledge/retrieval-comparison/', retrieval_comparison),
     
 ]
 

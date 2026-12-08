@@ -1,6 +1,7 @@
 
 import type { Workspace } from '../../hooks/useWorkspace';
-import type { IngestionEngine } from '../../types';
+import type { IngestionEngine, ChunkingStrategy } from '../../types';
+import { effectiveChunking } from '../../services/retrievalComparison';
 
 const FRAMEWORK_CONFIG = {
     custom: {
@@ -37,10 +38,17 @@ export function IngestionPanel({
     const {
         ingestionEngine,
         setIngestionEngine,
+        chunkingStrategy,
+        setChunkingStrategy,
         busy,
     } = workspace;
 
-    const config = FRAMEWORK_CONFIG[ingestionEngine];
+    const strategy = effectiveChunking(ingestionEngine, chunkingStrategy);
+    const config = strategy === 'standard' ? FRAMEWORK_CONFIG[ingestionEngine] : {
+        splitter: strategy === 'semantic' ? 'Semantic boundaries' : 'Parent-child hierarchy',
+        chunkSize: 'Up to 500 characters', overlap: 'None', clean: false,
+        description: strategy === 'semantic' ? 'Embedding similarity at sentence boundaries (additional embedding calls).' : 'Child chunks with parent metadata (up to 2,000 characters).',
+    };
 
     return (
         <div className="ai-pipeline-panel">
@@ -77,6 +85,16 @@ export function IngestionPanel({
                     </select>
                 </label>
             </div>
+
+            <label className="action" style={{marginTop:12}}>
+                Chunking strategy
+                <select value={strategy} disabled={busy || ingestionEngine !== 'custom'} onChange={e=>setChunkingStrategy(e.target.value as ChunkingStrategy)}>
+                    <option value="standard">Standard</option>
+                    <option value="semantic">Semantic</option>
+                    <option value="hierarchical">Hierarchical</option>
+                </select>
+            </label>
+            {ingestionEngine !== 'custom' && <small className="muted">Advanced chunking requires Custom Python ingestion.</small>}
 
             {/* Pipeline configuration */}
             <div

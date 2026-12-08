@@ -88,6 +88,8 @@ def graph_checkpoints(request, pk):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def ask(request):
+    if request.data.get('retrieval_profile', 'standard') != 'standard':
+        return Response({'detail': 'Advanced retrieval requires the streaming chat endpoint.'}, status=400)
     question=request.data.get('question','')
     if not isinstance(question,str) or not (2 <= len(question.strip()) <= 1500):
         return Response({'detail':'Question must contain 2–1500 characters'},status=400)
@@ -268,6 +270,14 @@ def ask_stream(request):
             {'detail': 'Unsupported AI framework'},
             status=400
         )
+    from knowledge.chat_grounding import validate_chat_profile
+    retrieval_profile = request.data.get('retrieval_profile', 'standard')
+    try:
+        validate_chat_profile(retrieval_profile, mode, selected_engine, selected_provider, bool(incoming), question)
+        if retrieval_profile != 'standard' and set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id', 'retrieval_profile'}:
+            raise ValueError('Unsupported advanced retrieval request fields.')
+    except ValueError as exc:
+        return Response({'detail': str(exc)}, status=400)
     if mode == 'advanced':
         from ai_frameworks.langgraph_agent.security import safe_text, safe_owner
         try: safe_owner(owner_sub)
@@ -315,13 +325,54 @@ def ask_stream(request):
                 selected_provider,
                 mode,
             )
-            prior_grounded = _contextual_document_question(question, c) if not chat_files and mode != 'advanced' else None
+            prior_grounded = _contextual_document_question(question, c) if not chat_files and mode != 'advanced' and retrieval_profile == 'standard' else None
             document_followup = prior_grounded is not None
             resolved_question = question
             if document_followup and mode in ('auto', 'rag'):
                 yield _sse('status', {'stage': 'resolving', 'message': 'Resolving document follow-up...'} )
                 resolved_question = rewrite_followup(question, *prior_grounded, selected_provider)
-            if mode == 'advanced':
+            if retrieval_profile != 'standard':
+                from contextlib import closing
+                from knowledge.chat_grounding import prepare_chat, evidence_sufficient, checked_answer, chat_sources, fallback_excerpts
+                from knowledge.grounding import ABSTENTION
+                from knowledge.retrieval import RetrievalError
+                telemetry['route'] = 'knowledge_search'
+                yield _sse('status', {'stage': 'searching', 'message': 'Retrieving grounded evidence...'})
+                try:
+                    result = prepare_chat(question, owner_sub, retrieval_profile)
+                except RetrievalError:
+                    yield _sse('error', {'detail': 'Advanced retrieval failed. Check local embedding configuration and service availability.'})
+                    return
+                registry = result['citation_registry']
+                telemetry['retrieved_chunks'] = len(registry)
+                sources = []
+                answer, model = ABSTENTION, 'retrieval-only'
+                grounding_status = 'insufficient_coverage' if registry else 'no_evidence'
+                if evidence_sufficient(question, registry):
+                    yield _sse('status', {'stage': 'generating', 'message': 'Generating and validating answer before publication...'})
+                    system, payload = result['grounded_prompt'].split('\n', 1)
+                    with closing(stream_with_engine(payload, [], [], provider_override=selected_provider,
+                            system_override=system, engine=selected_engine)) as tokens:
+                        answer, grounding_status = checked_answer(tokens, registry)
+                    if grounding_status == 'literal_match':
+                        _, model = chat_settings(selected_provider)
+                        sources = chat_sources(result, retrieval_profile)
+                    else:
+                        # Rejected model output is never published or persisted.
+                        # Display a labeled extractive evidence preview instead,
+                        # only if the top citation covers all requested terms.
+                        fallback = fallback_excerpts(question, registry)
+                        if fallback != ABSTENTION:
+                            answer = fallback
+                            model = 'retrieved excerpts (not a verified answer)'
+                            sources = [source for source in chat_sources(result, retrieval_profile)
+                                       if source['citation_id'] == registry[0]['citation_id']]
+                            yield _sse('status', {'stage': 'generating', 'message': 'Showing source excerpts; generated answer was not verified.'})
+                stream_log.info('Grounded chat profile=%s validation=%s excerpt_fallback=%s evidence_count=%d',
+                                retrieval_profile, grounding_status, model.startswith('retrieved excerpts'), len(registry))
+                yield _sse('sources', {'sources': sources})
+                yield _sse('token', {'text': answer})
+            elif mode == 'advanced':
                 from contextlib import closing
                 from ai_frameworks.langgraph_agent.advanced.api_adapter import execute_advanced, progress_payload, result_metadata
                 from ai_frameworks.langgraph_agent.advanced.admission import AdvancedBusy
@@ -635,7 +686,7 @@ def ask_stream(request):
                     update_summary(c)
             # Saving chat history must succeed even if memory extraction has a problem.
             try:
-                added_memories = [] if mode == 'advanced' else auto_remember(owner_sub, question, has_attachments=bool(chat_files))
+                added_memories = [] if mode == 'advanced' or retrieval_profile != 'standard' else auto_remember(owner_sub, question, has_attachments=bool(chat_files))
                 if added_memories:
                     yield _sse('memory_saved', {'memories': [{'id': m.pk, 'content': m.content} for m in added_memories]})
             except Exception:

@@ -7,7 +7,9 @@ export type Doc = {
     chunk_count: number;
     embedding_model: string;
     ingestion_engine?: IngestionEngine;
+    chunking_strategy?: ChunkingStrategy;
 };
+export type ChunkingStrategy = 'standard' | 'semantic' | 'hierarchical';
 export type IngestionEngine =
     | 'custom'
     | 'langchain'
@@ -17,8 +19,13 @@ export type Source = {
     filename: string;
     page: number | null;
     chunk_index: number;
-    similarity: number;
+    similarity: number | null;
     excerpt: string;
+    citation_id?: number;
+    rerank_score?: number;
+    retrieval_profile?: 'advanced' | 'deep';
+    source?: Record<string, string | number>;
+    source_spans?: {start: number; end: number}[];
 };
 export type Msg = {
     id: number;
@@ -298,6 +305,7 @@ export type LangflowRagRequest = {
 };
 
 export type LangflowSource = Source & {
+    similarity: number;
     citation: number;
 };
 

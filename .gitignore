@@ -31,3 +31,5 @@ frontend/.integration-test-build/
 *.tar
 *.7z
 *.sqlite
+
+frontend/.retrieval-test-build/

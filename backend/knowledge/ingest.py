@@ -4,6 +4,9 @@ from docx import Document as WordDocument
 from pypdf import PdfReader
 from .embeddings import embed, config
 from .models import KnowledgeChunk
+from .structured_ingestion import extract_structured
+from django.db import transaction
+from .advanced_chunking import STRATEGIES, MAX_UNITS, advanced_chunks, sentence_units
 from ai_frameworks.langchain_splitter import (
     split_text_langchain,
 )
@@ -44,6 +47,7 @@ def split_text(text, size=1000, overlap=160):
 
 
 
+@transaction.atomic
 def ingest_document(doc, binary):
 
     engine = doc.ingestion_engine
@@ -53,12 +57,20 @@ def ingest_document(doc, binary):
             "Unsupported ingestion framework."
         )
 
+    strategy = doc.chunking_strategy
+    if strategy not in STRATEGIES or (strategy != "standard" and engine != "custom"):
+        raise ValueError("Unsupported chunking strategy for ingestion framework")
     parts = []
-
-    for page, text in extract(
-        doc.filename,
-        binary,
-    ):
+    suffix = Path(doc.filename).suffix.lower()
+    structured = suffix in (".csv", ".xlsx") or (strategy != "standard" and suffix in (".pdf", ".docx"))
+    pages = extract_structured(doc.filename, binary) if structured else [(page, text, {}) for page, text in extract(doc.filename, binary)]
+    if strategy != "standard":
+        planned = [(page, text, source, sentence_units(text)) for page, text, source in pages]
+        if sum(len(spans) for _, _, _, spans in planned) > MAX_UNITS:
+            raise ValueError("Advanced chunking unit limit exceeded")
+        for page, text, source, spans in planned:
+            parts.extend((page, chunk, {**metadata, **source}) for chunk, metadata in advanced_chunks(text, strategy, embed, spans=spans))
+    for page, text, source in (pages if strategy == "standard" else []):
 
         if engine == "langchain":
             chunks = split_text_langchain(text)
@@ -70,7 +82,7 @@ def ingest_document(doc, binary):
             chunks = split_text(text)
 
         for chunk in chunks:
-            parts.append((page, chunk))
+            parts.append((page, chunk, source))
 
     if not parts:
         raise ValueError(
@@ -98,9 +110,11 @@ def ingest_document(doc, binary):
         ]
 
         vectors = embed([
-            text for _, text in batch
+            text for _, text, _ in batch
         ])
 
+        if len(vectors) != len(batch):
+            raise ValueError("Unexpected embedding count")
         KnowledgeChunk.objects.bulk_create([
             KnowledgeChunk(
                 document=doc,
@@ -108,9 +122,10 @@ def ingest_document(doc, binary):
                 page=page,
                 text=text,
                 embedding=vector,
+                chunk_metadata=metadata,
             )
 
-            for i, ((page, text), vector)
+            for i, ((page, text, metadata), vector)
             in enumerate(zip(batch, vectors))
         ])
 

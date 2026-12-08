@@ -114,3 +114,13 @@ test('updating a message is immutable and a no-op retains identity',()=>{
   assert.equal(updateWorkspaceMessage(before,'chat','error','B').chat.error,'B');
   assert.equal(before.chat.error,'A');
 });
+
+test('grounded retrieval is opt-in and rejects incompatible routes',()=>{
+  const {retrievalProfileError}=require('../.integration-test-build/integration.js');
+  for(const engine of ['custom','langchain','llamaindex']) for(const profile of ['advanced','deep']) assert.equal(retrievalProfileError(profile,engine,'rag','ollama',0),null);
+  for(const engine of ['langgraph','langflow']) assert.ok(retrievalProfileError('deep',engine,'rag','ollama',0));
+  assert.ok(retrievalProfileError('deep','custom','auto','ollama',0));
+  assert.ok(retrievalProfileError('deep','custom','rag','openai',0));
+  assert.ok(retrievalProfileError('deep','custom','rag','ollama',1));
+  assert.equal(retrievalProfileError('standard','langgraph','advanced','ollama',0),null);
+});

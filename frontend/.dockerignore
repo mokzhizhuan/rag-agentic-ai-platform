@@ -21,3 +21,5 @@ secrets/
 **/*.key
 **/*.bak*
 **/*.backup*
+
+.retrieval-test-build/

@@ -12,6 +12,7 @@ class KnowledgeDocument(models.Model):
     embedding_provider = models.CharField(max_length=20, blank=True)
     embedding_model = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    chunking_strategy = models.CharField(max_length=20, default="standard")
     ingestion_engine = models.CharField(
         max_length=20,
         choices=[
@@ -28,6 +29,7 @@ class KnowledgeChunk(models.Model):
     index = models.PositiveIntegerField()
     page = models.PositiveIntegerField(null=True, blank=True)
     text = models.TextField()
+    chunk_metadata = models.JSONField(default=dict, blank=True)
     embedding = VectorField()  # variable dimensions: provider models may differ
     class Meta:
         constraints = [models.UniqueConstraint(fields=['document','index'], name='unique_document_chunk')]

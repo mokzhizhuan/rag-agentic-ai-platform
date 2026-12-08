@@ -1,0 +1,115 @@
+.retrieval-lab { min-width:0; overflow-wrap:anywhere; background:var(--rag-bg); border-color:var(--rag-border); }
+.retrieval-lab fieldset { border:1px solid #475569; border-radius:8px; padding:16px; min-width:0; margin:16px 0; }
+.retrieval-lab legend { padding:0 8px; font-weight:600; }
+.retrieval-lab .retrieval-field { display:flex; flex-direction:column; gap:6px; margin:12px 0; min-width:0; }
+.retrieval-lab input:not([type=checkbox]), .retrieval-lab textarea, .retrieval-lab select { width:100%; min-width:0; padding:9px; font:inherit; border:1px solid #64748b; border-radius:6px; background:#0f172a; color:#e2e8f0; }
+.retrieval-lab textarea { resize:vertical; }
+.retrieval-profiles,.retrieval-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:12px; }
+.retrieval-profiles label { border:1px solid #475569; padding:12px; border-radius:7px; }
+.retrieval-profiles small { display:block; opacity:.8; margin-top:5px; }
+.retrieval-check { display:flex; align-items:center; gap:8px; margin:12px 0; }
+.retrieval-lab fieldset > button[type=submit] { margin-top:16px; }
+.retrieval-results { margin-top:24px; }
+.retrieval-table { overflow-x:auto; }
+.retrieval-table table { border-collapse:collapse; width:100%; min-width:420px; }
+.retrieval-table th,.retrieval-table td { text-align:left; padding:10px; border-bottom:1px solid #475569; }
+.retrieval-bar { display:grid; grid-template-columns:80px 1fr auto; align-items:center; gap:12px; margin:10px 0; }
+.retrieval-bar > div { background:#334155; border-radius:4px; height:14px; overflow:hidden; }
+.retrieval-bar i { display:block; height:100%; background:#60a5fa; }
+.retrieval-evidence pre { background:#0b1220; color:#e2e8f0; max-height:300px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+
+/* Phase 12.12A — scoped dark-theme contrast and layout. */
+main.rag-shell > section.retrieval-lab {
+    --lab-text: #f1f5f9;
+    --lab-muted: #bac9dd;
+    --lab-border: #52627a;
+    --lab-panel: #152033;
+    --lab-input: #1e2c42;
+    background: #111a2a;
+    color: var(--lab-text);
+    border-color: #36465e;
+    line-height: 1.5;
+    font-size: 15px;
+    color-scheme: dark;
+}
+/* Override the legacy white-page title rules, which use !important. */
+main.rag-shell > section.retrieval-lab > h2 {
+    color: #f8fafc !important;
+    font-size: clamp(24px, 2vw, 30px);
+    margin: 0 0 8px;
+}
+main.rag-shell > section.retrieval-lab > p.muted {
+    color: var(--lab-muted) !important;
+    font-size: 14px;
+    margin: 0 0 20px;
+}
+main.rag-shell .retrieval-lab .muted,
+main.rag-shell .retrieval-lab small { color: var(--lab-muted); opacity: 1; font-size: 13px; }
+main.rag-shell .retrieval-lab h3,
+main.rag-shell .retrieval-lab h4 { color: #f8fafc; font-size: 18px; margin: 16px 0 10px; }
+main.rag-shell .retrieval-lab fieldset {
+    background: var(--lab-panel);
+    border: 1px solid var(--lab-border);
+    border-radius: 12px;
+    padding: clamp(14px, 2vw, 24px);
+}
+main.rag-shell .retrieval-lab legend { color: #f8fafc; font-size: 17px; font-weight: 700; }
+main.rag-shell .retrieval-lab .retrieval-field { font-weight: 600; gap: 8px; margin: 14px 0; }
+main.rag-shell .retrieval-lab input:not([type=checkbox]),
+main.rag-shell .retrieval-lab textarea,
+main.rag-shell .retrieval-lab select {
+    background: var(--lab-input);
+    color: var(--lab-text);
+    border: 1px solid #71839d;
+    border-radius: 8px;
+    padding: 10px 12px;
+    min-height: 42px;
+    font-weight: 400;
+}
+main.rag-shell .retrieval-lab textarea::placeholder { color: #aebed4; opacity: 1; }
+main.rag-shell .retrieval-lab input[type=checkbox] { accent-color: #818cf8; width: 17px; height: 17px; flex-shrink: 0; vertical-align: middle; }
+main.rag-shell .retrieval-lab .retrieval-profiles label {
+    background: #1b2940;
+    border: 1px solid #52627a;
+    border-radius: 10px;
+    padding: 14px;
+    cursor: pointer;
+    font-weight: 700;
+}
+main.rag-shell .retrieval-lab .retrieval-profiles label:has(input:checked) { border-color: #a5b4fc; background: #24334e; }
+main.rag-shell .retrieval-lab .retrieval-profiles small { font-weight: 400; padding-left: 26px; }
+main.rag-shell .retrieval-lab .retrieval-grid { align-items: center; gap: 14px; }
+main.rag-shell .retrieval-lab details {
+    background: #1a2639;
+    border: 1px solid var(--lab-border);
+    border-radius: 9px;
+    margin-top: 12px;
+    padding: 14px 16px;
+}
+main.rag-shell .retrieval-lab summary { color: #f1f5f9; font-weight: 650; overflow-wrap: anywhere; }
+main.rag-shell .retrieval-lab details[open] > summary { margin-bottom: 12px; color: #c7d2fe; }
+main.rag-shell > section.retrieval-lab button[type=submit]:not(.selected):not(.chat-link):not(.delete-small) {
+    background: #4338ca;
+    color: #fff;
+    border: 1px solid #a5b4fc;
+    padding: 12px 20px;
+    min-height: 44px;
+    font-size: 15px;
+}
+main.rag-shell > section.retrieval-lab button[type=submit]:not(.selected):not(.chat-link):not(.delete-small):hover:not(:disabled) { background: #4f46e5; }
+main.rag-shell .retrieval-lab :is(input,select,textarea,button,summary):focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
+main.rag-shell .retrieval-lab .retrieval-results { background: var(--lab-panel); border: 1px solid var(--lab-border); border-radius: 12px; padding: clamp(14px, 2vw, 24px); }
+main.rag-shell .retrieval-lab .retrieval-table { border: 1px solid var(--lab-border); border-radius: 8px; }
+main.rag-shell .retrieval-lab .retrieval-table thead { background: #263650; color: #f8fafc; }
+main.rag-shell .retrieval-lab .retrieval-table tbody tr:nth-child(even) { background: #1b2940; }
+main.rag-shell .retrieval-lab .retrieval-table th,
+main.rag-shell .retrieval-lab .retrieval-table td { border-color: #43536c; padding: 12px; }
+main.rag-shell .retrieval-lab .retrieval-evidence { background: #111b2c; border-color: var(--lab-border); margin-top: 18px; }
+main.rag-shell .retrieval-lab .retrieval-evidence pre { padding: 14px; border: 1px solid #43536c; line-height: 1.6; }
+main.rag-shell .retrieval-lab .error { color: #fecaca; background: #451e2b; border: 1px solid #b75b6d; padding: 12px; border-radius: 8px; }
+main.rag-shell .retrieval-lab p[role=status] { color: #bfdbfe; }
+@media (max-width: 760px) {
+    main.rag-shell .retrieval-lab .retrieval-profiles,
+    main.rag-shell .retrieval-lab .retrieval-grid { grid-template-columns: 1fr; }
+    main.rag-shell .retrieval-lab .retrieval-bar { grid-template-columns: 72px minmax(0,1fr) auto; gap: 8px; }
+}

@@ -11,7 +11,7 @@ from .embeddings import embed, config
 from .ingest import ingest_document
 
 log=logging.getLogger(__name__)
-ALLOWED={'.pdf','.docx','.txt','.md'}
+ALLOWED={'.pdf','.docx','.txt','.md','.csv','.xlsx'}
 MAX_UPLOAD=10*1024*1024
 
 
@@ -26,6 +26,7 @@ def serialize(d):
         'embedding_provider': d.embedding_provider,
         'embedding_model': d.embedding_model,
         'ingestion_engine': d.ingestion_engine,
+        'chunking_strategy': d.chunking_strategy,
         'created_at': d.created_at.isoformat(),
     }
 
@@ -40,12 +41,20 @@ def _validate_uploaded_binary(filename, binary):
     extension = Path(filename).suffix.lower()
     if not binary:
         return 'The uploaded file is empty.'
-    if extension == '.pdf':
+    if extension in ('.csv', '.xlsx'):
+        try:
+            from .structured_ingestion import extract_structured
+            extract_structured(filename, binary)
+        except Exception:
+            return 'Invalid, empty or oversized spreadsheet document.'
+    elif extension == '.pdf':
         if not binary.startswith(b'%PDF-'):
             return 'Invalid PDF: the file is not a PDF document.'
         try:
             from pypdf import PdfReader
             reader = PdfReader(BytesIO(binary), strict=False)
+            if reader.is_encrypted or len(reader.pages) > 500:
+                return 'Encrypted PDF or page limit exceeded.'
             if not reader.pages:
                 return 'Invalid PDF: no pages were found.'
             # Check that the PDF page tree is readable before storing the file.
@@ -138,6 +147,10 @@ def documents(request):
             status=400
         )
 
+    strategy = request.data.get("chunking_strategy", "standard")
+    if strategy not in ("standard", "semantic", "hierarchical") or (strategy != "standard" and ingestion_engine != "custom"):
+        return Response({"detail": "Unsupported chunking strategy for ingestion framework"}, status=400)
+
     # SECTION 3 - Validate uploaded file
     upload = request.FILES.get('file')
 
@@ -151,7 +164,7 @@ def documents(request):
 
     if Path(filename).suffix.lower() not in ALLOWED:
         return Response(
-            {'detail': 'Allowed: PDF, DOCX, TXT, MD'},
+            {'detail': 'Allowed: PDF, DOCX, TXT, MD, CSV, XLSX'},
             status=400
         )
 
@@ -198,6 +211,7 @@ def documents(request):
         filename=filename,
         byte_size=len(binary),
         ingestion_engine=ingestion_engine,
+        chunking_strategy=strategy,
     )
 
     from django.core.files.base import ContentFile

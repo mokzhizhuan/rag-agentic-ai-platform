@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
 import { API, askLangflowRag } from '../services/api';
-import { agentHttpError, chatSelectionError } from '../services/integration';
+import { agentHttpError, chatSelectionError, retrievalProfileError } from '../services/integration';
 import type Keycloak from 'keycloak-js';
 import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
@@ -17,6 +17,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         memoryDraft, 
         mode, 
         provider, 
+        retrievalProfile,
         question, 
         setGraphExecution,
         setLangflowResult,
@@ -77,7 +78,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
     async function send() {
 
         if (activeRequest.current || busy) return;
-        const selectionError = chatSelectionError(engine, mode, chatFiles.length);
+        const selectionError = chatSelectionError(engine, mode, chatFiles.length) || retrievalProfileError(retrievalProfile, engine, mode, provider, chatFiles.length);
         if (selectionError) { setError(selectionError); return; }
         if (engine === 'langflow') {
 
@@ -123,6 +124,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             form.append('provider', effectiveProvider);
             form.append('mode', mode);
             form.append('engine', engine);
+            if (retrievalProfile !== 'standard') form.append('retrieval_profile', retrievalProfile);
             if (activeId !== null)
                 form.append('conversation_id', String(activeId));
             requestFiles.forEach(f => form.append('files', f));

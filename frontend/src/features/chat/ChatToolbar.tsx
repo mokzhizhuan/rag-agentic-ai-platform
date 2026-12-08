@@ -14,6 +14,7 @@ export function ChatToolbar({
         mode,
         provider,
         chatFiles,
+        retrievalProfile, setRetrievalProfile,
         setEngine,
         setMode,
         setProvider,
@@ -34,6 +35,7 @@ export function ChatToolbar({
             return;
         }
 
+        setRetrievalProfile('standard');
         setEngine(next);
         setError('');
 
@@ -69,11 +71,10 @@ export function ChatToolbar({
                 <select
                     value={localOnly ? 'ollama' : provider}
                     disabled={busy || localOnly}
-                    onChange={e =>
-                        setProvider(
-                            e.target.value as 'ollama' | 'openai'
-                        )
-                    }
+                    onChange={e => {
+                        setRetrievalProfile('standard');
+                        setProvider(e.target.value as 'ollama' | 'openai');
+                    }}
                 >
                     <option value="ollama">
                         Ollama &middot; Local
@@ -135,6 +136,7 @@ export function ChatToolbar({
                         }
                         if (next === 'advanced') setProvider('ollama');
                         setError('');
+                        setRetrievalProfile('standard');
                         setMode(next);
                     }}
                 >
@@ -159,6 +161,16 @@ export function ChatToolbar({
                 </select>
             </label>
 
+            <label>
+                Retrieval profile
+                <select value={retrievalProfile} disabled={busy}
+                    onChange={e => setRetrievalProfile(e.target.value as typeof retrievalProfile)}>
+                    <option value="standard">Standard (existing)</option>
+                    <option value="advanced" disabled={mode !== 'rag' || provider !== 'ollama' || !!chatFiles.length || !['custom','langchain','llamaindex'].includes(engine)}>Advanced (grounded)</option>
+                    <option value="deep" disabled={mode !== 'rag' || provider !== 'ollama' || !!chatFiles.length || !['custom','langchain','llamaindex'].includes(engine)}>Deep (grounded)</option>
+                </select>
+            </label>
+            {retrievalProfile !== 'standard' && <small className="muted">Owner-wide indexed documents only. Standalone questions; answer buffered until literal validation. Select Standard for attachments or other modes.</small>}
             {isLlamaIndex && (
                 <small className="muted">
                     LlamaIndex currently supports

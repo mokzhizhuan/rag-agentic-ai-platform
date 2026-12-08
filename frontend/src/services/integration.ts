@@ -37,6 +37,12 @@ export function chatSelectionError(engine: string, mode: string, files: number):
     return null;
 }
 
+export function retrievalProfileError(profile: string, engine: string, mode: string, provider: string, files: number): string | null {
+    if (!['standard','advanced','deep'].includes(profile)) return 'Unsupported retrieval profile.';
+    if (profile !== 'standard' && (mode !== 'rag' || !['custom','langchain','llamaindex'].includes(engine) || provider !== 'ollama' || files > 0)) return 'Advanced retrieval requires RAG mode, local Ollama, a supported framework and no attachments.';
+    return null;
+}
+
 /** Invalidate pending polling responses before a user mutation or selection. */
 export class PollRevision {
     private version = 0;
@@ -84,8 +90,8 @@ export function agentRetrievalText(event: AgentCounters): string {
     return parts.join(' · ');
 }
 
-export type WorkspaceTab = 'chat' | 'documents' | 'create' | 'diagnostics' | 'benchmarks' | 'observability' | 'evaluation';
-export const workspaceTabs: readonly WorkspaceTab[] = ['chat','documents','create','diagnostics','benchmarks','observability','evaluation'];
+export type WorkspaceTab = 'chat' | 'documents' | 'create' | 'diagnostics' | 'benchmarks' | 'observability' | 'evaluation' | 'retrieval';
+export const workspaceTabs: readonly WorkspaceTab[] = ['chat','documents','create','diagnostics','benchmarks','observability','evaluation','retrieval'];
 export type WorkspaceMessage = { error: string; notice: string };
 export type WorkspaceMessages = Partial<Record<WorkspaceTab, WorkspaceMessage>>;
 const emptyMessage: WorkspaceMessage = {error:'',notice:''};

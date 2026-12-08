@@ -32,7 +32,7 @@ export function KnowledgePage({
                 <h3>Upload knowledge document</h3>
 
                 <p className="muted">
-                    Text-based PDF, DOCX, TXT or Markdown • max 10 MB
+                    Text-based PDF, DOCX, TXT, Markdown, CSV or XLSX • max 10 MB
                 </p>
 
                 <IngestionPanel workspace={workspace} />
@@ -41,7 +41,7 @@ export function KnowledgePage({
                     <input
                         id="doc-file"
                         type="file"
-                        accept=".pdf,.docx,.txt,.md"
+                        accept=".pdf,.docx,.txt,.md,.csv,.xlsx"
                         onChange={e => {
                             setFile(e.target.files?.[0] ?? null);
                             setUploadFeedback(null);
@@ -145,7 +145,7 @@ export function KnowledgePage({
                                             : d.ingestion_engine === 'custom'
                                                 ? 'Custom Python'
                                                 : 'Unknown'
-                                }
+                                } · Chunking: {d.chunking_strategy ?? 'standard'}
                             </p>
 
                             {/* Indexing error */}

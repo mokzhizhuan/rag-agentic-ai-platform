@@ -1,0 +1,11 @@
+{
+  "document_ids": [9, 8],
+  "settings": {"top_k": 8, "adaptive": true, "score_gap": 0.15, "max_chars": 12000},
+  "cases": [
+    {"id": "atlas-auth", "question": "Which authentication service does Project Atlas use?", "relevant_chunk_ids": [45]},
+    {"id": "atlas-database", "question": "Which database does Project Atlas use?", "relevant_chunk_ids": [45]},
+    {"id": "atlas-multi-question", "question": "Which database does Project Atlas use? What is the standard order quantity for Project Atlas?", "relevant_chunk_ids": [45]},
+    {"id": "attachment-auth", "question": "Which authentication service does Phase 11 Attachment Regression use?", "relevant_chunk_ids": [44]},
+    {"id": "unanswerable", "question": "What is Project Atlas's cloud hosting region?", "relevant_chunk_ids": []}
+  ]
+}
