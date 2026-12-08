@@ -426,3 +426,147 @@ class MCPDatabaseTests(TransactionTestCase):
         self.assertEqual(AgentRun.objects.count(),0)
         self.assertNotIn(A,out.getvalue()); self.assertNotIn('120 Singapore dollars',out.getvalue())
         self.assertNotIn('Project Atlas equipment cost per unit',out.getvalue())
+
+    def test_system_all_seven_fixtures_authenticated_end_to_end(self):
+        """Run the actual versioned scorer against seven API-created MCP runs."""
+        from rest_framework.test import APIClient
+        from core.authentication import TokenUser
+        from ai_frameworks.observability.agent_evaluation import CASES
+        from ai_frameworks.observability.models import Execution
+        from chat.models import Conversation
+        KnowledgeChunk.objects.filter(document=self.a).update(text=(
+            'Project Atlas uses PostgreSQL as its database. The authentication service is Keycloak. '
+            'Each equipment unit costs 120 SGD.'))
+        api=APIClient();api.force_authenticate(user=TokenUser({'sub':A}))
+        foreign=APIClient();foreign.force_authenticate(user=TokenUser({'sub':B}))
+        base='/api/chat/agent-runs/'
+        evaluation='/api/observability/agent-evaluation/'
+        with patch.dict(os.environ,{'RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':str(uuid4())}):
+            for case,objective,policy,_ in CASES:
+                with self.subTest(case=case):
+                    payload=dict(objective=objective,request_id=str(uuid4()),mode='multi',approval_policy=policy)
+                    created=api.post(base,payload,format='json')
+                    self.assertEqual(created.status_code,202,created.data)
+                    run_id=created.data['id'];url=base+run_id+'/'
+                    # Refresh and idempotent submission cannot create a second run.
+                    self.assertEqual(api.post(base,payload,format='json').data['id'],run_id)
+                    self.assertEqual(foreign.get(url).status_code,404)
+                    self.assertTrue(process_one())
+                    current=api.get(url).data
+                    decisions=0
+                    while current['status']=='awaiting_approval':
+                        decisions+=1;self.assertLessEqual(decisions,4)
+                        approval=current['approval'];self.assertEqual(approval['status'],'pending')
+                        decision='reject' if case=='manual-reject' or (case=='refinement-reject' and decisions==2) else 'approve'
+                        action=url+'approvals/'+approval['id']+'/'
+                        self.assertEqual(foreign.post(action,{'decision':decision},format='json').status_code,404)
+                        self.assertEqual(api.post(action,{'decision':decision},format='json').status_code,200)
+                        if decision=='approve': self.assertTrue(process_one())
+                        current=api.get(url).data
+                    self.assertEqual(current['status'],'failed' if case in ('manual-reject','refinement-reject') else 'completed',current)
+                    self.assertEqual(current['error_code'],'approval_rejected' if case in ('manual-reject','refinement-reject') else '')
+                    if case in ('manual-reject','refinement-reject'):
+                        self.assertEqual(current['answer'],'');self.assertEqual(current['sources'],[])
+                    self.assertTrue(all(s['document_id']==self.a.pk for s in current['sources']))
+                    result=api.get(evaluation).data
+                    row=next(c for c in result['cases'] if c['case']==case)
+                    self.assertEqual(row['run_id'],run_id);self.assertEqual(row['status'],'pass',row['checks'])
+        result=api.get(evaluation).data
+        self.assertEqual((result['passed'],result['failed'],result['scored']),(7,0,7))
+        self.assertEqual(result['pass_rate'],1.0)
+        self.assertEqual(foreign.get(evaluation).data['scored'],0)
+        self.assertEqual(AgentRun.objects.count(),7)
+        self.assertEqual(Execution.objects.filter(owner_sub=A).count(),7)
+        self.assertFalse(Conversation.objects.exists())
+        self.assertFalse(process_one())
+
+    def test_system_five_framework_rag_api_routes(self):
+        """Same owner/corpus through all five APIs; real SQL and graph, synthetic inference."""
+        from contextlib import ExitStack
+        from psycopg.conninfo import conninfo_to_dict
+        from rest_framework.test import APIClient
+        from core.authentication import TokenUser
+        from ai_frameworks.langgraph_agent.persistence.checkpointer import get_checkpoint_conninfo, setup_checkpoints
+        from ai_frameworks.langgraph_agent.persistence.checkpoints import delete_checkpoints
+        from ai_frameworks.langgraph_agent.persistence.threads import build_thread_id
+        from ai_frameworks.observability.models import Execution
+        from chat.models import Conversation
+        # Checkpointer DDL must never touch the application database.
+        self.assertEqual(conninfo_to_dict(get_checkpoint_conninfo())['dbname'],connection.settings_dict['NAME'])
+        setup_checkpoints()
+        KnowledgeChunk.objects.filter(document=self.a).update(text='Project Atlas uses PostgreSQL as its database.')
+        api=APIClient();api.force_authenticate(user=TokenUser({'sub':A}))
+        other=APIClient();other.force_authenticate(user=TokenUser({'sub':B}))
+        question='Which database does Project Atlas use?'
+        answer='PostgreSQL [1].'
+        def generate(*args,**kwargs):
+            passages=kwargs['passages'] if 'passages' in kwargs else args[1]
+            self.assertEqual([p['document_id'] for p in passages],[self.a.pk])
+            self.assertNotIn('999',repr(passages))
+            return iter([answer])
+        def langflow_generate(text):
+            payload=json.loads(text)
+            self.assertEqual(set(payload),{'question','source_passages'})
+            self.assertEqual(payload['source_passages'],[{'citation':1,'text':'Project Atlas uses PostgreSQL as its database.'}])
+            return {'answer':answer}
+        with ExitStack() as stack:
+            # Only inference is mocked; each real retrieval adapter applies current owner scope.
+            for target,vector in [('chat.views.embed',[[1.0,0.0,0.0]]),('knowledge.retrieval.embed',[[1.0,0.0,0.0]]),
+                                  ('ai_frameworks.langchain_rag.embed_query',[1.0,0.0,0.0]),('ai_frameworks.llamaindex_rag.embed_query',[1.0,0.0,0.0])]:
+                stack.enter_context(patch(target,return_value=vector))
+            generators={}
+            for engine,target in [('custom','ai_frameworks.engine.custom_stream_generate'),('langchain','ai_frameworks.engine.stream_with_chain'),
+                                  ('langgraph','ai_frameworks.langgraph_agent.nodes.stream_with_chain'),('llamaindex','ai_frameworks.engine.stream_with_llamaindex')]:
+                generators[engine]=stack.enter_context(patch(target,side_effect=generate))
+            stack.enter_context(patch.dict(os.environ,{'LANGFLOW_ENABLED':'true','LANGFLOW_RAG_API_ENABLED':'true'}))
+            stack.enter_context(patch('ai_frameworks.langflow.rag.get_langflow_config'))
+            flow=stack.enter_context(patch('ai_frameworks.langflow.rag.run_langflow_rag',side_effect=langflow_generate))
+            for engine in ('custom','langchain','langgraph','llamaindex'):
+                with self.subTest(engine=engine):
+                    result=api.post('/api/chat/ask-stream/',{'question':question,'engine':engine,'mode':'rag','provider':'ollama'},format='json',HTTP_ACCEPT='text/event-stream')
+                    self.assertEqual(result.status_code,200);self.assertTrue(result.streaming)
+                    try: frames=b''.join(result.streaming_content).decode('utf-8')
+                    finally: result.close()
+                    self.assertIn('event: done',frames,frames);self.assertNotIn('event: error',frames)
+                    done=next(json.loads(f.splitlines()[1][6:]) for f in frames.split('\n\n') if f.startswith('event: done\n'))
+                    self.assertEqual(done['assistant_message']['content'],answer)
+                    self.assertEqual([p['document_id'] for p in done['assistant_message']['sources']],[self.a.pk])
+                    cid=done['conversation']['id'];self.assertEqual(other.get(f'/api/chat/conversations/{cid}/').status_code,404)
+                    if engine=='langgraph':
+                        self.addCleanup(delete_checkpoints,build_thread_id(A,cid))
+                        checkpoint=api.get(f'/api/chat/conversations/{cid}/checkpoints/')
+                        self.assertEqual(checkpoint.status_code,200)
+                        self.assertGreater(checkpoint.data['checkpoint_count'],0)
+                        self.assertNotIn(question,repr(checkpoint.data));self.assertNotIn(answer,repr(checkpoint.data))
+                    generators[engine].assert_called_once()
+            result=api.post('/api/langflow/rag/',{'question':question},format='json')
+            self.assertEqual(result.status_code,200,result.data);self.assertEqual(result.data['answer'],answer)
+            self.assertEqual([p['document_id'] for p in result.data['sources']],[self.a.pk]);flow.assert_called_once()
+        # Langflow remains temporary; four streaming routes save conversations.
+        self.assertEqual(Conversation.objects.filter(owner_sub=A).count(),4)
+        self.assertEqual(AgentRun.objects.count(),0)
+        rows=list(Execution.objects.filter(owner_sub=A).values_list('metadata',flat=True))
+        self.assertEqual(len(rows),5);self.assertEqual({m['engine'] for m in rows},{'custom','langchain','langgraph','llamaindex','langflow'})
+        self.assertTrue(all(m['status']=='success' for m in rows));self.assertNotIn(question,repr(rows));self.assertNotIn(answer,repr(rows))
+
+    def test_system_manual_pause_refresh_cancel_and_no_replay(self):
+        """New API client after pause observes the same approval; cancellation closes it."""
+        from rest_framework.test import APIClient
+        from core.authentication import TokenUser
+        from ai_frameworks.observability.agent_views import snapshot
+        api=APIClient();api.force_authenticate(user=TokenUser({'sub':A}))
+        payload={'objective':'Calculate 63 * 12.','request_id':str(uuid4()),'mode':'multi','approval_policy':'manual'}
+        created=api.post('/api/chat/agent-runs/',payload,format='json')
+        self.assertEqual(created.status_code,202)
+        run_id=created.data['id'];url='/api/chat/agent-runs/'+run_id+'/'
+        self.assertTrue(process_one())
+        refreshed=APIClient();refreshed.force_authenticate(user=TokenUser({'sub':A}))
+        pending=refreshed.get(url).data;self.assertEqual(pending['status'],'awaiting_approval')
+        approval=pending['approval'];self.assertEqual(approval['arguments'],{'expression':'63 * 12'})
+        self.assertFalse(process_one())
+        cancelled=refreshed.post(url+'cancel/',{},format='json')
+        self.assertEqual(cancelled.status_code,200);self.assertEqual(cancelled.data['status'],'cancelled')
+        replay=refreshed.post(url+'approvals/'+approval['id']+'/',{'decision':'approve'},format='json')
+        self.assertNotEqual(replay.status_code,200);self.assertFalse(process_one())
+        row=snapshot(A)[0][1];self.assertEqual(row['status'],'cancelled');self.assertEqual(row['tools'],[])
+        self.assertEqual(row['approvals'][0]['status'],'cancelled');self.assertFalse(row['approvals'][0]['consumed'])

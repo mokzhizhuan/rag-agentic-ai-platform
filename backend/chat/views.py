@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from time import perf_counter
 from ai_frameworks.observability.recorder import record
@@ -10,7 +11,12 @@ class EventStreamRenderer(BaseRenderer):
     format = 'event-stream'
     charset = 'utf-8'
     def render(self, data, accepted_media_type=None, renderer_context=None):
-        return data
+        # Successful requests return StreamingHttpResponse and bypass this
+        # renderer. DRF validation/authentication failures must be JSON, not
+        # an iterable of dictionary keys masquerading as an SSE response.
+        if renderer_context and renderer_context.get('response') is not None:
+            renderer_context['response']['Content-Type'] = 'application/json'
+        return JSONRenderer().render(data, accepted_media_type, renderer_context)
 from ai_frameworks.langgraph_agent.streaming import stream_graph_events
 from ai_frameworks.langgraph_agent.persistence.checkpoints import (
     locked_thread, delete_checkpoints, inspect_checkpoints, ThreadBusy,
@@ -216,6 +222,8 @@ def _sse(event, payload):
 @renderer_classes([EventStreamRenderer, JSONRenderer])
 @permission_classes([IsAuthenticated])
 def ask_stream(request):
+    if not isinstance(request.data, Mapping):
+        return Response({'detail': 'Invalid request body.'}, status=400)
     question = request.data.get('question', '')
     owner_sub = request.user.sub
     incoming = request.FILES.getlist('files')

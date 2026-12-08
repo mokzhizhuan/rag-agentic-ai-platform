@@ -1,0 +1,65 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {agentHttpError,chatSelectionError,PollRevision,fixtureActions}=require('../.integration-test-build/integration.js');
+
+test('durable and advanced objective failures share a safe message',()=>{
+  const expected='400: Invalid agent request. Check the objective and remove sensitive information.';
+  assert.equal(agentHttpError(400,{detail:'Invalid request.'}),expected);
+  assert.equal(agentHttpError(400,{detail:'Invalid advanced agent objective.'}),expected);
+  assert.equal(agentHttpError(400,{}),expected);
+});
+test('unknown bodies and inherited properties cannot echo credentials',()=>{
+  for(const body of [{detail:'sk-proj-'+ 'x'.repeat(40)},{detail:{private:'secret'}},['private'],null,{detail:'constructor'},{detail:'__proto__'}]){
+    assert.equal(agentHttpError(400,body),'400: Invalid agent request. Check the objective and remove sensitive information.');
+  }
+});
+test('authentication and server failure fallback messages',()=>{
+  assert.match(agentHttpError(401,{}),/Sign in again/);
+  assert.match(agentHttpError(403,{}),/access denied/);
+  assert.match(agentHttpError(404,{}),/not found/);
+  assert.match(agentHttpError(409,{}),/Refresh/);
+  assert.match(agentHttpError(429,{}),/limit reached/);
+  assert.equal(agentHttpError(500,{detail:'private database error'}),'500: Agent request failed. Check service availability.');
+});
+test('specific safe errors remain actionable',()=>{
+  assert.match(agentHttpError(409,{detail:'Active run cannot be deleted.'}),/Cancel or finish/);
+  assert.match(agentHttpError(429,{detail:'Agent queue full.'}),/Agent queue full/);
+});
+test('all five standard RAG routes accepted',()=>{
+  for(const engine of ['custom','langchain','langgraph','llamaindex','langflow'])assert.equal(chatSelectionError(engine,'rag',0),null);
+});
+test('advanced mode only accepts LangGraph without attachments',()=>{
+  for(const engine of ['custom','langchain','llamaindex','langflow'])assert.match(chatSelectionError(engine,'advanced',0),/requires LangGraph/);
+  assert.equal(chatSelectionError('langgraph','advanced',0),null);
+  assert.match(chatSelectionError('langgraph','advanced',1),/no attachments/);
+});
+test('Langflow cannot silently switch modes or use direct attachments',()=>{
+  for(const mode of ['auto','agent'])assert.match(chatSelectionError('langflow',mode,0),/Standard RAG/);
+  assert.match(chatSelectionError('langflow','rag',1),/indexed Knowledge Base/);
+});
+test('standard modes and attachment behavior retained for other engines',()=>{
+  for(const engine of ['custom','langchain','langgraph','llamaindex'])for(const mode of ['auto','rag','agent'])assert.equal(chatSelectionError(engine,mode,1),null);
+});
+test('unknown selection rejected',()=>{
+  assert.match(chatSelectionError('unknown','rag',0),/Unsupported/);
+  assert.match(chatSelectionError('custom','unknown',0),/Unsupported/);
+});
+test('pending poll cannot overwrite a completed mutation',async()=>{
+  const revision=new PollRevision();let release;
+  const pending=new Promise(resolve=>{release=resolve;});
+  let visible='awaiting_approval';
+  const captured=revision.capture();
+  const poll=pending.then(value=>{if(revision.isCurrent(captured))visible=value;});
+  revision.invalidate();visible='failed';release('awaiting_approval');await poll;
+  assert.equal(visible,'failed');assert.equal(revision.isCurrent(revision.capture()),true);
+});
+test('multiple selections invalidate older poll responses',()=>{
+  const revision=new PollRevision();const a=revision.capture();revision.invalidate();const b=revision.capture();revision.invalidate();
+  assert.equal(revision.isCurrent(a),false);assert.equal(revision.isCurrent(b),false);
+});
+test('manual fixture instructions distinguish reject and approve',()=>{
+  assert.match(fixtureActions('manual-reject'),/Reject and stop.*Do not approve/);
+  assert.match(fixtureActions('refinement-reject'),/Approve the first.*second approval.*Reject and stop/);
+  assert.match(fixtureActions('manual-approve'),/Approve each/);
+  assert.match(fixtureActions('missing-evidence'),/both automatic searches/);
+});

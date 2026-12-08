@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
 import { API, askLangflowRag } from '../services/api';
+import { agentHttpError, chatSelectionError } from '../services/integration';
 import type Keycloak from 'keycloak-js';
 import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
@@ -76,6 +77,8 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
     async function send() {
 
         if (activeRequest.current || busy) return;
+        const selectionError = chatSelectionError(engine, mode, chatFiles.length);
+        if (selectionError) { setError(selectionError); return; }
         if (engine === 'langflow') {
 
             await sendLangflow();
@@ -86,10 +89,6 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             return;
         const text = question.trim() || 'Please analyze the selected file(s).';
         const requestFiles = [...chatFiles];
-        if (mode === 'advanced' && (engine !== 'langgraph' || requestFiles.length)) {
-            setError('Advanced Agent requires LangGraph and no attachments.');
-            return;
-        }
         const attachmentError = validateChatAttachments(requestFiles);
         if (attachmentError) {
             setError(attachmentError);
@@ -133,6 +132,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             });
             if (!response.ok) {
                 const body = await response.json().catch(() => ({}));
+                if (mode === 'advanced') throw new Error(agentHttpError(response.status, body));
                 throw new Error(`${response.status}: ${typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail ?? body)}`);
             }
             if (!response.body)

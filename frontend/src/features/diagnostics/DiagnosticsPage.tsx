@@ -1,3 +1,4 @@
+import { SystemReadinessPanel } from './SystemReadinessPanel';
 import type { Workspace } from '../../hooks/useWorkspace';
 export function DiagnosticsPage({ workspace }: {
     workspace: Workspace;
@@ -17,7 +18,8 @@ export function DiagnosticsPage({ workspace }: {
     } = workspace;
     return (<section className="diagnostics-studio">
       <h2>Diagnostics</h2>
-      <p className="diagnostics-intro">Account activity and artifact-generation status from existing API responses. This page does not probe infrastructure or execute generated code.</p>
+      <p className="diagnostics-intro">Account activity and artifact-generation status from existing API responses. The separate readiness check below is manual and does not execute generated code.</p>
+      <SystemReadinessPanel api={workspace.api}/>
       <div className="diagnostics-actions">
           <button type="button" onClick={() => { void Promise.all([refresh(), refreshArtifacts(), refreshGenerationJobs()]).catch(e => setError(String(e))); }}>Refresh diagnostics</button>
           <span className="diagnostics-intro">Displayed data is a snapshot of the latest successful requests.</span>
@@ -66,6 +68,6 @@ export function DiagnosticsPage({ workspace }: {
           </article>
       </div>
       <div className="diagnostics-note">
-          <strong>Scope of diagnostics:</strong> Counts describe records returned for the signed-in account; the jobs API may return a limited history. This is not a real-time health monitor. Keycloak session health, PostgreSQL availability, Ollama connectivity, response latency, model tokens and pgvector similarity are not measured here. No simulated metrics are shown.</div>
+          <strong>Scope of diagnostics:</strong> Counts describe records returned for the signed-in account; the jobs API may return a limited history. These account counts are not a real-time health monitor. Use the separate readiness snapshot for limited service connectivity checks. Model inference, worker health and retrieval quality require the documented acceptance tests. No simulated metrics are shown.</div>
     </section>);
 }

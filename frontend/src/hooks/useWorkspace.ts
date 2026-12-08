@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type Keycloak from 'keycloak-js';
 import { createApi } from '../services/api';
 import { useWorkspaceState } from './useWorkspaceState';
@@ -7,7 +8,7 @@ import { useChatActions } from './useChatActions';
 import { useKnowledgeActions } from './useKnowledgeActions';
 export function useWorkspace(keycloak: Keycloak) {
     const state = useWorkspaceState();
-    const api = createApi(keycloak);
+    const api = useMemo(() => createApi(keycloak), [keycloak]);
     const refresh = useWorkspaceRefresh(state, api);
     const artifacts = useArtifactActions(state, api, keycloak);
     const chat = useChatActions(state, api, keycloak, refresh.refresh);

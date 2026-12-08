@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
+import { PollRevision } from '../../services/integration';
 import './durableAgent.css';
 
 type Approval = {id:string;tool:string;arguments:Record<string,string>;transport:string;status:string;expires_at:string};
@@ -16,19 +17,21 @@ export function DurableAgentPanel({api}:{api:Api}) {
     const [busy,setBusy]=useState(false);
     const request=useRef<{id:string;objective:string;mode:string;policy:string}|null>(null);
     const locked=useRef(false);
+    const pollRevision=useRef(new PollRevision());
     const apiRef=useRef(api); apiRef.current=api;
     const [revision,setRevision]=useState(0);
     useEffect(()=>{
         let disposed=false, pending=false;
         const abort=new AbortController();
         async function refresh(){
-            if(pending||disposed)return;
+            if(pending||disposed||locked.current)return;
             pending=true;
+            const version=pollRevision.current.capture();
             try {
                 const list=await apiRef.current('/api/chat/agent-runs/',{signal:abort.signal});
                 const item=selected?await apiRef.current(`/api/chat/agent-runs/${selected}/`,{signal:abort.signal}):null;
-                if(!disposed){setRuns(list.runs);setDetail(item);}
-            }catch(e){if(!disposed)setError(String(e));}
+                if(!disposed&&pollRevision.current.isCurrent(version)&&!locked.current){setRuns(list.runs);setDetail(item);}
+            }catch(e){if(!disposed&&pollRevision.current.isCurrent(version)&&!locked.current)setError(String(e));}
             finally{pending=false;}
         }
         void refresh(); const timer=window.setInterval(()=>void refresh(),3000);
@@ -36,25 +39,25 @@ export function DurableAgentPanel({api}:{api:Api}) {
     },[selected,revision]);
     async function submit(){
         if(locked.current||objective.trim().length<2)return;
-        locked.current=true;setBusy(true);setError('');
+        pollRevision.current.invalidate();locked.current=true;setBusy(true);setError('');
         const text=objective.trim();
-        if(!request.current||request.current.objective!==text||request.current.mode!==mode||request.current.policy!==policy)request.current={id:crypto.randomUUID(),objective:text,mode,policy};
         try{
+            if(!request.current||request.current.objective!==text||request.current.mode!==mode||request.current.policy!==policy)request.current={id:crypto.randomUUID(),objective:text,mode,policy};
             const run=await apiRef.current('/api/chat/agent-runs/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({objective:text,request_id:request.current.id,mode,approval_policy:policy})});
-            request.current=null;setObjective('');setSelected(run.id);setDetail(run);setRevision(v=>v+1);
-        }catch(e){setError(String(e));}finally{locked.current=false;setBusy(false);}
+            request.current=null;setObjective('');setSelected(run.id);setDetail(run);
+        }catch(e){setError(String(e));}finally{setRevision(v=>v+1);locked.current=false;setBusy(false);}
     }
     async function action(remove:boolean){
-        if(!detail||locked.current)return;
-        locked.current=true;setBusy(true);setError('');
+        if(!detail||detail.id!==selected||locked.current)return;
+        pollRevision.current.invalidate();locked.current=true;setBusy(true);setError('');
         try{
-            await apiRef.current(`/api/chat/agent-runs/${detail.id}/${remove?'':'cancel/'}`,{method:remove?'DELETE':'POST'});
-            if(remove){setSelected(null);setDetail(null);}setRevision(v=>v+1);
-        }catch(e){setError(String(e));}finally{locked.current=false;setBusy(false);}
+            const item=await apiRef.current(`/api/chat/agent-runs/${detail.id}/${remove?'':'cancel/'}`,{method:remove?'DELETE':'POST'});
+            if(remove){setSelected(null);setDetail(null);}else{setDetail(item);}
+        }catch(e){setError(String(e));}finally{setRevision(v=>v+1);locked.current=false;setBusy(false);}
     }
     async function decide(decision:'approve'|'reject'){
-        if(!detail||!detail.approval||detail.status!=='awaiting_approval'||locked.current)return;
-        locked.current=true;setBusy(true);setError('');
+        if(!detail||detail.id!==selected||!detail.approval||detail.status!=='awaiting_approval'||locked.current)return;
+        pollRevision.current.invalidate();locked.current=true;setBusy(true);setError('');
         try{
             const item=await apiRef.current(`/api/chat/agent-runs/${detail.id}/approvals/${detail.approval.id}/`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision})});
             setDetail(item);
@@ -78,11 +81,11 @@ export function DurableAgentPanel({api}:{api:Api}) {
         {mode==='multi'&&<p className="durable-muted">Structured agentic RAG example: Search my knowledge base for Project Atlas's database, authentication service and equipment unit price. Supports up to three of these fields or verification code; missing fields trigger focused searches.</p>}
         <div className="durable-actions">
             <button type="button" disabled={busy||objective.trim().length<2} onClick={()=>void submit()}>{mode==='multi'?'Queue multi-agent run':'Queue durable run'}</button>
-            <button type="button" className="durable-secondary" disabled={busy} onClick={()=>setRevision(v=>v+1)}>Refresh runs</button>
+            <button type="button" className="durable-secondary" disabled={busy} onClick={()=>{pollRevision.current.invalidate();setRevision(v=>v+1);}}>Refresh runs</button>
         </div>
         {error&&<p className="durable-error" role="alert">{error}</p>}
         <label className="durable-label" htmlFor="durable-history">Run history</label>
-        <select id="durable-history" value={selected||''} disabled={busy} onChange={e=>{setDetail(null);setSelected(e.target.value||null);setError('');}}><option value="">Select run</option>{runs.map(r=><option key={r.id} value={r.id}>{r.mode==='multi'?'Multi-agent':'Single agent'} · {r.status} — {r.objective.slice(0,80)}</option>)}</select>
+        <select id="durable-history" value={selected||''} disabled={busy} onChange={e=>{pollRevision.current.invalidate();setDetail(null);setSelected(e.target.value||null);setError('');}}><option value="">Select run</option>{runs.map(r=><option key={r.id} value={r.id}>{r.mode==='multi'?'Multi-agent':'Single agent'} · {r.status} — {r.objective.slice(0,80)}</option>)}</select>
         {detail&&detail.id===selected&&<div className="durable-detail">
             <div className="durable-heading"><h4>{detail.mode==='multi'?'Multi-Agent Workflow':'Selected run'}</h4><span className={'durable-status durable-status-'+detail.status}>{detail.status}{detail.cancel_requested?' · cancellation requested':''}</span></div>
             <p className="durable-objective">{detail.objective}</p>{detail.error_code&&<p className="durable-error">{detail.error_code}</p>}

@@ -30,7 +30,7 @@ export function ObservabilityPage({keycloak}: {keycloak: Keycloak}) {
     finally{setBusy(false);setSelected(null);}
   }
   const runs=data?.runs??[];
-  const durations=runs.map(r=>r.metadata.duration_ms).filter((v):v is number=>typeof v==='number');
+  const durations=runs.map(r=>r.metadata.duration_ms).filter((v):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=0);
   return <section className="obs-page">
     <h2>AI Observability</h2>
     <p>Local monitoring is enabled. Cloud export is manual only.</p>
@@ -44,7 +44,8 @@ export function ObservabilityPage({keycloak}: {keycloak: Keycloak}) {
     <button disabled={busy} onClick={()=>void refresh()}>Refresh</button>
     {error&&<p role="alert">{error}</p>}
     <div className="obs-card"><h3>Latest 100 local executions</h3>
-      <div className="obs-metrics"><span>Runs: {runs.length}</span><span>Errors: {runs.filter(r=>r.metadata.status==='error').length}</span><span>Interrupted: {runs.filter(r=>r.metadata.status==='interrupted').length}</span><span>Average: {durations.length?(durations.reduce((a,b)=>a+b,0)/durations.length).toFixed(2)+' ms':'—'}</span></div>
+      <div className="obs-metrics"><span>Runs: {runs.length}</span><span>Errors: {runs.filter(r=>r.metadata.status==='error').length}</span><span>Interrupted: {runs.filter(r=>r.metadata.status==='interrupted').length}</span><span>Mean recorded pipeline duration: {durations.length?(durations.reduce((a,b)=>a+b,0)/durations.length).toFixed(2)+' ms':'—'} ({durations.length}/{runs.length} measured)</span></div>
+      <p>Missing pipeline durations are excluded. Durable agent wall time, tool latency and approval waiting are shown separately above.</p>
       {!runs.length&&<p>Run AI Chat or AI Benchmarks, then refresh.</p>}
       {runs.map(r=><details key={r.id} className="obs-run"><summary>#{r.id} · {String(r.metadata.engine??'—')} · {r.source} · {String(r.metadata.status??'—')} · {String(r.metadata.duration_ms??'—')} ms · {new Date(r.started_at).toLocaleString()}</summary>
         <dl>{Object.entries(r.metadata).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>

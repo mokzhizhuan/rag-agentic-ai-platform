@@ -1,5 +1,6 @@
 
 import type Keycloak from 'keycloak-js';
+import { agentHttpError } from './integration';
 
 import type {
     LangflowRagRequest,
@@ -37,6 +38,9 @@ export function createApi(keycloak: Keycloak) {
             const body = await response.json()
                 .catch(() => ({}));
 
+            if (path.startsWith('/api/chat/agent-runs/')) {
+                throw new Error(agentHttpError(response.status, body));
+            }
             throw new Error(
                 `${response.status}: ${
                     typeof body.detail === 'string'
