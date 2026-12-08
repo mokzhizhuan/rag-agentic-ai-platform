@@ -44,6 +44,7 @@ class EmbeddingHandler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeError):
             self.send_error(400); return
         if self.path == '/api/embed' and data.get('model') in (MODEL, MODEL+':latest'):
+            self.server.embedding_requests = getattr(self.server, 'embedding_requests', 0) + 1
             inputs = data.get('input')
             count = 1 if isinstance(inputs, str) else len(inputs) if isinstance(inputs, list) else 0
             if not 1 <= count <= 8:
@@ -340,3 +341,88 @@ class MCPDatabaseTests(TransactionTestCase):
         self.assertFalse(any(event in ('sources','token','done') for event,_ in frames))
         self.assertFalse(Conversation.objects.filter(owner_sub=A).exists())
         self.assertNotIn('SGD 120 [1]',raw)
+
+    def test_performance_cache_across_mcp_children_with_fresh_retrieval(self):
+        from ..performance import capture, private_root
+        self.assertIsNotNone(private_root(), 'Docker /dev/shm unavailable')
+        with patch.dict(os.environ,{'RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':str(uuid4())}):
+            with capture() as first: original=self.search(A)
+            self.assertEqual(first['embedding_cache'],'miss')
+            self.assertIn('django_setup_ms',first); self.assertIn('vector_query_ms',first)
+            self.assertIn('embedding_inference_ms',first); self.assertIn('mcp_discovery_ms',first)
+            self.assertIn('scope_recheck_ms',first)
+            self.assertEqual(self.http.embedding_requests,1)
+            KnowledgeChunk.objects.filter(document=self.a).update(text='Project Atlas changed price to 125 SGD.')
+            with capture() as second: changed=self.search(A)
+            self.assertEqual(second['embedding_cache'],'hit')
+            self.assertIn('vector_query_ms',second); self.assertNotIn('embedding_inference_ms',second)
+            self.assertNotEqual(original,changed); self.assertIn('125 SGD',changed[0]['text'])
+            self.assertEqual(self.http.embedding_requests,1)
+            self.a.delete()
+            with capture() as third: self.assertEqual(self.search(A),[])
+            self.assertNotIn('embedding_cache',third)
+            self.assertEqual(self.http.embedding_requests,1)
+
+    def test_performance_mcp_cache_owner_and_epoch_isolation(self):
+        from ..performance import capture
+        with patch.dict(os.environ,{'RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':str(uuid4())}):
+            with capture() as first: self.assertEqual(self.search(A)[0]['document_id'],self.a.pk)
+            with capture() as second: self.assertEqual(self.search(B)[0]['document_id'],self.b.pk)
+            with capture() as third: self.assertEqual(self.search(B)[0]['document_id'],self.b.pk)
+            self.assertEqual([x['embedding_cache'] for x in (first,second,third)],['miss','miss','hit'])
+            with patch.dict(os.environ,{'RAG_AGENT_CACHE_EPOCH':str(uuid4())}):
+                with capture() as fourth: self.search(A)
+            self.assertEqual(fourth['embedding_cache'],'miss')
+            self.assertEqual(self.http.embedding_requests,3)
+
+    def test_performance_native_cache_rechecks_changed_corpus(self):
+        from ..performance import capture
+        from ..advanced.registry import dispatch
+        args={'question':'Project Atlas equipment cost per unit'}
+        with patch.dict(os.environ,{'RAG_AGENT_TOOL_TRANSPORT':'native','RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':str(uuid4())}):
+            with capture() as first: original=dispatch('knowledge_search',args,A)
+            extra=self.document(A,'new-doc.txt','Project Atlas additional authorized evidence.')
+            with capture() as second: changed=dispatch('knowledge_search',args,A)
+            self.assertEqual((first['embedding_cache'],second['embedding_cache']),('miss','hit'))
+            self.assertEqual([p['document_id'] for p in original],[self.a.pk])
+            self.assertEqual([p['document_id'] for p in changed],[self.a.pk,extra.pk])
+            self.assertIn('scope_recheck_ms',second)
+            self.assertEqual(self.http.embedding_requests,1)
+
+    def test_performance_cache_does_not_bypass_manual_approval(self):
+        KnowledgeChunk.objects.filter(document=self.a).update(text='Project Atlas uses PostgreSQL as its database. Project Atlas uses Keycloak for authentication. Each equipment unit costs 120 SGD.')
+        with patch.dict(os.environ,{'RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':str(uuid4())}):
+            for i in range(3):
+                run=self.structured_run(manual=True)
+                self.assertTrue(process_one());run.refresh_from_db()
+                self.assertEqual(run.status,'awaiting_approval')
+                self.assertEqual(getattr(self.http,'embedding_requests',0),0 if i==0 else 1)
+                self.assertFalse(run.events.filter(payload__tool_dispatched=True).exists())
+                a=run.approvals.get(status='pending')
+                self.structured_decide(run,a,'reject' if i==1 else 'approve')
+                if i!=1:
+                    self.assertTrue(process_one());run.refresh_from_db()
+                    self.assertEqual(run.status,'completed',run.error_code)
+                    self.assertTrue(run.events.filter(payload__embedding_cache='miss' if i==0 else 'hit',payload__tool_dispatched=True).exists())
+                else:
+                    run.refresh_from_db();a.refresh_from_db()
+                    self.assertEqual((run.status,run.error_code,a.status),('failed','approval_rejected','rejected'))
+                    self.assertFalse(run.events.filter(payload__tool_dispatched=True).exists())
+            self.assertEqual(self.http.embedding_requests,1)
+
+    def test_performance_benchmark_read_only_and_redacted(self):
+        from django.core.management import call_command
+        from io import StringIO
+        out=StringIO()
+        with patch.dict(os.environ,{'RAG_AGENT_CACHE_EPOCH':str(uuid4())}):
+            call_command('agent_perf_benchmark',owner_document_id=self.a.pk,
+                         question='Project Atlas equipment cost per unit',repeats=2,
+                         transport='native',stdout=out)
+        report=json.loads(out.getvalue())
+        self.assertEqual(len(report['samples']),5)
+        self.assertTrue(report['same_retrieved_passages'])
+        self.assertEqual(report['observed_cache_hits'],2)
+        self.assertEqual(self.http.embedding_requests,3)
+        self.assertEqual(AgentRun.objects.count(),0)
+        self.assertNotIn(A,out.getvalue()); self.assertNotIn('120 Singapore dollars',out.getvalue())
+        self.assertNotIn('Project Atlas equipment cost per unit',out.getvalue())

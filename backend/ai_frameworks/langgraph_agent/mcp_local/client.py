@@ -63,8 +63,10 @@ class PipeSession:
             raise MCPError('mcp_config_error')
         self.deadline = time.monotonic() + self.timeout
         self.check()
+        from ..performance import measured
         try:
-            self.proc = subprocess.Popen(self.command, cwd=ROOT, env=self.env, stdin=subprocess.PIPE,
+            with measured('mcp_spawn_ms'):
+                self.proc = subprocess.Popen(self.command, cwd=ROOT, env=self.env, stdin=subprocess.PIPE,
                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
                                          start_new_session=True, shell=False)
             os.set_blocking(self.proc.stdin.fileno(), False)
@@ -204,18 +206,36 @@ def verify_scope(passages, owner):
 def call_tool(name, arguments, owner, *, cancelled=None):
     args = validate_arguments(name, arguments)
     flag = cancelled if cancelled is not None else lambda: False
+    from ..performance import (private_root, cache_enabled, recording, child_profile_file,
+                               collect_child_profile, measured)
+    profile = None
     try:
         env = child_env(owner, knowledge=name == 'knowledge_search')
+        if name == 'knowledge_search' and (cache_enabled() or recording()):
+            root = private_root()
+            if root is not None:
+                env['RAG_MCP_PERF_DIR'] = str(root)
+                env['RAG_AGENT_EMBED_CACHE'] = '1' if cache_enabled() else '0'
+                env['RAG_AGENT_CACHE_EPOCH'] = os.getenv('RAG_AGENT_CACHE_EPOCH', '1')
+                if recording():
+                    profile = child_profile_file(root)
+                    if profile is not None:
+                        env['RAG_MCP_PERF_PROFILE'] = str(profile)
         with PipeSession(COMMAND, env, 120 if name == 'knowledge_search' else 10, flag) as session:
-            session.discover()
-            result = session.request(3, 'tools/call', {'name': name, 'arguments': args})
+            with measured('mcp_discovery_ms'):
+                session.discover()
+            with measured('mcp_rpc_ms'):
+                result = session.request(3, 'tools/call', {'name': name, 'arguments': args})
             output = unpack_result(name, result)
             session.check()
             if name == 'knowledge_search':
-                verify_scope(output, owner)
+                with measured('scope_recheck_ms'):
+                    verify_scope(output, owner)
             session.check()
             return output
     except MCPError:
         raise
     except Exception:
         raise MCPError('mcp_unavailable') from None
+    finally:
+        collect_child_profile(profile)

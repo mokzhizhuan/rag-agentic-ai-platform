@@ -12,10 +12,21 @@ from .protocol import VERSION, SERVER_INFO, MAX_FRAME, MCPError, decode, encode,
 def execute(name, args, owner):
     # Calculator remains lightweight. The knowledge tool uses the same registry
     # and authorized retrieval path as native execution, in read-only Django.
+    from ..performance import capture, measured, write_child_profile
+    with capture() as profile:
+        try:
+            return _execute(name, args, owner, measured)
+        finally:
+            if name == 'knowledge_search':
+                write_child_profile(profile)
+
+
+def _execute(name, args, owner, measured):
     if name == 'knowledge_search':
         os.environ['DJANGO_SETTINGS_MODULE'] = 'ai_frameworks.langgraph_agent.mcp_local.django_settings'
-        import django
-        django.setup()
+        with measured('django_setup_ms'):
+            import django
+            django.setup()
     return normalize_output(name, dispatch_native(name, args, owner))
 
 

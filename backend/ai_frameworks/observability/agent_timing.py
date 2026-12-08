@@ -13,11 +13,14 @@ class ToolMeasurement:
         self.clock = clock
         self.duration = None
         self.returned = False
+        self.profile = {}
 
     def __call__(self, *args, **kwargs):
         start = self.clock()
         try:
-            result = self.tool(*args, **kwargs)
+            from ai_frameworks.langgraph_agent.performance import capture
+            with capture() as self.profile:
+                result = self.tool(*args, **kwargs)
             self.returned = True
             return result
         finally:
@@ -26,4 +29,4 @@ class ToolMeasurement:
     def metadata(self):
         if self.duration is None:
             return {'tool_dispatched': False}
-        return {'tool_dispatched': True, 'tool_dispatch_ms': self.duration}
+        return {'tool_dispatched': True, 'tool_dispatch_ms': self.duration, **self.profile}

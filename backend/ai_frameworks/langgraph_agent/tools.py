@@ -5,7 +5,9 @@ import operator
 
 def retrieve_passages(*args, **kwargs):
     # Lazy import keeps calculator-only MCP processes free of Django/LangChain.
-    from ai_frameworks.langchain_rag import retrieve_passages as retrieve
+    from .performance import measured
+    with measured('retriever_import_ms'):
+        from ai_frameworks.langchain_rag import retrieve_passages as retrieve
     return retrieve(*args, **kwargs)
 
 

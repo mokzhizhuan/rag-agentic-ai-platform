@@ -6,6 +6,7 @@ copied to telemetry. Counts describe recorded events, not unobserved work.
 from collections import Counter
 from math import isfinite
 from .privacy import ALLOWED_NODES
+from ai_frameworks.langgraph_agent.performance import TIMINGS as PERFORMANCE_TIMINGS
 
 LIMIT = 50
 EVENT_LIMIT = 100
@@ -70,6 +71,8 @@ def safe_event(event):
         if p['tool_dispatched']:
             v=number(p.get('tool_dispatch_ms'),1e12)
             if v is not None: result['tool_dispatch_ms']=v
+            from ai_frameworks.langgraph_agent.performance import safe_profile
+            result.update(safe_profile(p))
     if result.get('node')=='multi_knowledge':
         r,c,f,n=(number(p.get(k),cap,True) for k,cap in (('retrieval_requested',3),('retrieval_covered',3),('retrieval_conflicts',3),('retrieval_round',2)))
         if r and n and c is not None and f is not None and c+f<=r:
@@ -130,6 +133,8 @@ def summarize(rows):
                              'successes':sum(e['tool']==name and e['tool_status']=='success' for e in tools),
                              'legacy_outcomes':sum(e['tool']==name and 'tool_dispatched' not in e for e in tools),
                              **stats(e.get('tool_dispatch_ms') for e in tools if e['tool']==name and e.get('tool_dispatched') is True)} for name in sorted({e['tool'] for e in tools})],
+            'embedding_cache':dict(Counter(e['embedding_cache'] for e in tools if 'embedding_cache' in e)),
+            'performance_stages':{k:stats(e.get(k) for e in tools) for k in sorted({k for e in tools for k in e if k in PERFORMANCE_TIMINGS})},
             'approval_statuses':dict(Counter(a['status'] for a in approvals)),
             'decision_time':stats(a['decision_ms'] for a in approvals),'resume_time':stats(a['resume_ms'] for a in approvals),
             'preparation_time':stats(v for r in rows for v in r['preparation_ms']),

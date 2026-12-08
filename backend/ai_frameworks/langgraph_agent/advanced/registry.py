@@ -41,7 +41,9 @@ def dispatch_native(name, arguments, owner):
     from knowledge.embeddings import config
     if config()[0] != 'ollama':
         raise ValueError('Advanced knowledge search requires local embeddings.')
-    return knowledge_search(args['question'], owner)
+    from ..performance import agent_embedding
+    with agent_embedding(owner):
+        return knowledge_search(args['question'], owner)
 
 def configured_transport():
     value = os.getenv('RAG_AGENT_TOOL_TRANSPORT', 'native').strip().lower()
@@ -61,7 +63,9 @@ def dispatch(name, arguments, owner, *, cancelled=None, diagnostics=None):
         output = normalize_output(name, dispatch_native(name, args, owner))
         if name == 'knowledge_search':
             from ..mcp_local.client import verify_scope
-            verify_scope(output, owner)
+            from ..performance import measured
+            with measured('scope_recheck_ms'):
+                verify_scope(output, owner)
         return output
     from ..mcp_local.client import call_tool
     from ..mcp_local.protocol import MCPError

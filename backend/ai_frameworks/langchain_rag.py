@@ -133,23 +133,30 @@ class DjangoPGVectorRetriever(BaseRetriever):
             model=model,
         )
 
-        if not base.exists():
+        from ai_frameworks.langgraph_agent.performance import cached_embedding, measured
+        with measured('scope_query_ms'):
+            exists = base.exists()
+        if not exists:
             return []
 
-        vector = embed_query(query)
+        vector = cached_embedding(query, provider, model,
+                                  os.getenv('OLLAMA_BASE_URL', 'http://host.docker.internal:11434').rstrip('/'),
+                                  embed_query)
 
-        chunks = list(
-            base.select_related("document")
-            .annotate(
-                distance=CosineDistance(
-                    "embedding",
-                    vector
+        with measured('vector_query_ms'):
+            chunks = list(
+                base.select_related("document")
+                .only("id", "document_id", "index", "page", "text", "document__filename")
+                .annotate(
+                    distance=CosineDistance(
+                        "embedding",
+                        vector
+                    )
                 )
+                .order_by("distance", "pk")[
+                    :max(1, min(self.top_k, 20))
+                ]
             )
-            .order_by("distance", "pk")[
-                :max(1, min(self.top_k, 20))
-            ]
-        )
 
         documents = []
 
