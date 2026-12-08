@@ -43,7 +43,7 @@ CLIENTS_SQL = """SELECT count(*) FROM pg_stat_activity WHERE backend_type='clien
 TABLES_SQL = r"""SELECT format('SELECT json_build_array(%L,count(*)) FROM %I.%I;',
     schemaname||'.'||tablename, schemaname, tablename)
  FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')
- AND schemaname NOT LIKE 'pg\_%' ORDER BY schemaname,tablename;
+ AND schemaname NOT LIKE 'pg\_%' ORDER BY schemaname,tablename
 \gexec
 """
 EXTENSIONS_SQL = "SELECT json_build_array(extname,extversion) FROM pg_extension ORDER BY extname;"
