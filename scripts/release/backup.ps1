@@ -18,7 +18,7 @@ function Assert-Quiescent {
     $backend=Get-Inspect (Get-ServiceId 'backend')
     if ($backend.State.Running -or @($backend.Config.Env | Where-Object {$_ -eq 'POSTGRES_HOST=db'}).Count -ne 1 -or @($backend.Config.Env | Where-Object {($_ -like 'POSTGRES_DB=*' -and $_ -ne 'POSTGRES_DB=ragdb') -or ($_ -like 'MEDIA_ROOT=*' -and $_ -ne 'MEDIA_ROOT=/app/media')}).Count -gt 0) { throw 'Unexpected backend DB or media configuration.' }
     if ((Invoke-SourceSql 'ragdb' 'SELECT current_database();').Trim() -ne 'ragdb') { throw 'Wrong source database.' }
-    $active=@((Invoke-SourceSql 'ragdb' $plan.sql.ACTIVE) | ConvertFrom-Json)
+    $active=ConvertFrom-Json -InputObject (Invoke-SourceSql 'ragdb' $plan.sql.ACTIVE)
     if ($active.Count -ne 4 -or @($active | Where-Object {$_ -ne 0}).Count -gt 0) { throw 'Active application records remain.' }
     if ((Invoke-SourceSql 'ragdb' $plan.sql.CLIENTS).Trim() -ne '0') { throw 'Other PostgreSQL client sessions remain.' }
 }
