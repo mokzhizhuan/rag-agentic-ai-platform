@@ -15,8 +15,9 @@ from ai_frameworks.langgraph_agent.advanced.api_adapter import progress_payload,
 from ai_frameworks.observability.models import Execution
 from ai_frameworks.observability.privacy import sanitize_metadata, sanitize_nodes
 from .durable_models import AgentRun, AgentEvent
+from . import approvals
 
-ACTIVE = ('queued','running')
+ACTIVE = ('queued','running','awaiting_approval')
 NODES = {'initialize':'advanced_initialize','plan':'advanced_plan','tool':'advanced_tool','observe':'advanced_observe','final':'advanced_finalize'}
 
 
@@ -27,6 +28,7 @@ def append_event(run, payload):
 
 
 def finish(run, status, code='', state=None):
+    approvals.close_open(run)
     run.status=status; run.error_code=code; run.finished_at=timezone.now()
     run.in_flight=False; run.next_node='end'; run.checkpoint={}
     if status=='completed' and state is not None:
@@ -48,7 +50,7 @@ def cancel_run(owner, run_id):
     run=AgentRun.objects.select_for_update().get(pk=run_id,owner_sub=owner)
     if run.status in ACTIVE:
         run.cancel_requested=True
-        if run.status=='queued': finish(run,'cancelled')
+        if run.status in ('queued','awaiting_approval'): finish(run,'cancelled')
         else: run.save(update_fields=['cancel_requested','updated_at'])
     return run
 
@@ -56,10 +58,19 @@ def cancel_run(owner, run_id):
 @transaction.atomic
 def claim_next():
     # Called only while holding the shared cross-process advanced admission lock.
+    # Expire bounded pending/approved requests even if no other work is queued.
+    for pending in AgentRun.objects.select_for_update().filter(status__in=('awaiting_approval','queued')).order_by('pk'):
+        a=approvals.open_approval(pending)
+        if a and a.expires_at<=timezone.now(): approvals.expire(pending,a)
     run=AgentRun.objects.select_for_update().filter(status='running').order_by('created_at').first()
     if run:
         # Crash while executing a node: the operation may already have happened.
         # Never repeat it or refund budgets. Evidence-bearing checkpoints are not replayed.
+        if not run.in_flight and run.approval_policy=='manual' and approvals.open_approval(run):
+            a=approvals.open_approval(run)
+            if a.status=='approved' and approvals.intact(run,a) and not run.cancel_requested:
+                return run.pk
+            finish(run,'interrupted','approval_state_changed'); return None
         if run.in_flight or (run.mode=='multi' and run.checkpoint) or run.checkpoint.get('retrieved_evidence') or any(r.get('name')=='knowledge_search' for r in run.checkpoint.get('tool_history',[])):
             finish(run,'interrupted','uncertain_execution'); return None
         if run.cancel_requested:
@@ -90,6 +101,16 @@ def drive(run_id, controller_factory=Controller):
             validate_state(state)
             if state['owner_sub']!=owner or state['run_id']!=str(run.pk) or state['objective']!=run.objective or state['conversation_id'] is not None or state['provider']!='ollama': raise ValueError('Invalid checkpoint identity.')
             if node not in NODES: raise ValueError('Invalid checkpoint node.')
+            if run.approval_policy=='manual':
+                a=approvals.open_approval(run)
+                if node=='tool':
+                    call=state['pending_tool_call']
+                    if not call: raise ValueError('Missing pending tool.')
+                    if a is None:
+                        approvals.pause(run,state,node,call['name'],call['arguments']); return
+                    if not approvals.consume(run,a,call['name'],call['arguments']): return
+                elif a is not None:
+                    finish(run,'failed','approval_state_changed'); return
             run.in_flight=True; run.save(update_fields=['in_flight','updated_at'])
         if node=='initialize':
             controller.initialize(state); nxt='plan'

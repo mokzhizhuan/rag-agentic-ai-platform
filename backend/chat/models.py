@@ -54,4 +54,4 @@ class MemoryPreference(models.Model):
 
 
 # Durable agent models are registered under the existing chat app.
-from .durable_models import AgentRun, AgentEvent
+from .durable_models import AgentRun, AgentEvent, AgentApproval

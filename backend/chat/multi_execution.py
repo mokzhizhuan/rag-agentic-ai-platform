@@ -4,9 +4,10 @@ On worker loss, any started multi-agent checkpoint is interrupted, not replayed.
 from copy import deepcopy
 from types import SimpleNamespace
 from django.db import transaction
-from ai_frameworks.langgraph_agent.multi.engine import Team, initial, validate, NODES, ROLES, MAX_TASKS, MAX_MODELS, MAX_TOOLS
+from ai_frameworks.langgraph_agent.multi.engine import Team, initial, validate, NODES, ROLES, MAX_TASKS, MAX_MODELS, MAX_TOOLS, MultiError
 from ai_frameworks.langgraph_agent.mcp_local.protocol import public_diagnostics
 from .durable_models import AgentRun
+from . import approvals
 
 
 def drive_multi(run_id, team_factory=Team):
@@ -27,8 +28,34 @@ def drive_multi(run_id, team_factory=Team):
                 state=initial(user,objective,run_id);node='supervisor'
             validate(state,owner,run_id,objective)
             if node not in NODES:raise ValueError('Invalid checkpoint node.')
+            prepare=False; prepared=None
+            if run.approval_policy=='manual':
+                a=approvals.open_approval(run)
+                if ROLES.get(node):
+                    if a is None: prepare=True
+                    else:
+                        prepared=a.arguments
+                        if not approvals.consume(run,a,ROLES[node],prepared): return
+                elif a is not None:
+                    finish(run,'failed','approval_state_changed'); return
             run.in_flight=True;run.save(update_fields=['in_flight','updated_at'])
-        nxt=team.step(state,node)
+        if prepare:
+            try:
+                args=team.prepare_tool(state,node)
+                validate(state,owner,run_id,objective)
+            except MultiError as exc:
+                with transaction.atomic():
+                    run=AgentRun.objects.select_for_update().get(pk=run_id)
+                    finish(run,'cancelled' if run.cancel_requested else 'failed', '' if run.cancel_requested else str(exc))
+                return
+            with transaction.atomic():
+                run=AgentRun.objects.select_for_update().get(pk=run_id)
+                if run.status!='running' or not run.in_flight: raise ValueError('Run changed.')
+                if run.cancel_requested or state['status']=='cancelled': finish(run,'cancelled',state=state); return
+                if args is None: raise ValueError('Missing prepared arguments.')
+                approvals.pause(run,state,node,ROLES[node],args)
+            return
+        nxt=team.step(state,node) if prepared is None else team.step(state,node,prepared=prepared)
         validate(state,owner,run_id,objective)
         payload=dict(node='multi_'+node,status='completed' if state['status'] in ('running','completed') else state['status'],task_count=len(state['tasks']),tool_call_count=state['tool_calls'],model_call_count=state['model_calls'])
         if node in ROLES and ROLES[node]:

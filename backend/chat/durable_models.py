@@ -9,7 +9,8 @@ class AgentRun(models.Model):
     request_id = models.UUIDField()
     objective = models.CharField(max_length=1500)
     mode = models.CharField(max_length=16, default="single", choices=[("single", "Single"), ("multi", "Multi")])
-    status = models.CharField(max_length=16, default='queued', db_index=True)
+    status = models.CharField(max_length=24, default='queued', db_index=True)
+    approval_policy = models.CharField(max_length=16, default='automatic', choices=[('automatic','Automatic'),('manual','Manual')])
     cancel_requested = models.BooleanField(default=False)
     checkpoint = models.JSONField(default=dict)
     next_node = models.CharField(max_length=32, default='initialize')
@@ -34,3 +35,21 @@ class AgentEvent(models.Model):
     class Meta:
         ordering = ['sequence']
         constraints = [models.UniqueConstraint(fields=['run','sequence'], name='agent_event_sequence_uniq')]
+
+
+class AgentApproval(models.Model):
+    """Private, one-operation authorization; all writers lock the parent run first."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    run = models.ForeignKey(AgentRun, on_delete=models.CASCADE, related_name='approvals')
+    tool = models.CharField(max_length=32)
+    arguments = models.JSONField(default=dict)
+    checkpoint_digest = models.CharField(max_length=64)
+    transport = models.CharField(max_length=8)
+    status = models.CharField(max_length=16, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    decided_at = models.DateTimeField(null=True)
+    consumed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['run'], condition=models.Q(status__in=['pending','approved']), name='agent_one_open_approval')]

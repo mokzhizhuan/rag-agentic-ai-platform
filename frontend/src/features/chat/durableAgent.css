@@ -41,3 +41,7 @@
 .durable-agent .durable-events li::marker { color: #b7c7de; }
 .durable-agent .durable-result, .durable-agent .durable-sources { background: #101c2b; border: 1px solid #394b63; border-radius: 8px; padding: 12px; margin-top: 10px; }
 .durable-agent .durable-result p { white-space: pre-wrap; color: #f1f5ff; }
+
+.durable-agent .durable-approval { background: #201f26; border: 1px solid #b58a42; border-radius: 8px; padding: 12px; margin: 12px 0; overflow-wrap: anywhere; }
+.durable-agent .durable-status-awaiting_approval { color: #ffda91; }
+.durable-agent .durable-approval p { white-space: pre-wrap; }

@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from ai_frameworks.langgraph_agent.advanced.owner_context import resolve_owner_context, OwnerAccessDenied
 from .durable_models import AgentRun
 from .durable_execution import cancel_run, ACTIVE
+from . import approvals
 
 
 def owner(request):
@@ -13,8 +14,11 @@ def owner(request):
 
 
 def serialize(run, detail=False):
-    result={'id':str(run.pk),'objective':run.objective,'mode':run.mode,'status':run.status,'cancel_requested':run.cancel_requested,'created_at':run.created_at.isoformat(),'error_code':run.error_code}
-    if detail: result.update(answer=run.answer,sources=run.sources,events=list(run.events.values_list('payload',flat=True)[:40]))
+    result={'id':str(run.pk),'objective':run.objective,'mode':run.mode,'approval_policy':run.approval_policy,'status':run.status,'cancel_requested':run.cancel_requested,'created_at':run.created_at.isoformat(),'error_code':run.error_code}
+    if detail:
+        result.update(answer=run.answer,sources=run.sources,events=list(run.events.values_list('payload',flat=True)[:100]))
+        a=approvals.open_approval(run)
+        result['approval']=None if a is None else dict(id=str(a.pk),tool=a.tool,arguments=a.arguments,transport=a.transport,status=a.status,expires_at=a.expires_at.isoformat())
     return result
 
 
@@ -26,9 +30,11 @@ def runs(request):
     if request.method=='GET':
         return Response({'runs':[serialize(r) for r in AgentRun.objects.filter(owner_sub=sub).order_by('-created_at')[:50]]})
     data=request.data
-    if type(data) is not dict or set(data) not in ({'objective','request_id'},{'objective','request_id','mode'}): return Response({'detail':'Invalid request.'},status=400)
+    if type(data) is not dict or not {'objective','request_id'}<=set(data) or set(data)-{'objective','request_id','mode','approval_policy'}: return Response({'detail':'Invalid request.'},status=400)
     objective=data['objective']
     mode=data.get('mode','single')
+    policy=data.get('approval_policy','automatic')
+    if policy not in ('automatic','manual'): return Response({'detail':'Invalid approval policy.'},status=400)
     if mode not in ('single','multi'): return Response({'detail':'Invalid mode.'},status=400)
     try:
         key=UUID(data['request_id'])
@@ -40,11 +46,11 @@ def runs(request):
         with connection.cursor() as cur: cur.execute('SELECT pg_advisory_xact_lock(%s,%s)',[1101003,2])
         run=AgentRun.objects.filter(owner_sub=sub,request_id=key).first()
         if run:
-            if run.objective!=objective.strip() or run.mode!=mode: return Response({'detail':'Idempotency conflict.'},status=409)
+            if run.objective!=objective.strip() or run.mode!=mode or run.approval_policy!=policy: return Response({'detail':'Idempotency conflict.'},status=409)
             return Response(serialize(run,True))
         if AgentRun.objects.filter(status__in=ACTIVE).count()>=10 or AgentRun.objects.filter(owner_sub=sub,status__in=ACTIVE).count()>=2:
             return Response({'detail':'Agent queue full.'},status=429)
-        run=AgentRun.objects.create(owner_sub=sub,request_id=key,objective=objective.strip(),mode=mode)
+        run=AgentRun.objects.create(owner_sub=sub,request_id=key,objective=objective.strip(),mode=mode,approval_policy=policy)
     return Response(serialize(run,True),status=202)
 
 
@@ -70,3 +76,20 @@ def run_cancel(request, run_id):
     try: run=cancel_run(sub,run_id)
     except AgentRun.DoesNotExist: return Response({'detail':'Not found.'},status=404)
     return Response(serialize(run,True))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def approval_decision(request, run_id, approval_id):
+    try: sub=owner(request)
+    except OwnerAccessDenied: return Response({'detail':'Agent access denied.'},status=403)
+    data=request.data
+    if type(data) is not dict or set(data)!={'decision'} or data['decision'] not in ('approve','reject'):
+        return Response({'detail':'Invalid decision.'},status=400)
+    with transaction.atomic():
+        run=AgentRun.objects.select_for_update().filter(pk=run_id,owner_sub=sub).first()
+        if not run: return Response({'detail':'Not found.'},status=404)
+        a=run.approvals.filter(pk=approval_id).first()
+        if not a: return Response({'detail':'Not found.'},status=404)
+        status=approvals.decide(run,a,data['decision'])
+        return Response(serialize(run,True),status=status)

@@ -160,3 +160,26 @@ class MCPDatabaseTests(TransactionTestCase):
         frames = [(frame.splitlines()[0][7:], json.loads(frame.splitlines()[1][6:])) for frame in raw.split('\n\n') if frame]
         self.assertEqual(frames[-1][0], 'done')
         self.assertTrue(any(event == 'graph_node' and p.get('node') == 'advanced_tool' and p.get('tool_transport') == 'mcp' and p.get('tool_status') == 'success' for event, p in frames))
+
+    def manual_atlas(self):
+        from chat.durable_views import approval_decision
+        from rest_framework.test import APIRequestFactory, force_authenticate
+        from core.authentication import TokenUser
+        run=AgentRun.objects.create(owner_sub=A,request_id=uuid4(),objective=ATLAS,mode='multi',approval_policy='manual')
+        def approve(a):
+            req=APIRequestFactory().post('/',{'decision':'approve'},format='json'); force_authenticate(req,user=TokenUser({'sub':A}))
+            self.assertEqual(approval_decision(req,run.pk,a.pk).status_code,200)
+        with patch('chat.multi_execution.drive_multi',side_effect=lambda pk:drive_multi(pk,lambda *a,**kw:Team(*a,**kw,model=lambda *_:'{"question":"Project Atlas equipment cost per unit"}'))):
+            self.assertTrue(process_one())
+        run.refresh_from_db(); first=run.approvals.get(status='pending'); self.assertEqual(first.tool,'knowledge_search'); self.assertEqual(run.checkpoint['tool_calls'],0); approve(first)
+        self.assertTrue(process_one()); run.refresh_from_db(); second=run.approvals.get(status='pending'); self.assertEqual(second.tool,'calculator'); self.assertEqual(second.arguments,{'expression':'120 * 25'}); self.assertEqual(run.checkpoint['tool_calls'],1)
+        return run,second,approve
+
+    def test_manual_grounded_mcp_two_approvals(self):
+        run,second,approve=self.manual_atlas(); approve(second); self.assertTrue(process_one()); run.refresh_from_db()
+        self.assertEqual(run.status,'completed',run.error_code); self.assertIn('SGD 3,000.00',run.answer); self.assertEqual(run.approvals.filter(status='consumed').count(),2)
+        self.assertEqual([s['document_id'] for s in run.sources],[self.a.pk]); self.assertEqual(run.events.filter(payload__tool_transport='mcp',payload__tool_status='success').count(),2)
+
+    def test_manual_grounded_evidence_revoked(self):
+        run,second,approve=self.manual_atlas(); approve(second); self.a.delete(); self.assertTrue(process_one()); run.refresh_from_db()
+        self.assertEqual((run.status,run.error_code),('failed','approval_evidence_changed')); self.assertFalse(run.events.filter(payload__node='multi_calculation').exists())

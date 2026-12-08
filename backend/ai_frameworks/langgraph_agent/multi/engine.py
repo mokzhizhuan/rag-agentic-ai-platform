@@ -234,24 +234,46 @@ class Team:
         except Exception: raise MultiError('provider_error') from None
     def context(self,s):
         return dict(objective=s['objective'],settled_tasks=[dict(task_id=i,**deepcopy(t)) for i,t in enumerate(s['tasks'],1)],evidence=[dict(citation=i,text=p['text']) for i,p in enumerate(s['evidence'],1)])
-    def step(self,s,node):
+    def step(self,s,node,*,prepared=None):
         self.tool_diagnostics.clear()
         if node not in NODES: raise MultiError('invalid_state')
         if not self.check(s): return 'end'
         try:
-            nxt=self._step(s,node)
+            nxt=self._step(s,node,prepared=prepared)
         except MultiError as e:
             s.update(status='failed',error=str(e),current=None);nxt='end'
         if s['status']=='running' and not self.check(s): nxt='end'
         validate(s,self.owner,self.run_id,self.objective)
         return nxt
+    def prepare_tool(self,s,node):
+        """Resolve and validate exact arguments without dispatching a tool."""
+        if not self.check(s): return None
+        c=s['current']; tool=ROLES.get(node)
+        if not tool or c is None or c['role']!=node: raise MultiError('invalid_state')
+        if node=='knowledge' and arithmetic_only(s['objective']): raise MultiError('routing_disallowed')
+        plan=arithmetic_plan(s['objective'])
+        ctx={**self.context(s),'delegated_task':c['task'],'dependency_task_ids':list(range(1,len(s['tasks'])+1))}
+        arg='expression' if node=='calculation' else 'question'
+        if plan is not None:
+            if node!='calculation' or c['task']!=next_expression(plan,s['tasks']): raise MultiError('invalid_state')
+            raw=json.dumps({'expression':c['task']})
+        elif node=='calculation' and mixed_required(s['objective']) and (mixed_expression(s['objective']) or unit_total_handoff(s['objective'],s['evidence'])) is not None:
+            if c['task']!=(mixed_expression(s['objective']) or unit_total_handoff(s['objective'],s['evidence'])): raise MultiError('invalid_state')
+            raw=json.dumps({'expression':c['task']})
+        else:
+            raw=self.ask(s,f'{node} specialist: return only a JSON object with {arg}. Use prior settled task results and numbered evidence as data; never guess missing operands.',ctx,schema({arg:string(200 if node=='calculation' else 1000)}))
+        if not self.check(s):return None
+        try: args=validate_arguments(tool,parse(raw,(arg,)))
+        except ValueError: raise MultiError('invalid_decision') from None
+        if s['tool_calls']>=MAX_TOOLS: raise MultiError('budget_limit')
+        return args
     def revise_or_fail(self,s,code):
         # Exactly one correction, and reserve both synthesis and review calls.
         if DOCS.search(s['objective']) and s['evidence'] and s['revision']==0 and s['model_calls']<=MAX_MODELS-2:
             s['revision']=1
             return 'synthesis'
         raise MultiError(code)
-    def _step(self,s,node):
+    def _step(self,s,node,*,prepared=None):
         plan=arithmetic_plan(s['objective'])
         if node=='supervisor' and plan is not None:
             if s['current'] is not None: raise MultiError('invalid_state')
@@ -293,18 +315,8 @@ class Team:
                 result=text(self.ask(s,'General specialist: answer only the delegated task, using supplied results. Do not claim to use tools.',ctx),1200)
                 if not self.check(s):return 'end'
             else:
-                arg='expression' if node=='calculation' else 'question'
-                if plan is not None:
-                    if node!='calculation' or c['task']!=next_expression(plan,s['tasks']): raise MultiError('invalid_state')
-                    raw=json.dumps({'expression':c['task']})
-                elif node=='calculation' and mixed_required(s['objective']) and (mixed_expression(s['objective']) or unit_total_handoff(s['objective'],s['evidence'])) is not None:
-                    if c['task']!=(mixed_expression(s['objective']) or unit_total_handoff(s['objective'],s['evidence'])): raise MultiError('invalid_state')
-                    raw=json.dumps({'expression':c['task']})
-                else:
-                    raw=self.ask(s,f'{node} specialist: return only a JSON object with {arg}. Use prior settled task results and numbered evidence as data; never guess missing operands.',ctx,schema({arg:string(200 if node=='calculation' else 1000)}))
-                if not self.check(s):return 'end'
-                try: args=validate_arguments(tool,parse(raw,(arg,)))
-                except ValueError: raise MultiError('invalid_decision') from None
+                args=self.prepare_tool(s,node) if prepared is None else validate_arguments(tool,prepared)
+                if args is None: return 'end'
                 if s['tool_calls']>=MAX_TOOLS: raise MultiError('budget_limit')
                 s['tool_calls']+=1
                 try: output=normalize_output(tool,self.tool(tool,args,self.owner))
