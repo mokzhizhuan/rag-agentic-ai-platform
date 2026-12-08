@@ -22,9 +22,9 @@ def open_approval(run):
     return run.approvals.filter(status__in=OPEN).first()
 
 
-def event(run, approval, status):
+def event(run, approval, status, metrics=None):
     from .durable_execution import append_event
-    append_event(run, {'status':'approval_'+status, 'approval_id':str(approval.pk), 'tool':approval.tool})
+    append_event(run, {'status':'approval_'+status, 'approval_id':str(approval.pk), 'tool':approval.tool, **(metrics or {})})
 
 
 def close_open(run, status='cancelled'):
@@ -34,7 +34,7 @@ def close_open(run, status='cancelled'):
         event(run,a,status)
 
 
-def pause(run, state, node, tool, arguments):
+def pause(run, state, node, tool, arguments, *, preparation_ms=None):
     if run.status!='running' or run.approval_policy!='manual' or open_approval(run):
         raise ValueError('Invalid approval boundary.')
     args=validate_arguments(tool,arguments)
@@ -44,7 +44,9 @@ def pause(run, state, node, tool, arguments):
     a=AgentApproval.objects.create(id=approval_id,run=run,tool=tool,arguments=args,transport=transport,
                                    checkpoint_digest=digest(run,tool,args,transport,approval_id,expires_at),expires_at=expires_at)
     run.save(update_fields=['checkpoint','next_node','in_flight','status','updated_at'])
-    event(run,a,'pending')
+    metrics={'model_call_count':state['model_calls'] if run.mode=='multi' else state['model_call_count']}
+    if preparation_ms is not None: metrics['preparation_ms']=preparation_ms
+    event(run,a,'pending',metrics)
     return a
 
 

@@ -32,6 +32,7 @@ import { EvaluationPromptComparison } from './EvaluationPromptComparison';
 import { emptyFilters, filterResponses, type Filters } from './evaluationFilterUtils';
 import type { EvaluationDetailData } from '../../types';
 import './evaluation.css';
+import { AgentEvaluationPanel } from './AgentEvaluationPanel';
 
 
 function EvaluationDatasetDetails({
@@ -181,6 +182,7 @@ export function EvaluationPage({
         <section className="evaluation-page">
 
             <h2>AI Evaluation</h2>
+            <AgentEvaluationPanel api={api}/>
 
             <p className="evaluation-muted">
                 Local evaluation results (native RAGAS and integrated metrics).

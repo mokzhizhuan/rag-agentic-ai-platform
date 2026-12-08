@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type Keycloak from 'keycloak-js';
 import { createApi } from '../../services/api';
 import './observability.css';
+import { AgentMetricsPanel } from './AgentMetricsPanel';
 
 type Provider = 'langsmith' | 'langfuse';
 const providers: Provider[] = ['langsmith', 'langfuse'];
@@ -33,6 +34,7 @@ export function ObservabilityPage({keycloak}: {keycloak: Keycloak}) {
   return <section className="obs-page">
     <h2>AI Observability</h2>
     <p>Local monitoring is enabled. Cloud export is manual only.</p>
+    <AgentMetricsPanel api={api}/>
     <div className="obs-providers">{providers.map(p=>{const c=data?.providers?.[p];return <div key={p} className="obs-card"><h3>{names[p]}</h3>
       <p>{!c?'Loading':!c.configured?'Credentials missing':c.enabled?'Available (manual only)':'Disabled'}</p>
       <p>{c?.project??c?.base_url??'—'}</p>

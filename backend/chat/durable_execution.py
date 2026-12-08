@@ -4,6 +4,8 @@ without retrieved private evidence may resume after worker loss.
 """
 from types import SimpleNamespace
 from copy import deepcopy
+from time import monotonic
+from ai_frameworks.observability.agent_timing import ToolMeasurement, elapsed_ms
 from django.db import transaction
 from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.controller import Controller
@@ -126,10 +128,14 @@ def drive(run_id, controller_factory=Controller):
                 elif a is not None:
                     finish(run,'failed','approval_state_changed'); return
             run.in_flight=True; run.save(update_fields=['in_flight','updated_at'])
+        measurement=ToolMeasurement(controller.tool) if node=='tool' else None
+        if measurement is not None: controller.tool=measurement
+        started=monotonic()
         if node=='initialize':
             controller.initialize(state); nxt='plan'
         else:
             nxt=getattr(controller,{'plan':'plan','tool':'execute','observe':'observe','final':'final'}[node])(state) or 'end'
+        duration=elapsed_ms(started)
         validate_runtime(state)
         event={'node':NODES[node],**{k:state[k] for k in ('iteration_count','tool_call_count','model_call_count')}}
         if node=='tool' and state['tool_history']:
@@ -137,7 +143,10 @@ def drive(run_id, controller_factory=Controller):
         with transaction.atomic():
             run=AgentRun.objects.select_for_update().get(pk=run_id)
             if run.status!='running' or not run.in_flight or (run.owner_sub,run.objective,run.mode,run.approval_policy)!=(owner,objective,'single',policy): raise RuntimeError('Run changed unexpectedly.')
-            append_event(run,progress_payload(event))
+            payload=progress_payload(event)
+            payload['node_duration_ms']=duration
+            if measurement is not None: payload.update(measurement.metadata())
+            append_event(run,payload)
             if state['status'] in TERMINAL:
                 # Cancellation accepted before result commit wins, unlike a late request.
                 if run.cancel_requested and state['status']=='completed': finish(run,'cancelled',state=state)

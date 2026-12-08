@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'react';
+import type { Api } from '../../services/api';
+import './agentMetrics.css';
+
+type Timing = {samples:number; average_ms:number|null};
+type Trace = {sequence:number; node?:string; status?:string; tool?:string; tool_status?:string; tool_transport?:string; node_duration_ms?:number; tool_dispatch_ms?:number; tool_dispatched?:boolean; model_call_count?:number; tool_call_count?:number; retrieval_round?:number; retrieval_covered?:number; retrieval_requested?:number; retrieval_conflicts?:number};
+type Coverage = {retrieval_round:number; retrieval_covered:number; retrieval_requested:number; retrieval_conflicts:number};
+type Run = {id:string; mode:string; policy:string; status:string; error:string|null; created_at:string; wall_ms:number|null; trace_complete:boolean; truncated:boolean; events:Trace[]; nodes:Trace[]; tools:Trace[]; approvals:{tool:string;status:string;decision_ms:number|null;resume_ms:number|null}[]; model_calls_observed:number|null; coverage:Coverage|null; security_denials:number; preparation_ms:number[]};
+type Summary = {runs:number; statuses:Record<string,number>; terminal_runs:number; completion_rate:number|null; wall_time:Timing; node_metrics:({node:string;visits:number}&Timing)[]; tool_metrics:({tool:string;recorded_outcomes:number;successes:number;legacy_outcomes:number}&Timing)[]; approval_statuses:Record<string,number>; decision_time:Timing; resume_time:Timing; preparation_time:Timing; retrieval:{runs:number;covered:number;requested:number;conflicts:number;refined_runs:number;coverage_rate:number|null};security_denials:number;truncated_runs:number;failure_codes:Record<string,number>;observed_model_calls:number;model_count_samples:number};
+type Metrics = {schema:string; limit:number; summary:Summary; runs:Run[]};
+export const ms = (n:number|null|undefined) => n==null?'—':`${n.toLocaleString(undefined,{maximumFractionDigits:2})} ms`;
+const pct = (n:number|null) => n==null?'—':`${(n*100).toFixed(1)}%`;
+const timing = (t:Timing) => `${ms(t.average_ms)} (${t.samples} measured)`;
+
+export function useAgentData<T>(api:Api,path:string,enabled=true) {
+  const [data,setData]=useState<T|null>(null);
+  const [error,setError]=useState(false);
+  const [loading,setLoading]=useState(false);
+  const [revision,setRevision]=useState(0);
+  useEffect(()=>{
+    if(!enabled)return;
+    let disposed=false;const controller=new AbortController();
+    setLoading(true);setError(false);setData(null);
+    void api(path,{signal:controller.signal}).then(result=>{if(!disposed)setData(result as T);}).catch(()=>{if(!disposed)setError(true);}).finally(()=>{if(!disposed)setLoading(false);});
+    return ()=>{disposed=true;controller.abort();};
+  },[api,path,enabled,revision]);
+  return {data:enabled?data:null,error,loading,refresh:()=>setRevision(v=>v+1)};
+}
+
+export function AgentMetricsPanel({api}:{api:Api}) {
+  const [open,setOpen]=useState(false);
+  const {data,error,loading,refresh}=useAgentData<Metrics>(api,'/api/observability/agents/',open);
+  const s=data?.summary;
+  return <section className="agent-metrics" aria-label="Durable agent observability">
+    <h3>Durable Agent Observability</h3>
+    <p className="agent-metrics-muted">Local, owner-scoped saved runs only. Advanced streaming and cloud traces remain in the existing execution history. No objectives, answers, document content or tool arguments are exported by this panel.</p>
+    <button type="button" onClick={()=>setOpen(v=>!v)}>{open?'Hide agent metrics':'Show agent metrics'}</button>
+    {open&&<>
+      <button type="button" disabled={loading} onClick={refresh}>Refresh agent metrics</button>
+      {loading&&<p role="status">Loading agent metrics…</p>}{error&&<p role="alert">Unable to retrieve agent metrics.</p>}
+      {s&&data&&<>
+        <p className="agent-metrics-muted">Latest {data.limit} saved runs at refresh time. Deleted runs are excluded. Historical timings not recorded appear as —. Recorded outcome counts include legacy events; they are not proof of all dispatch attempts.</p>
+        <div className="agent-stat-grid">
+          {[['Saved runs',s.runs],['Workflow completion',pct(s.completion_rate)],['Mean wall time',timing(s.wall_time)],['Structured evidence coverage',pct(s.retrieval.coverage_rate)],['Security-denial events',s.security_denials],['Approval decision time',timing(s.decision_time)]].map(([label,value])=><div className="agent-stat" key={label}><small>{label}</small><strong>{value}</strong></div>)}
+        </div>
+        <p>Terminal runs: {s.terminal_runs} · {Object.entries(s.statuses).map(([k,v])=>`${k}: ${v}`).join(' · ')||'No saved runs'}</p>
+        <p>Observed model-call reservations: {s.observed_model_calls} across {s.model_count_samples} runs with counters. Missing counters are not zero.</p>
+        <p>Failure codes: {Object.entries(s.failure_codes).map(([k,v])=>`${k}: ${v}`).join(' · ')||'None recorded'}</p>
+        <p>Wall time includes queueing and human approval wait. Node and dispatch averages include only measured samples; dispatch duration is a subset of node time.</p>
+        <h4>Supervisor and specialist node visits</h4>
+        <div className="agent-table-wrap"><table><thead><tr><th>Node</th><th>Visits</th><th>Mean node duration</th></tr></thead><tbody>{s.node_metrics.map(n=><tr key={n.node}><td>{n.node}</td><td>{n.visits}</td><td>{timing(n)}</td></tr>)}</tbody></table></div>
+        <h4>Tool outcomes and dispatch latency</h4>
+        <div className="agent-table-wrap"><table><thead><tr><th>Tool</th><th>Recorded outcomes</th><th>Successes</th><th>Legacy outcomes</th><th>Mean dispatch duration</th></tr></thead><tbody>{s.tool_metrics.map(t=><tr key={t.tool}><td>{t.tool}</td><td>{t.recorded_outcomes}</td><td>{t.successes}/{t.recorded_outcomes} ({pct(t.successes/t.recorded_outcomes)})</td><td>{t.legacy_outcomes}</td><td>{timing(t)}</td></tr>)}</tbody></table></div>
+        <h4>Structured retrieval and human approval</h4>
+        <p>Completed structured runs: {s.retrieval.runs} · Covered fields: {s.retrieval.covered}/{s.retrieval.requested} · Conflicting fields: {s.retrieval.conflicts} · Refined runs: {s.retrieval.refined_runs}</p>
+        <p>Approval records: {Object.entries(s.approval_statuses).map(([k,v])=>`${k}: ${v}`).join(' · ')||'None'}</p>
+        <p>Mean approval-to-consumption: {timing(s.resume_time)} · Manual preparation: {timing(s.preparation_time)}</p>
+        {s.truncated_runs>0&&<p role="status">{s.truncated_runs} traces exceed the display limit; metrics are partial for these runs.</p>}
+        <h4>Saved execution traces</h4>
+        {data.runs.map(r=><details className="agent-trace" key={r.id}><summary>{r.mode} · {r.policy} · {r.status} · {new Date(r.created_at).toLocaleString()}</summary>
+          <p className="agent-metrics-muted">Run {r.id} · {r.trace_complete?'Terminal event recorded':'Active or incomplete trace'} · Wall {ms(r.wall_ms)} · Model calls observed {r.model_calls_observed??'—'}</p>
+          {r.error&&<p>Result code: {r.error}</p>}{r.security_denials>0&&<p>Security denials: {r.security_denials}</p>}
+          {r.coverage&&<p>Last successful retrieval: {r.coverage.retrieval_covered}/{r.coverage.retrieval_requested} fields · Round {r.coverage.retrieval_round} · Conflicts {r.coverage.retrieval_conflicts}</p>}
+          <div className="agent-table-wrap"><table><thead><tr><th>Sequence</th><th>Node / status</th><th>Tool / outcome</th><th>Node time</th><th>Dispatch time</th></tr></thead><tbody>{r.events.map(n=><tr key={n.sequence}><td>{n.sequence}</td><td>{n.node??'Lifecycle'} · {n.status??'—'}</td><td>{n.tool??'—'} {n.tool_dispatched===false?'not dispatched':n.tool_status??''} {n.tool_transport??''}</td><td>{ms(n.node_duration_ms)}</td><td>{ms(n.tool_dispatch_ms)}</td></tr>)}</tbody></table></div>
+          {r.approvals.length>0&&<><h5>Approval records</h5><div className="agent-table-wrap"><table><thead><tr><th>Tool</th><th>Status</th><th>Decision</th><th>Resume</th></tr></thead><tbody>{r.approvals.map((a,i)=><tr key={i}><td>{a.tool}</td><td>{a.status}</td><td>{ms(a.decision_ms)}</td><td>{ms(a.resume_ms)}</td></tr>)}</tbody></table></div></>}
+        </details>)}
+      </>}
+    </>}
+  </section>;
+}
