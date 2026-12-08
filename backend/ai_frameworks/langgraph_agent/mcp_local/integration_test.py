@@ -26,6 +26,8 @@ from .protocol import MCPError
 
 MODEL = 'mcp-regression-embed'
 A, B = 'mcp-regression-owner-a', 'mcp-regression-owner-b'
+STRUCTURED = "Search my knowledge base for Project Atlas's database, authentication service and equipment unit price."
+REFINED = 'Which authentication service does Project Atlas use?'
 ATLAS = "Search my knowledge base for Project Atlas's equipment cost per unit, then calculate the total cost for 25 units using the retrieved price."
 
 
@@ -46,7 +48,8 @@ class EmbeddingHandler(BaseHTTPRequestHandler):
             count = 1 if isinstance(inputs, str) else len(inputs) if isinstance(inputs, list) else 0
             if not 1 <= count <= 8:
                 self.send_error(400); return
-            payload = {'model': MODEL, 'embeddings': [[1.0, 0.0, 0.0] for _ in range(count)]}
+            queries = [inputs] if isinstance(inputs, str) else inputs
+            payload = {'model': MODEL, 'embeddings': [[0.0, 1.0, 0.0] if q == REFINED else [1.0, 0.0, 0.0] for q in queries]}
         elif self.path == '/api/show':
             payload = {'model': MODEL, 'capabilities': ['embedding'], 'details': {}}
         else:
@@ -183,3 +186,84 @@ class MCPDatabaseTests(TransactionTestCase):
     def test_manual_grounded_evidence_revoked(self):
         run,second,approve=self.manual_atlas(); approve(second); self.a.delete(); self.assertTrue(process_one()); run.refresh_from_db()
         self.assertEqual((run.status,run.error_code),('failed','approval_evidence_changed')); self.assertFalse(run.events.filter(payload__node='multi_calculation').exists())
+
+
+    def structured_fixture(self):
+        # Two disjoint vectors ensure the initial search and focused rewrite
+        # exercise separate real pgvector retrievals with top_k=1.
+        top_k = patch.dict(os.environ, {'RAG_TOP_K': '1'})
+        top_k.start(); self.addCleanup(top_k.stop)
+        KnowledgeChunk.objects.filter(document=self.a).update(text='Project Atlas uses PostgreSQL as its database.')
+        other = self.document(A, 'atlas-refined.txt', 'Project Atlas uses Keycloak for authentication. Each equipment unit costs 120 SGD.')
+        KnowledgeChunk.objects.filter(document=other).update(embedding=[0.0, 1.0, 0.0])
+        foreign = self.document(B, 'atlas-foreign.txt', 'Project Atlas uses Auth0 for authentication. Each equipment unit costs 999 SGD.')
+        KnowledgeChunk.objects.filter(document=foreign).update(embedding=[0.0, 1.0, 0.0])
+        return other
+
+    def structured_run(self, manual=False):
+        return AgentRun.objects.create(owner_sub=A,request_id=uuid4(),objective=STRUCTURED,mode='multi',approval_policy='manual' if manual else 'automatic')
+
+    def structured_decide(self, run, approval, decision='approve'):
+        from rest_framework.test import APIRequestFactory, force_authenticate
+        from core.authentication import TokenUser
+        from chat.durable_views import approval_decision
+        req=APIRequestFactory().post('/',{'decision':decision},format='json')
+        force_authenticate(req,user=TokenUser({'sub':A}))
+        self.assertEqual(approval_decision(req,run.pk,approval.pk).status_code,200)
+
+    def assert_structured_result(self, run, other):
+        run.refresh_from_db()
+        self.assertEqual(run.status,'completed',run.error_code)
+        self.assertIn('PostgreSQL [1]',run.answer); self.assertIn('Keycloak [2]',run.answer)
+        self.assertIn('SGD 120 [2]',run.answer); self.assertNotIn('999',run.answer); self.assertNotIn('Auth0',run.answer)
+        self.assertEqual([p['document_id'] for p in run.sources],[self.a.pk,other.pk])
+        events=list(run.events.filter(payload__node='multi_knowledge').values_list('payload',flat=True))
+        self.assertEqual([(e['retrieval_round'],e['retrieval_covered'],e['retrieval_requested'],e['model_call_count']) for e in events],[(1,1,3,0),(2,3,3,0)])
+        self.assertEqual(run.checkpoint,{})
+        return events
+
+    def test_structured_real_mcp_refinement(self):
+        other=self.structured_fixture(); run=self.structured_run()
+        self.assertTrue(process_one()); events=self.assert_structured_result(run,other)
+        self.assertEqual([e['tool_transport'] for e in events],['mcp','mcp'])
+
+    def test_structured_native_refinement(self):
+        other=self.structured_fixture(); run=self.structured_run()
+        with patch.dict(os.environ,{'RAG_AGENT_TOOL_TRANSPORT':'native'}):
+            self.assertTrue(process_one())
+        self.assert_structured_result(run,other)
+
+    def test_structured_manual_refinement_two_approvals(self):
+        other=self.structured_fixture(); run=self.structured_run(manual=True)
+        self.assertTrue(process_one()); run.refresh_from_db()
+        self.assertEqual(run.status,'awaiting_approval'); self.assertEqual(run.checkpoint['tool_calls'],0)
+        first=run.approvals.get(status='pending'); self.assertEqual(first.tool,'knowledge_search')
+        self.assertEqual(first.arguments,{'question':'Project Atlas database technology, authentication service, equipment cost per unit'})
+        self.structured_decide(run,first); self.assertTrue(process_one()); run.refresh_from_db()
+        self.assertEqual(run.status,'awaiting_approval'); self.assertEqual(run.checkpoint['tool_calls'],1)
+        second=run.approvals.get(status='pending'); self.assertEqual(second.arguments,{'question':REFINED})
+        self.assertNotEqual(first.pk,second.pk)
+        self.structured_decide(run,second); self.assertTrue(process_one())
+        self.assert_structured_result(run,other)
+        self.assertEqual(run.approvals.filter(status='consumed').count(),2)
+
+    def test_structured_reject_refinement(self):
+        self.structured_fixture(); run=self.structured_run(manual=True)
+        self.assertTrue(process_one()); run.refresh_from_db()
+        self.structured_decide(run,run.approvals.get(status='pending')); self.assertTrue(process_one()); run.refresh_from_db()
+        second=run.approvals.get(status='pending'); self.structured_decide(run,second,'reject'); run.refresh_from_db(); second.refresh_from_db()
+        self.assertEqual((run.status,run.error_code,second.status),('failed','approval_rejected','rejected'))
+        self.assertIsNone(second.consumed_at); self.assertFalse(process_one())
+        self.assertEqual(run.events.filter(payload__node='multi_knowledge').count(),1)
+
+    def test_structured_evidence_rechecked_before_publication(self):
+        self.structured_fixture(); run=self.structured_run()
+        class RevokingTeam(Team):
+            def step(inner,state,node,**kw):
+                nxt=super().step(state,node,**kw)
+                if node=='verification': self.a.delete()
+                return nxt
+        with patch('chat.multi_execution.drive_multi',side_effect=lambda pk:drive_multi(pk,RevokingTeam)):
+            self.assertTrue(process_one())
+        run.refresh_from_db(); self.assertEqual((run.status,run.error_code),('failed','retrieval_evidence_changed'))
+        self.assertEqual(run.answer,''); self.assertEqual(run.sources,[])

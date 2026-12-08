@@ -32,3 +32,13 @@ class MultiGraphTests(TestCase):
         state=run_graph(team,USER)
         self.assertEqual((state['status'],state['model_calls'],state['tool_calls']),('completed',4,2))
         self.assertEqual([t['role'] for t in state['tasks']],['knowledge','calculation'])
+
+    def test_structured_refinement_graph(self):
+        from .retrieval_test import OBJECTIVE, passage
+        batches=iter([[passage('Project Atlas uses PostgreSQL as its database.')],
+                      [passage('Project Atlas uses Keycloak for authentication. Each equipment unit costs 120 SGD.',2)]])
+        def no_model(*_): raise AssertionError('Unexpected inference')
+        team=Team(USER,uuid4(),OBJECTIVE,model=no_model,tool=lambda *_:next(batches))
+        state=run_graph(team,USER)
+        self.assertEqual((state['status'],state['model_calls'],state['tool_calls']),('completed',0,2))
+        self.assertIn('SGD 120 [2]',state['answer'])

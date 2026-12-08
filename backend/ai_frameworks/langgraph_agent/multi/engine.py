@@ -11,6 +11,7 @@ from ..advanced.registry import dispatch, normalize_output, validate_arguments
 from ..mcp_local.protocol import MCPError
 from ..advanced.planner import _unique
 from ..advanced.owner_context import resolve_owner_context
+from . import retrieval
 
 ROLES = MappingProxyType({'knowledge':'knowledge_search', 'calculation':'calculator', 'general':None})
 MAX_TASKS, MAX_MODELS, MAX_TOOLS = 4, 10, 5
@@ -54,7 +55,7 @@ def validate(s, owner, run_id, objective):
     if str(UUID(s['run_id']))!=s['run_id'] or UUID(s['run_id']).version!=4: raise MultiError('invalid_state')
     for k,cap in [('model_calls',MAX_MODELS),('tool_calls',MAX_TOOLS),('revision',1)]:
         if type(s[k]) is not int or not 0<=s[k]<=cap: raise MultiError('invalid_state')
-    if type(s['tasks']) is not list or len(s['tasks'])>MAX_TASKS or type(s['evidence']) is not list or len(s['evidence'])>4: raise MultiError('invalid_state')
+    if type(s['tasks']) is not list or len(s['tasks'])>MAX_TASKS or type(s['evidence']) is not list or len(s['evidence'])>(retrieval.MAX_PASSAGES if retrieval.classify(objective) else 4): raise MultiError('invalid_state')
     for t in s['tasks']:
         if type(t) is not dict or set(t)!={'role','task','result'} or t['role'] not in ROLES: raise MultiError('invalid_state')
         text(t['task'],500); text(t['result'],1200)
@@ -64,6 +65,19 @@ def validate(s, owner, run_id, objective):
         text(c['task'],500)
     for e in s['evidence']:
         if normalize_output('knowledge_search',[e]) != [e]: raise MultiError('invalid_state')
+    structured = retrieval.classify(objective)
+    if structured:
+        queries = retrieval.allowed_queries(structured)
+        done = [t['task'] for t in s['tasks']]
+        if (any(t['role'] != 'knowledge' for t in s['tasks']) or
+                len(s['evidence']) > 2*len(done) or s['tool_calls'] not in (len(done), len(done)+1) or
+                (s['tool_calls'] == len(done)+1 and c is None and s['status']=='running') or s['model_calls'] != 0 or s['revision'] != 0 or
+                (done and (done[0] != queries[0] or any(q not in queries for q in done) or
+                           len(set(done)) != len(done) or done != sorted(done, key=queries.index))) or
+                (c is not None and (c['role'] != 'knowledge' or c['task'] != retrieval.next_query(structured, s['tasks'], s['evidence'])))):
+            raise MultiError('invalid_state')
+        if len({(e['document_id'], e['chunk_index']) for e in s['evidence']}) != len(s['evidence']):
+            raise MultiError('invalid_state')
     if s['status'] not in ('running','completed','failed','cancelled'): raise MultiError('invalid_state')
     for k in ('draft','answer'):
         if not isinstance(s[k],str) or len(s[k])>4000: raise MultiError('invalid_state')
@@ -254,7 +268,11 @@ class Team:
         plan=arithmetic_plan(s['objective'])
         ctx={**self.context(s),'delegated_task':c['task'],'dependency_task_ids':list(range(1,len(s['tasks'])+1))}
         arg='expression' if node=='calculation' else 'question'
-        if plan is not None:
+        structured = retrieval.classify(s['objective'])
+        if structured:
+            if node != 'knowledge' or c['task'] != retrieval.next_query(structured,s['tasks'],s['evidence']): raise MultiError('invalid_state')
+            raw=json.dumps({'question':c['task']})
+        elif plan is not None:
             if node!='calculation' or c['task']!=next_expression(plan,s['tasks']): raise MultiError('invalid_state')
             raw=json.dumps({'expression':c['task']})
         elif node=='calculation' and mixed_required(s['objective']) and (mixed_expression(s['objective']) or unit_total_handoff(s['objective'],s['evidence'])) is not None:
@@ -275,6 +293,12 @@ class Team:
         raise MultiError(code)
     def _step(self,s,node,*,prepared=None):
         plan=arithmetic_plan(s['objective'])
+        structured=retrieval.classify(s['objective'])
+        if node=='supervisor' and structured:
+            if s['current'] is not None: raise MultiError('invalid_state')
+            query=retrieval.next_query(structured,s['tasks'],s['evidence'])
+            if query is None: return 'synthesis'
+            s['current']={'role':'knowledge','task':query};return 'knowledge'
         if node=='supervisor' and plan is not None:
             if s['current'] is not None: raise MultiError('invalid_state')
             count=1 if len(plan)==1 else 2
@@ -317,6 +341,7 @@ class Team:
             else:
                 args=self.prepare_tool(s,node) if prepared is None else validate_arguments(tool,prepared)
                 if args is None: return 'end'
+                if structured and (node != 'knowledge' or args != {'question':c['task']}): raise MultiError('invalid_state')
                 if s['tool_calls']>=MAX_TOOLS: raise MultiError('budget_limit')
                 s['tool_calls']+=1
                 try: output=normalize_output(tool,self.tool(tool,args,self.owner))
@@ -328,13 +353,23 @@ class Team:
                 if not self.check(s):return 'end'
                 if node=='calculation':result=output
                 else:
-                    existing={(p['document_id'],p['chunk_index']) for p in s['evidence']}
+                    existing={(p['document_id'],p['chunk_index']):p for p in s['evidence']}
                     for p in output:
                         k=(p['document_id'],p['chunk_index'])
-                        if k not in existing and len(s['evidence'])<4: s['evidence'].append(p);existing.add(k)
+                        if structured and k in existing and any(p[f]!=existing[k][f] for f in ('text','filename','page')):
+                            raise MultiError('verification_missing_evidence')
+                        if k not in existing and len(s['evidence'])<(retrieval.MAX_PASSAGES if structured else 4): s['evidence'].append(p);existing[k]=p
                     result='Retrieved evidence' if output else 'No evidence found'
             s['tasks'].append({**c,'result':result});s['current']=None;return 'supervisor'
         if s['current'] is not None: raise MultiError('invalid_state')
+        if structured:
+            if not s['tasks'] or s['tool_calls']!=len(s['tasks']) or retrieval.next_query(structured,s['tasks'],s['evidence']) is not None:
+                raise MultiError('verification_missing_task')
+            expected=retrieval.answer(structured,s['evidence'])
+            if node=='synthesis':
+                s['draft']=expected;return 'verification'
+            if node!='verification' or s['draft']!=expected: raise MultiError('verification_result_mismatch')
+            s.update(status='completed',answer=expected);return 'end'
         if plan is not None:
             if s['tool_calls']!=len(s['tasks']) or s['evidence']: raise MultiError('verification_result_mismatch')
             expected=arithmetic_answer(plan,s['tasks'])

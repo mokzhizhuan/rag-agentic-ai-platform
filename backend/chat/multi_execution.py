@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from django.db import transaction
 from ai_frameworks.langgraph_agent.multi.engine import Team, initial, validate, NODES, ROLES, MAX_TASKS, MAX_MODELS, MAX_TOOLS, MultiError
 from ai_frameworks.langgraph_agent.mcp_local.protocol import public_diagnostics
+from ai_frameworks.langgraph_agent.multi import retrieval
 from .durable_models import AgentRun
 from . import approvals
 
@@ -58,6 +59,9 @@ def drive_multi(run_id, team_factory=Team):
         nxt=team.step(state,node) if prepared is None else team.step(state,node,prepared=prepared)
         validate(state,owner,run_id,objective)
         payload=dict(node='multi_'+node,status='completed' if state['status'] in ('running','completed') else state['status'],task_count=len(state['tasks']),tool_call_count=state['tool_calls'],model_call_count=state['model_calls'])
+        structured=retrieval.classify(objective)
+        if structured and node=='knowledge':
+            payload.update(retrieval_round=1 if state['tool_calls']<=1 else 2, **retrieval.progress(structured,state['evidence']))
         if node in ROLES and ROLES[node]:
             diagnostic=public_diagnostics(getattr(team,'tool_diagnostics',{}))
             if diagnostic:
@@ -68,7 +72,15 @@ def drive_multi(run_id, team_factory=Team):
             if run.status!='running' or not run.in_flight or run.owner_sub!=owner or run.mode!='multi':raise ValueError('Run changed.')
             append_event(run,payload)
             if run.cancel_requested or state['status']=='cancelled':finish(run,'cancelled',state=state);return
-            if state['status']!='running':finish(run,state['status'],state['error'],state);return
+            if state['status']!='running':
+                if structured and state['status']=='completed':
+                    # Recheck all retained evidence immediately before publishing,
+                    # including evidence collected before a refinement/approval pause.
+                    from ai_frameworks.langgraph_agent.mcp_local.client import verify_scope
+                    try: verify_scope(state['evidence'],owner)
+                    except Exception:
+                        finish(run,'failed','retrieval_evidence_changed');return
+                finish(run,state['status'],state['error'],state);return
             if nxt not in NODES:raise ValueError('Invalid next node.')
             run.checkpoint=state;run.next_node=nxt;run.in_flight=False
             run.save(update_fields=['checkpoint','next_node','in_flight','updated_at'])

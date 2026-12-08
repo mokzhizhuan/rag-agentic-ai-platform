@@ -3,7 +3,7 @@ import type { Api } from '../../services/api';
 import './durableAgent.css';
 
 type Approval = {id:string;tool:string;arguments:Record<string,string>;transport:string;status:string;expires_at:string};
-type Run = {approval_policy?:'automatic'|'manual';approval?:Approval|null;id:string; mode?:'single'|'multi'; objective:string; status:string; cancel_requested:boolean; error_code:string; answer?:string; sources?:{filename:string;document_id:number;chunk_index:number;page:number|null}[]; events?:{node?:string;status:string;tool?:string;tool_status?:string;tool_transport?:'mcp';tool_error_code?:string;task_count?:number;iteration_count?:number;tool_call_count?:number;model_call_count?:number}[]};
+type Run = {approval_policy?:'automatic'|'manual';approval?:Approval|null;id:string; mode?:'single'|'multi'; objective:string; status:string; cancel_requested:boolean; error_code:string; answer?:string; sources?:{filename:string;document_id:number;chunk_index:number;page:number|null}[]; events?:{node?:string;status:string;tool?:string;tool_status?:string;tool_transport?:'mcp';tool_error_code?:string;task_count?:number;iteration_count?:number;tool_call_count?:number;model_call_count?:number;retrieval_round?:number;retrieval_requested?:number;retrieval_covered?:number;retrieval_conflicts?:number}[]};
 const active = (r:Run) => ['queued','running','awaiting_approval'].includes(r.status);
 export function DurableAgentPanel({api}:{api:Api}) {
     const [objective,setObjective]=useState('');
@@ -75,6 +75,7 @@ export function DurableAgentPanel({api}:{api:Api}) {
         <p className="durable-muted">Manual mode pauses before each tool. Planning may use the local model before approval.</p>
         <label className="durable-label" htmlFor="durable-objective">Agent objective</label>
         <textarea id="durable-objective" placeholder="Describe the task for your durable agent…" rows={3} maxLength={1500} value={objective} disabled={busy} onChange={e=>setObjective(e.target.value)}/>
+        {mode==='multi'&&<p className="durable-muted">Structured agentic RAG example: Search my knowledge base for Project Atlas's database, authentication service and equipment unit price. Supports up to three of these fields or verification code; missing fields trigger focused searches.</p>}
         <div className="durable-actions">
             <button type="button" disabled={busy||objective.trim().length<2} onClick={()=>void submit()}>{mode==='multi'?'Queue multi-agent run':'Queue durable run'}</button>
             <button type="button" className="durable-secondary" disabled={busy} onClick={()=>setRevision(v=>v+1)}>Refresh runs</button>
@@ -95,7 +96,7 @@ export function DurableAgentPanel({api}:{api:Api}) {
                 {detail.status==='awaiting_approval'&&<div className="durable-actions"><button type="button" disabled={busy||detail.cancel_requested} onClick={()=>void decide('approve')}>Approve exact operation</button><button type="button" className="durable-danger" disabled={busy||detail.cancel_requested} onClick={()=>void decide('reject')}>Reject and stop</button></div>}
             </div>}
             <h4>Execution history</h4>
-            <ol className="durable-events">{detail.events?.map((e,i)=><li key={i}><div><strong>{e.node?(labels[e.node]||e.node):e.status}</strong>{e.tool&&<span className={e.tool_status==='error'?'durable-error':'durable-tool'}> · {e.tool}{e.tool_status?` (${e.tool_status})`:''}{e.tool_transport==='mcp'?' · MCP':''}{e.tool_error_code?` · ${e.tool_error_code}`:''}</span>}</div>{typeof e.model_call_count==='number'&&<span className="durable-muted">{detail.mode==='multi'?`Tasks ${e.task_count}/4 · Tools ${e.tool_call_count}/5 · Models ${e.model_call_count}/10`:`Iterations ${e.iteration_count}/5 · Tools ${e.tool_call_count}/5 · Models ${e.model_call_count}/6`}</span>}</li>)}</ol>
+            <ol className="durable-events">{detail.events?.map((e,i)=><li key={i}><div><strong>{e.node?(labels[e.node]||e.node):e.status}</strong>{e.tool&&<span className={e.tool_status==='error'?'durable-error':'durable-tool'}> · {e.tool}{e.tool_status?` (${e.tool_status})`:''}{e.tool_transport==='mcp'?' · MCP':''}{e.tool_error_code?` · ${e.tool_error_code}`:''}</span>}</div>{typeof e.model_call_count==='number'&&<span className="durable-muted">{detail.mode==='multi'?`Tasks ${e.task_count}/4 · Tools ${e.tool_call_count}/5 · Models ${e.model_call_count}/10`:`Iterations ${e.iteration_count}/5 · Tools ${e.tool_call_count}/5 · Models ${e.model_call_count}/6`}</span>}{typeof e.retrieval_round==='number'&&<div className="durable-muted">Retrieval round {e.retrieval_round}/2 · Coverage {e.retrieval_covered}/{e.retrieval_requested} · Conflicts {e.retrieval_conflicts}</div>}</li>)}</ol>
             {detail.answer&&<div className="durable-result"><h4>Saved result</h4><p>{detail.answer}</p></div>}
             {!!detail.sources?.length&&<div className="durable-sources"><h4>Sources</h4>{detail.sources.map((s,i)=><p key={i}>[{i+1}] {s.filename} · chunk {s.chunk_index}</p>)}</div>}
         </div>}
