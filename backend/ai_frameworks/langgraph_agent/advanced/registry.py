@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 import math
 import os
+from ..security import safe_text, safe_owner, numeric_output
 
 @dataclass(frozen=True)
 class ToolSpec:
@@ -25,13 +26,15 @@ def validate_arguments(name, arguments):
     if type(arguments) is not dict or set(arguments) != {spec.argument}:
         raise InvalidDecision('Invalid tool arguments.')
     value = arguments[spec.argument]
-    if not isinstance(value, str) or not 1 <= len(value.strip()) <= spec.maximum:
-        raise InvalidDecision('Invalid tool argument.')
-    return {spec.argument: value.strip()}
+    try:
+        return {spec.argument: safe_text(value, spec.maximum)}
+    except ValueError:
+        raise InvalidDecision('Invalid tool argument.') from None
 
 def dispatch_native(name, arguments, owner):
     """Existing local implementations; also called by the trusted MCP server."""
     args = validate_arguments(name, arguments)
+    safe_owner(owner)
     from ..tools import calculate, knowledge_search
     if name == 'calculator':
         return calculate(args['expression'])
@@ -53,8 +56,13 @@ def dispatch(name, arguments, owner, *, cancelled=None, diagnostics=None):
     if diagnostics is not None:
         diagnostics.clear()
     args = validate_arguments(name, arguments)
+    safe_owner(owner)
     if configured_transport() == 'native':
-        return dispatch_native(name, args, owner)
+        output = normalize_output(name, dispatch_native(name, args, owner))
+        if name == 'knowledge_search':
+            from ..mcp_local.client import verify_scope
+            verify_scope(output, owner)
+        return output
     from ..mcp_local.client import call_tool
     from ..mcp_local.protocol import MCPError
     if diagnostics is not None:
@@ -69,14 +77,12 @@ def dispatch(name, arguments, owner, *, cancelled=None, diagnostics=None):
 
 def normalize_output(name, output):
     if name == 'calculator':
-        if not isinstance(output, str) or len(output) > 100 or not output.strip():
-            raise ValueError('Invalid calculator output.')
-        return output
-    if name != 'knowledge_search' or not isinstance(output, list):
+        return numeric_output(output)
+    if name != 'knowledge_search' or type(output) is not list or len(output)>20:
         raise ValueError('Invalid retrieval output.')
     result = []
     for p in output[:2]:
-        if not isinstance(p, dict):
+        if type(p) is not dict or set(p)!={'document_id','chunk_index','page','similarity','text','filename'}:
             raise ValueError('Invalid passage.')
         doc, index, page = p.get('document_id'), p.get('chunk_index'), p.get('page')
         score = p.get('similarity')
@@ -85,6 +91,10 @@ def normalize_output(name, output):
             or type(score) not in (int,float) or not -1 <= score <= 1 or not math.isfinite(score)
             or not isinstance(p.get('text'), str) or not isinstance(p.get('filename'), str)):
             raise ValueError('Invalid passage.')
+        # Inspect the selected full passage before truncation. Reject rather
+        # than alter evidence, so citations still identify exact source text.
+        safe_text(p['text'], 65536)
+        safe_text(p['filename'], 4096, multiline=False)
         result.append(dict(document_id=doc, chunk_index=index, page=page,
                            similarity=score, filename=p['filename'][:150], text=p['text'][:800]))
     return result

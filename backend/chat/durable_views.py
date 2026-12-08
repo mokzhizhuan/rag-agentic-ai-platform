@@ -7,6 +7,7 @@ from ai_frameworks.langgraph_agent.advanced.owner_context import resolve_owner_c
 from .durable_models import AgentRun
 from .durable_execution import cancel_run, ACTIVE
 from . import approvals
+from ai_frameworks.langgraph_agent.security import safe_text
 
 
 def owner(request):
@@ -38,7 +39,8 @@ def runs(request):
     if mode not in ('single','multi'): return Response({'detail':'Invalid mode.'},status=400)
     try:
         key=UUID(data['request_id'])
-        if key.version!=4 or not isinstance(objective,str) or not 2<=len(objective.strip())<=1500: raise ValueError()
+        if key.version!=4: raise ValueError()
+        objective=safe_text(objective,1500,minimum=2)
     except (ValueError,TypeError,AttributeError): return Response({'detail':'Invalid request.'},status=400)
     with transaction.atomic():
         # Serialize enqueue across processes; bound outstanding work globally.

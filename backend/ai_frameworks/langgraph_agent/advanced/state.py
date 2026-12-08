@@ -1,6 +1,7 @@
 """Request-local advanced agent state; not a checkpoint or API payload."""
 from typing import Literal, TypedDict
 from uuid import uuid4
+from ..security import safe_text, safe_owner
 
 AgentStatus = Literal['pending', 'running', 'completed', 'failed', 'cancelled']
 Provider = Literal['ollama', 'openai']
@@ -51,10 +52,8 @@ def create_advanced_state(objective: str, owner_sub: str, *,
     Identity and conversation authorization must be checked by the caller.
     This factory does not authorize database access or enforce execution budgets.
     """
-    if not isinstance(objective, str) or not 2 <= len(objective.strip()) <= 1500:
-        raise ValueError('Invalid objective.')
-    if not isinstance(owner_sub, str) or not owner_sub.strip() or owner_sub != owner_sub.strip() or len(owner_sub) > 120:
-        raise ValueError('Invalid owner identity.')
+    objective = safe_text(objective, 1500, minimum=2)
+    safe_owner(owner_sub)
     if provider not in ('ollama', 'openai'):
         raise ValueError('Unsupported provider.')
     if conversation_id is not None and (type(conversation_id) is not int or conversation_id <= 0):

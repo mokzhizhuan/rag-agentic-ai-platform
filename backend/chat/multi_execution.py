@@ -19,7 +19,8 @@ def drive_multi(run_id, team_factory=Team):
             if run.status!='running': return
             if run.mode!='multi' or run.in_flight: raise ValueError('Invalid run.')
             if run.cancel_requested: finish(run,'cancelled');return
-            owner=run.owner_sub; objective=run.objective
+            owner=run.owner_sub; objective=run.objective; policy=run.approval_policy
+            if policy not in ('automatic','manual'): raise ValueError('Invalid approval policy.')
             user=SimpleNamespace(is_authenticated=True,sub=owner)
             team=team_factory(user,run_id,objective,cancelled=lambda: AgentRun.objects.filter(pk=run_id,owner_sub=owner,cancel_requested=True).exists())
             state=deepcopy(run.checkpoint)
@@ -30,8 +31,10 @@ def drive_multi(run_id, team_factory=Team):
             validate(state,owner,run_id,objective)
             if node not in NODES:raise ValueError('Invalid checkpoint node.')
             prepare=False; prepared=None
-            if run.approval_policy=='manual':
-                a=approvals.open_approval(run)
+            a=approvals.open_approval(run)
+            if policy=='automatic' and a is not None:
+                finish(run,'failed','approval_state_changed'); return
+            if policy=='manual':
                 if ROLES.get(node):
                     if a is None: prepare=True
                     else:
@@ -51,7 +54,7 @@ def drive_multi(run_id, team_factory=Team):
                 return
             with transaction.atomic():
                 run=AgentRun.objects.select_for_update().get(pk=run_id)
-                if run.status!='running' or not run.in_flight: raise ValueError('Run changed.')
+                if run.status!='running' or not run.in_flight or (run.owner_sub,run.objective,run.mode,run.approval_policy)!=(owner,objective,'multi',policy): raise ValueError('Run changed.')
                 if run.cancel_requested or state['status']=='cancelled': finish(run,'cancelled',state=state); return
                 if args is None: raise ValueError('Missing prepared arguments.')
                 approvals.pause(run,state,node,ROLES[node],args)
@@ -69,17 +72,10 @@ def drive_multi(run_id, team_factory=Team):
             elif state['status']=='running':payload.update(tool=ROLES[node],tool_status='success')
         with transaction.atomic():
             run=AgentRun.objects.select_for_update().get(pk=run_id)
-            if run.status!='running' or not run.in_flight or run.owner_sub!=owner or run.mode!='multi':raise ValueError('Run changed.')
+            if run.status!='running' or not run.in_flight or (run.owner_sub,run.objective,run.mode,run.approval_policy)!=(owner,objective,'multi',policy):raise ValueError('Run changed.')
             append_event(run,payload)
             if run.cancel_requested or state['status']=='cancelled':finish(run,'cancelled',state=state);return
             if state['status']!='running':
-                if structured and state['status']=='completed':
-                    # Recheck all retained evidence immediately before publishing,
-                    # including evidence collected before a refinement/approval pause.
-                    from ai_frameworks.langgraph_agent.mcp_local.client import verify_scope
-                    try: verify_scope(state['evidence'],owner)
-                    except Exception:
-                        finish(run,'failed','retrieval_evidence_changed');return
                 finish(run,state['status'],state['error'],state);return
             if nxt not in NODES:raise ValueError('Invalid next node.')
             run.checkpoint=state;run.next_node=nxt;run.in_flight=False

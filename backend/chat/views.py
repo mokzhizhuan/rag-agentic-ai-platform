@@ -261,6 +261,11 @@ def ask_stream(request):
             status=400
         )
     if mode == 'advanced':
+        from ai_frameworks.langgraph_agent.security import safe_text, safe_owner
+        try: safe_owner(owner_sub)
+        except ValueError: return Response({'detail':'Agent access denied.'},status=403)
+        try: safe_text(request.data.get('question'),1500,minimum=2)
+        except ValueError: return Response({'detail':'Invalid advanced agent objective.'},status=400)
         if selected_engine != 'langgraph' or selected_provider != 'ollama':
             return Response({'detail': 'Advanced agent requires LangGraph and local Ollama.'}, status=400)
         if set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id'}:
@@ -338,6 +343,14 @@ def ask_stream(request):
                 telemetry.update(result_metadata(state))
                 if state['status'] != 'completed':
                     yield _sse('error', {'detail': 'Advanced agent cancelled.' if state['status'] == 'cancelled' else 'Advanced agent failed: ' + state['error_code']})
+                    return
+                from ai_frameworks.langgraph_agent.security import publication_guard
+                try:
+                    publication_guard(state['retrieved_evidence'],owner_sub,state['final_answer'])
+                    if c is not None and not Conversation.objects.filter(pk=c.pk,owner_sub=owner_sub).exists():
+                        raise ValueError('Conversation unavailable.')
+                except Exception:
+                    yield _sse('error', {'detail':'Advanced agent result failed security validation.'})
                     return
                 sources = [{**{k:p[k] for k in ('document_id','filename','page','chunk_index','similarity')}, 'excerpt':p['text'][:700]} for p in state['retrieved_evidence']]
                 answer = state['final_answer']
@@ -631,8 +644,12 @@ def ask_stream(request):
                 'detail': str(exc)
             })
         except Exception:
-            stream_log.exception('RAG stream failed')
-            yield _sse('error', {'detail': 'Streaming failed on the server. Check docker compose logs --tail=100 backend for the exact exception.'})
+            if mode=='advanced':
+                stream_log.warning('Advanced agent execution failed.')
+                yield _sse('error', {'detail':'Advanced agent execution failed.'})
+            else:
+                stream_log.exception('RAG stream failed')
+                yield _sse('error', {'detail': 'Streaming failed on the server. Check docker compose logs --tail=100 backend for the exact exception.'})
 
     def events():
         new_graph_conversation = False
@@ -665,8 +682,12 @@ def ask_stream(request):
         except ThreadBusy as exc:
             yield _sse('error', {'detail': str(exc)})
         except Exception:
-            stream_log.exception('Chat checkpoint lifecycle failed')
-            yield _sse('error', {'detail': 'Chat persistence failed. Check backend logs.'})
+            if mode=='advanced':
+                stream_log.warning('Advanced agent persistence failed.')
+                yield _sse('error', {'detail':'Advanced agent persistence failed.'})
+            else:
+                stream_log.exception('Chat checkpoint lifecycle failed')
+                yield _sse('error', {'detail': 'Chat persistence failed. Check backend logs.'})
 
     def observed_events():
         started = datetime.now(timezone.utc)

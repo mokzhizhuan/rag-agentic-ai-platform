@@ -11,6 +11,8 @@ from .registry import dispatch, normalize_output, InvalidDecision, validate_argu
 import re
 from ..mcp_local.protocol import MCPError
 from .planner import parse_decision, model_text
+from ..security import safe_text
+from .runtime_validation import validate_runtime
 
 class Controller:
     def __init__(self, user, conversation_id=None, *, lookup=None, model=None, tool=None, cancelled=None):
@@ -27,7 +29,7 @@ class Controller:
         return create_advanced_state(objective,self.context.owner_sub,provider=provider,conversation_id=self.cid)
 
     def boundary(self,s):
-        validate_state(s)
+        validate_runtime(s)
         require_state_owner(s,self.user,conversation_id=self.cid,owns_conversation=self.lookup)
         if s['owner_sub']!=self.context.owner_sub: raise ValueError('Agent access denied.')
         flag=self.cancelled()
@@ -68,7 +70,7 @@ class Controller:
 
     def execute(self,s):
         self.tool_diagnostics.clear()
-        validate_state(s)
+        validate_runtime(s)
         require_state_owner(s,self.user,conversation_id=self.cid,owns_conversation=self.lookup)
         if s['owner_sub']!=self.context.owner_sub: raise ValueError('Agent access denied.')
         call=s['pending_tool_call']
@@ -117,7 +119,7 @@ class Controller:
             except BudgetExceeded as exc: fail_run(s,exc.code);return
             try:
                 answer=self.model(deepcopy(s),'final')
-                if not isinstance(answer,str) or not answer.strip() or len(answer)>4000: raise ValueError('Invalid answer.')
+                answer=safe_text(answer,4000)
             except Exception:
                 fail_run(s,'provider_error');return
             if not self.boundary(s): return

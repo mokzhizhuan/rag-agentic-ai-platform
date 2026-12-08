@@ -61,3 +61,10 @@ class AdvancedApiTests(TransactionTestCase):
         decisions=iter(['{"action":"tool","name":"calculator","arguments":{"expression":"2+2"}}','{"action":"tool","name":"calculator","arguments":{"expression":"4*3"}}','{"action":"final"}'])
         s=run_advanced(Controller(self.user,model=lambda s,p:next(decisions) if p=='planning' else '12'),'Calculate 2+2 then multiply by 3')
         self.assertEqual([r['output'] for r in s['tool_history']],['4','12'])
+
+    def test_security_credential_objective_rejected_before_stream(self):
+        secret='sk-proj-'+'x'*40
+        response=self.request(question='Use this credential '+secret)
+        self.assertEqual(response.status_code,400)
+        self.assertNotIn(secret,repr(response.data))
+        self.assertFalse(Conversation.objects.exists())

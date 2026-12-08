@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .state import AdvancedAgentState, create_advanced_state
+from ..security import safe_owner
 
 
 class OwnerAccessDenied(ValueError):
@@ -24,9 +25,10 @@ def resolve_owner_context(user, conversation_id=None, *,
     if getattr(user, 'is_authenticated', False) is not True:
         raise OwnerAccessDenied('Agent access denied.')
     owner = getattr(user, 'sub', None)
-    if (not isinstance(owner, str) or not owner.strip()
-            or owner != owner.strip() or len(owner) > 120):
-        raise OwnerAccessDenied('Agent access denied.')
+    try:
+        safe_owner(owner)
+    except ValueError:
+        raise OwnerAccessDenied('Agent access denied.') from None
     if conversation_id is not None:
         if type(conversation_id) is not int or conversation_id <= 0:
             raise OwnerAccessDenied('Agent access denied.')

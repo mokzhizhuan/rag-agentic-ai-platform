@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from ..advanced.registry import validate_arguments
+from ..advanced.registry import validate_arguments, normalize_output
 from .protocol import VERSION, SERVER_INFO, MAX_FRAME, MCPError, decode, encode, owner_identity, tool_list, unpack_result
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,7 +20,7 @@ COMMAND = (sys.executable, '-u', '-B', '-m', 'ai_frameworks.langgraph_agent.mcp_
 def child_env(owner, *, knowledge=False):
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ') if key in os.environ}
     env.update(RAG_MCP_OWNER=owner_identity(owner), RAG_MCP_PARENT_PID=str(os.getpid()), RAG_AGENT_TOOL_TRANSPORT='native',
-               PYTHONUNBUFFERED='1', PYTHONDONTWRITEBYTECODE='1',
+               PYTHONUNBUFFERED='1', PYTHONDONTWRITEBYTECODE='1', PYTHONNOUSERSITE='1',
                LANGSMITH_TRACING='false', LANGCHAIN_TRACING_V2='false', LANGCHAIN_TRACING='false')
     if knowledge:
         # Use the live Django connection configuration (including test DB name),
@@ -172,6 +172,15 @@ def verify_scope(passages, owner):
 
     Defense in depth: never trust an arbitrary returned document ID or text.
     """
+    owner_identity(owner)
+    if type(passages) is not list or len(passages)>8:
+        raise MCPError('mcp_scope_error')
+    for p in passages:
+        try:
+            if normalize_output('knowledge_search',[p]) != [p]:
+                raise ValueError()
+        except (ValueError, TypeError):
+            raise MCPError('mcp_scope_error') from None
     if not passages:
         return
     from knowledge.embeddings import config

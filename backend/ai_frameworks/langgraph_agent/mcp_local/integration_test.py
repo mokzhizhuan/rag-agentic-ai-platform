@@ -267,3 +267,76 @@ class MCPDatabaseTests(TransactionTestCase):
             self.assertTrue(process_one())
         run.refresh_from_db(); self.assertEqual((run.status,run.error_code),('failed','retrieval_evidence_changed'))
         self.assertEqual(run.answer,''); self.assertEqual(run.sources,[])
+
+    def test_security_native_rejects_real_foreign_passage(self):
+        from ..advanced.registry import dispatch
+        foreign=self.search(B)
+        self.assertEqual(foreign[0]['document_id'],self.b.pk)
+        with patch.dict(os.environ,{'RAG_AGENT_TOOL_TRANSPORT':'native'}), \
+             patch('ai_frameworks.langgraph_agent.advanced.registry.dispatch_native',return_value=foreign):
+            with self.assertRaises(MCPError) as error:
+                dispatch('knowledge_search',{'question':'Project Atlas price'},A)
+        self.assertEqual(error.exception.code,'mcp_scope_error')
+
+    def test_security_native_and_mcp_reject_credential_evidence(self):
+        from ..advanced.registry import dispatch
+        credential='sk-proj-'+'x'*40
+        KnowledgeChunk.objects.filter(document=self.a).update(text='Project Atlas. '+credential)
+        with self.assertRaises(MCPError) as error:
+            self.search(A)
+        self.assertEqual(error.exception.code,'mcp_tool_error')
+        self.assertNotIn(credential,str(error.exception))
+        with patch.dict(os.environ,{'RAG_AGENT_TOOL_TRANSPORT':'native'}):
+            with self.assertRaises(ValueError) as error:
+                dispatch('knowledge_search',{'question':'Project Atlas price'},A)
+            self.assertNotIn(credential,str(error.exception))
+
+    def test_security_single_rechecks_revoked_evidence_before_publication(self):
+        run=AgentRun.objects.create(owner_sub=A,request_id=uuid4(),objective='Search my knowledge base for Project Atlas price',mode='single')
+        decisions=iter(['{"action":"tool","name":"knowledge_search","arguments":{"question":"Project Atlas price"}}','{"action":"final"}'])
+        def model(state,purpose):
+            if purpose=='planning': return next(decisions)
+            self.a.delete()
+            return 'SGD 120 [1].'
+        with patch('chat.durable_execution.drive',side_effect=lambda pk:drive(pk,lambda *a,**kw:Controller(*a,**kw,model=model))):
+            self.assertTrue(process_one())
+        run.refresh_from_db()
+        self.assertEqual((run.status,run.error_code),('failed','retrieval_evidence_changed'))
+        self.assertEqual((run.answer,run.sources,run.checkpoint),('',[],{}))
+        self.assertTrue(run.events.filter(payload__status='security_denied').exists())
+
+    def test_security_mixed_rechecks_revoked_evidence_before_publication(self):
+        run=AgentRun.objects.create(owner_sub=A,request_id=uuid4(),objective=ATLAS,mode='multi')
+        class RevokingTeam(Team):
+            def step(inner,state,node,**kw):
+                nxt=super().step(state,node,**kw)
+                if node=='verification': self.a.delete()
+                return nxt
+        factory=lambda *a,**kw:RevokingTeam(*a,**kw,model=lambda *_:'{"question":"Project Atlas equipment cost per unit"}')
+        with patch('chat.multi_execution.drive_multi',side_effect=lambda pk:drive_multi(pk,factory)):
+            self.assertTrue(process_one())
+        run.refresh_from_db()
+        self.assertEqual((run.status,run.error_code),('failed','retrieval_evidence_changed'))
+        self.assertEqual((run.answer,run.sources,run.checkpoint),('',[],{}))
+
+    def test_security_stream_rejects_revoked_evidence_before_sources(self):
+        from rest_framework.test import APIRequestFactory, force_authenticate
+        from core.authentication import TokenUser
+        from chat.views import ask_stream
+        from chat.models import Conversation
+        decisions=iter(['{"action":"tool","name":"knowledge_search","arguments":{"question":"Project Atlas price"}}','{"action":"final"}'])
+        def model(state,purpose):
+            if purpose=='planning': return next(decisions)
+            self.a.delete(); return 'SGD 120 [1].'
+        req=APIRequestFactory().post('/api/chat/ask-stream/',dict(question='Search my knowledge base for Project Atlas price',provider='ollama',engine='langgraph',mode='advanced'),format='multipart')
+        force_authenticate(req,user=TokenUser({'sub':A}))
+        with patch('ai_frameworks.langgraph_agent.advanced.controller.model_text',side_effect=model):
+            response=ask_stream(req)
+            self.assertEqual(response.status_code,200)
+            try: raw=b''.join(response.streaming_content).decode('utf-8')
+            finally: response.close()
+        frames=[(frame.splitlines()[0][7:],json.loads(frame.splitlines()[1][6:])) for frame in raw.split('\n\n') if frame]
+        self.assertEqual(frames[-1][0],'error')
+        self.assertFalse(any(event in ('sources','token','done') for event,_ in frames))
+        self.assertFalse(Conversation.objects.filter(owner_sub=A).exists())
+        self.assertNotIn('SGD 120 [1]',raw)

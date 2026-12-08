@@ -67,3 +67,46 @@ class ApprovalTests(TransactionTestCase):
         r=self.create(); self.pause(r); self.assertEqual(run_detail(self.request('delete'),r.pk).status_code,409); self.create(); body=dict(objective='Calculate 3+3.',request_id=str(uuid4())); self.assertEqual(runs(self.request(body=body)).status_code,429)
     def test_uncertain_consumed_never_replayed(self):
         r=self.create(); a=self.pause(r); self.decide(r,a); r.refresh_from_db(); a.refresh_from_db(); a.status='consumed'; a.save(update_fields=['status']); r.status='running'; r.in_flight=True; r.save(update_fields=['status','in_flight']); self.assertFalse(process_one()); r.refresh_from_db(); self.assertEqual(r.error_code,'uncertain_execution')
+
+    def test_security_pending_expiry_extension_denied(self):
+        r=self.create(); a=self.pause(r)
+        a.expires_at+=timedelta(minutes=10); a.save(update_fields=['expires_at'])
+        self.assertEqual(self.decide(r,a).status_code,409)
+        r.refresh_from_db(); a.refresh_from_db()
+        self.assertEqual((r.status,r.error_code,a.status),('failed','approval_state_changed','cancelled'))
+        self.assertIsNone(a.consumed_at)
+        self.assertTrue(r.events.filter(payload__status='security_denied').exists())
+
+    def test_security_approved_expiry_extension_denied(self):
+        r=self.create(); a=self.pause(r); self.assertEqual(self.decide(r,a).status_code,200)
+        a.refresh_from_db(); a.expires_at+=timedelta(minutes=10); a.save(update_fields=['expires_at'])
+        self.assertTrue(process_one()); r.refresh_from_db(); a.refresh_from_db()
+        self.assertEqual((r.status,r.error_code),('failed','approval_state_changed'))
+        self.assertIsNone(a.consumed_at)
+        self.assertFalse(r.events.filter(payload__node='multi_calculation').exists())
+
+    def test_security_digest_cannot_transfer_to_new_approval(self):
+        r=self.create(); a=self.pause(r)
+        from .durable_models import AgentApproval
+        a.status='cancelled'; a.save(update_fields=['status'])
+        b=AgentApproval.objects.create(run=r,tool=a.tool,arguments=a.arguments,transport=a.transport,
+                                       checkpoint_digest=a.checkpoint_digest,expires_at=a.expires_at)
+        self.assertEqual(self.decide(r,b).status_code,409)
+        r.refresh_from_db(); b.refresh_from_db()
+        self.assertEqual((r.status,r.error_code,b.status),('failed','approval_state_changed','cancelled'))
+        self.assertIsNone(b.consumed_at)
+
+    def test_security_open_approval_cannot_be_bypassed_by_policy_change(self):
+        r=self.create(); a=self.pause(r); self.assertEqual(self.decide(r,a).status_code,200)
+        r.refresh_from_db(); r.approval_policy='automatic'; r.save(update_fields=['approval_policy'])
+        self.assertTrue(process_one());r.refresh_from_db();a.refresh_from_db()
+        self.assertEqual((r.status,r.error_code),('failed','approval_state_changed'))
+        self.assertIsNone(a.consumed_at)
+        self.assertFalse(r.events.filter(payload__node='multi_calculation').exists())
+
+    def test_security_credential_objective_never_queued(self):
+        credential='sk-proj-'+'x'*40
+        body=dict(objective='Use this credential '+credential,request_id=str(uuid4()),approval_policy='manual')
+        response=runs(self.request(body=body))
+        self.assertEqual(response.status_code,400); self.assertNotIn(credential,repr(response.data))
+        self.assertFalse(AgentRun.objects.exists())

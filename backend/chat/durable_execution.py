@@ -8,7 +8,8 @@ from django.db import transaction
 from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.controller import Controller
 from ai_frameworks.langgraph_agent.mcp_local.protocol import public_diagnostics
-from ai_frameworks.langgraph_agent.advanced.validation import validate_state
+from ai_frameworks.langgraph_agent.advanced.runtime_validation import validate_runtime
+from ai_frameworks.langgraph_agent.security import publication_guard
 from ai_frameworks.langgraph_agent.advanced.lifecycle import TERMINAL
 from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
 from ai_frameworks.langgraph_agent.advanced.api_adapter import progress_payload, result_metadata
@@ -28,7 +29,15 @@ def append_event(run, payload):
 
 
 def finish(run, status, code='', state=None):
+    if status=='completed':
+        try:
+            if state is None: raise ValueError('Missing result.')
+            publication_guard(state['evidence'] if run.mode=='multi' else state['retrieved_evidence'],
+                              run.owner_sub,state['answer'] if run.mode=='multi' else state['final_answer'])
+        except Exception:
+            status='failed'; code='retrieval_evidence_changed'; state=None
     approvals.close_open(run)
+    run.answer=''; run.sources=[]
     run.status=status; run.error_code=code; run.finished_at=timezone.now()
     run.in_flight=False; run.next_node='end'; run.checkpoint={}
     if status=='completed' and state is not None:
@@ -36,6 +45,8 @@ def finish(run, status, code='', state=None):
         # No raw document passages are kept in completed run records.
         run.sources=[{k:p[k] for k in ('document_id','chunk_index','page','filename','similarity')} for p in (state['evidence'] if run.mode=='multi' else state['retrieved_evidence'])]
     run.save()
+    if code in ('approval_state_changed','approval_evidence_changed','retrieval_evidence_changed','invalid_state'):
+        append_event(run, {'status':'security_denied','error_code':code})
     append_event(run, {'status':status,'error_code':code})
     meta={'engine':'langgraph','provider':'ollama','route':'multi' if run.mode=='multi' else 'advanced','status':{'completed':'success','cancelled':'interrupted','interrupted':'interrupted'}.get(status,'error')}
     if state is not None and run.mode=='multi':
@@ -92,17 +103,20 @@ def drive(run_id, controller_factory=Controller):
             if run.in_flight: raise RuntimeError('Unsettled node.')
             if run.cancel_requested:
                 finish(run,'cancelled'); return
-            owner=run.owner_sub; node=run.next_node
+            owner=run.owner_sub; node=run.next_node; objective=run.objective; policy=run.approval_policy
+            if run.mode!='single' or policy not in ('automatic','manual'): raise ValueError('Invalid run.')
             state=deepcopy(run.checkpoint)
             controller=controller_factory(SimpleNamespace(is_authenticated=True,sub=owner),cancelled=lambda: AgentRun.objects.filter(pk=run_id,owner_sub=owner,cancel_requested=True).exists())
             if not state:
                 if node!='initialize': raise ValueError('Invalid checkpoint.')
                 state=controller.initial(run.objective,'ollama'); state['run_id']=str(run.pk)
-            validate_state(state)
+            validate_runtime(state)
             if state['owner_sub']!=owner or state['run_id']!=str(run.pk) or state['objective']!=run.objective or state['conversation_id'] is not None or state['provider']!='ollama': raise ValueError('Invalid checkpoint identity.')
-            if node not in NODES: raise ValueError('Invalid checkpoint node.')
-            if run.approval_policy=='manual':
-                a=approvals.open_approval(run)
+            if node not in NODES or (node=='tool')!=(state['pending_tool_call'] is not None): raise ValueError('Invalid checkpoint node.')
+            a=approvals.open_approval(run)
+            if policy=='automatic' and a is not None:
+                finish(run,'failed','approval_state_changed'); return
+            if policy=='manual':
                 if node=='tool':
                     call=state['pending_tool_call']
                     if not call: raise ValueError('Missing pending tool.')
@@ -116,13 +130,13 @@ def drive(run_id, controller_factory=Controller):
             controller.initialize(state); nxt='plan'
         else:
             nxt=getattr(controller,{'plan':'plan','tool':'execute','observe':'observe','final':'final'}[node])(state) or 'end'
-        validate_state(state)
+        validate_runtime(state)
         event={'node':NODES[node],**{k:state[k] for k in ('iteration_count','tool_call_count','model_call_count')}}
         if node=='tool' and state['tool_history']:
             t=state['tool_history'][-1]; event.update(tool=t['name'],tool_status=t['status'],**public_diagnostics(getattr(controller,'tool_diagnostics',{})))
         with transaction.atomic():
             run=AgentRun.objects.select_for_update().get(pk=run_id)
-            if run.status!='running' or not run.in_flight: raise RuntimeError('Run changed unexpectedly.')
+            if run.status!='running' or not run.in_flight or (run.owner_sub,run.objective,run.mode,run.approval_policy)!=(owner,objective,'single',policy): raise RuntimeError('Run changed unexpectedly.')
             append_event(run,progress_payload(event))
             if state['status'] in TERMINAL:
                 # Cancellation accepted before result commit wins, unlike a late request.

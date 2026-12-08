@@ -1,9 +1,9 @@
 """Restricted legacy MCP (2025-11-25) stdio contract for this application."""
 import json
-import re
-from decimal import Decimal, InvalidOperation
+import math
 
 from ..advanced.registry import TOOLS, normalize_output
+from ..security import safe_owner
 
 VERSION = '2025-11-25'
 SERVER_INFO = {'name': 'rag-local-tools', 'version': '1.0.0'}
@@ -20,9 +20,10 @@ class MCPError(ValueError):
 
 
 def owner_identity(owner):
-    if not isinstance(owner, str) or not owner.strip() or owner != owner.strip() or len(owner) > 120 or '\x00' in owner:
-        raise MCPError('mcp_config_error')
-    return owner
+    try:
+        return safe_owner(owner)
+    except ValueError:
+        raise MCPError('mcp_config_error') from None
 
 
 def public_diagnostics(value):
@@ -48,11 +49,17 @@ def _constant(_):
     raise ValueError('Nonfinite JSON constant.')
 
 
+def _finite_float(value):
+    result = float(value)
+    if not math.isfinite(result): raise ValueError('Nonfinite JSON number.')
+    return result
+
+
 def decode(data):
     if not isinstance(data, bytes) or len(data) > MAX_FRAME:
         raise MCPError('mcp_protocol_error')
     try:
-        obj = json.loads(data.decode('utf-8'), object_pairs_hook=_unique, parse_constant=_constant)
+        obj = json.loads(data.decode('utf-8'), object_pairs_hook=_unique, parse_constant=_constant, parse_float=_finite_float)
     except (ValueError, UnicodeError, RecursionError):
         raise MCPError('mcp_protocol_error') from None
     if type(obj) is not dict:
@@ -96,14 +103,8 @@ def checked_output(name, value):
         normalized = normalize_output(name, value)
         if normalized != value:
             raise ValueError('Unexpected output shape.')
-        if name == 'calculator':
-            if not re.fullmatch(r'-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?', value):
-                raise ValueError('Non-numeric result.')
-            number = Decimal(value)
-            if not number.is_finite() or abs(number) > 10**15:
-                raise ValueError('Nonfinite or excessive result.')
         return normalized
-    except (ValueError, TypeError, InvalidOperation, ArithmeticError):
+    except (ValueError, TypeError, ArithmeticError):
         raise MCPError('mcp_invalid_output') from None
 
 

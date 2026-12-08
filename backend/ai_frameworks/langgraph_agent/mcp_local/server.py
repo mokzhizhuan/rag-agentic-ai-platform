@@ -22,6 +22,7 @@ def execute(name, args, owner):
 def serve(reader, writer, owner, executor=execute):
     owner = owner_identity(owner)
     phase = 'new'
+    tool_called = False
 
     def response(rid, *, result=None, error=None):
         obj = {'jsonrpc': '2.0', 'id': rid}
@@ -55,14 +56,14 @@ def serve(reader, writer, owner, executor=execute):
             continue
         params = msg.get('params', {})
         if not has_id:
-            if method == 'notifications/initialized' and phase == 'initializing' and type(params) is dict:
+            if method == 'notifications/initialized' and phase == 'initializing' and params == {}:
                 phase = 'ready'
             continue  # no responses to notifications
         if type(params) is not dict:
             reject(rid, -32602, 'Invalid parameters.')
             continue
         if method == 'initialize':
-            if phase != 'new' or not isinstance(params.get('protocolVersion'), str) or type(params.get('capabilities')) is not dict or type(params.get('clientInfo')) is not dict:
+            if phase != 'new' or set(params)!={'protocolVersion','capabilities','clientInfo'} or params.get('protocolVersion')!=VERSION or type(params.get('capabilities')) is not dict or type(params.get('clientInfo')) is not dict:
                 reject(rid, -32602, 'Invalid initialization.')
                 continue
             response(rid, result={'protocolVersion': VERSION, 'capabilities': {'tools': {'listChanged': False}}, 'serverInfo': SERVER_INFO})
@@ -81,11 +82,16 @@ def serve(reader, writer, owner, executor=execute):
             response(rid, result={'tools': tool_list()})
         elif method == 'tools/call':
             name = params.get('name')
-            if not isinstance(name, str) or name not in TOOLS or set(params) - {'name', 'arguments', '_meta'}:
+            if not isinstance(name, str) or name not in TOOLS or set(params) != {'name', 'arguments'}:
                 reject(rid, -32602, 'Unknown tool or invalid parameters.')
+                continue
+            if tool_called:
+                reject(rid, -32600, 'Tool already executed in this session.')
                 continue
             try:
                 args = validate_arguments(name, params.get('arguments'))
+                # A validated operation consumes the session even if it fails.
+                tool_called = True
                 # Dependency logging and print statements must not corrupt stdio.
                 with redirect_stdout(sys.stderr):
                     output = executor(name, args, owner)
