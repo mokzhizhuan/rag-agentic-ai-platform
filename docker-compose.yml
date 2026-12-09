@@ -1,3 +1,10 @@
+# Local bounded log retention for the API and inherited worker services.
+x-phase13-logging: &phase13-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
 
 services:
   redis-cache:
@@ -52,6 +59,7 @@ services:
     restart: unless-stopped
 
   generation-worker:
+    logging: *phase13-logging
     build: ./backend
     command: python -u manage.py generation_worker
     env_file: .env
@@ -132,6 +140,13 @@ services:
     restart: unless-stopped
 
   backend:
+    logging: *phase13-logging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/live/', timeout=2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     build: ./backend
     networks: [default, phase13_cache]
     env_file: .env
@@ -157,6 +172,7 @@ services:
       RAG_PHASE13_QUOTAS: "${RAG_PHASE13_QUOTAS:-0}"
       RAG_AI_RESOURCES: "${RAG_AI_RESOURCES:-0}"
       RAG_DB_POOL: "${RAG_DB_POOL:-0}"
+      RAG_DB_POOL_MAX: "${RAG_DB_POOL_MAX:-4}"
       # Phase 10.9 - Langflow client configuration
       LANGFLOW_BASE_URL: http://langflow:7860
       LANGFLOW_ENABLED: "true"

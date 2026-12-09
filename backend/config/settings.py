@@ -26,6 +26,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'core.operational_log.RequestTelemetry',
     'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -52,7 +53,7 @@ MEDIA_URL = '/media/'
 DATA_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 3 * 1024 * 1024
 CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:5174').split(',')
-CORS_EXPOSE_HEADERS = ['Retry-After']
+CORS_EXPOSE_HEADERS = ['Retry-After', 'X-Request-ID']
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['core.authentication.KeycloakJWTAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
@@ -81,3 +82,10 @@ if os.getenv('RAG_PHASE13_DJANGO_CACHE', '0') == '1':
             'max_connections': 4,
         },
     }
+
+# Dedicated allowlisted operational events; existing loggers remain unchanged.
+LOGGING = {
+    'version': 1, 'disable_existing_loggers': False,
+    'handlers': {'operations': {'class': 'logging.StreamHandler', 'stream': 'ext://sys.stderr'}},
+    'loggers': {'rag.operations': {'handlers': ['operations'], 'level': 'INFO', 'propagate': False}},
+}

@@ -67,6 +67,8 @@ if (-not $Phase12Only) {
     Run-Django 'phase13-quotas' @('core.quotas_test')
     Run-Django 'phase13-database' @('core.database_test')
     Run-Suite 'phase13-ai-resources' ($backend + @('-m','unittest','core.ai_resources_test'))
+    Run-Suite 'phase13-operational-log' ($backend + @('-m','unittest','core.operational_log_test'))
+    Run-Django 'phase13-operations' @('core.operational_test')
     Run-Django 'historical-evaluation' @('ai_frameworks.evaluation.tests','ai_frameworks.evaluation.scoped_import_test','ai_frameworks.evaluation.scoped_capture_test','ai_frameworks.evaluation.scoped_aggregator_test','ai_frameworks.evaluation.scope_metadata_test','ai_frameworks.evaluation.quality_grouping_test','ai_frameworks.evaluation.dataset_scope_test','ai_frameworks.evaluation.application_evaluator_integrated_test','ai_frameworks.evaluation.extraction_pipeline_test','ai_frameworks.evaluation.evaluator_metadata_test','ai_frameworks.evaluation.import_evaluation_v2_test')
 }
 Run-Suite 'django-check' ($backend + @('manage.py','check'))

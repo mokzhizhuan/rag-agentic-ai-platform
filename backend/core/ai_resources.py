@@ -148,6 +148,8 @@ def local_call(provider='ollama'):
             outcome = 'success'
         except Exception as exc:
             outcome = failure_kind(exc)
+            from core.operational_log import emit
+            emit('ai.failure', provider='ollama', failure=outcome)
             raise
         finally:
             _finish(cfg, probe, outcome)

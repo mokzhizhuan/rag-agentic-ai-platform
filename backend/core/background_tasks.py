@@ -6,6 +6,7 @@ Duplicate or stale deliveries cannot select completed or cancelled jobs.
 import os
 from django.db import close_old_connections
 from config.celery_app import app
+from core.worker_activity import observed_tick
 
 
 def _require_mode():
@@ -20,7 +21,7 @@ def generation_tick():
     from artifacts.management.commands.generation_worker import process_one
     close_old_connections()
     try:
-        return process_one()
+        return observed_tick('generation', process_one)
     except GenerationBusy:
         return False
     finally:
@@ -35,7 +36,7 @@ def agent_tick():
     os.environ.setdefault('RAG_AGENT_EMBED_CACHE', '1')
     close_old_connections()
     try:
-        return process_one()
+        return observed_tick('agent', process_one)
     except AdvancedBusy:
         return False
     finally:
