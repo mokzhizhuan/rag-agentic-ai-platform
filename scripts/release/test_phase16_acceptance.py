@@ -18,7 +18,7 @@ class Phase16RegressionTests(unittest.TestCase):
 
         self.assertEqual(
             set(new['django']) - set(old['django']),
-            {'phase16-capabilities'},
+            {'phase16-capabilities', 'phase16-unified-execution'},
         )
 
         for label, modules in old['django'].items():
@@ -123,6 +123,57 @@ class Phase16RegressionTests(unittest.TestCase):
 
         self.assertIn(phase13_plan.PHASE16_BRANCH, source)
 
+
+    def test_unified_execution_suite_registered(self):
+        modules = [
+            'ai_frameworks.unified_execution_test',
+            'ai_frameworks.unified_database_test',
+        ]
+
+        plan = phase13_plan.load(phase16=True)
+
+        self.assertEqual(
+            plan['django']['phase16-unified-execution'],
+            modules,
+        )
+
+        for module in modules:
+            path = common.ROOT / 'backend' / (
+                module.replace('.', '/') + '.py'
+            )
+            self.assertTrue(path.is_file())
+
+        for earlier in (
+            phase13_plan.load(),
+            phase13_plan.load(phase15=True),
+        ):
+            self.assertNotIn(
+                'phase16-unified-execution',
+                earlier['django'],
+            )
+
+        helper_plan = helper.plan(phase16=True)
+
+        suites = {
+            row['label']: row['modules']
+            for row in helper_plan['django']
+        }
+
+        self.assertEqual(
+            suites['phase16-unified-execution'],
+            modules,
+        )
+
+        source = (
+            common.ROOT / 'scripts/phase13/ci.py'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn(
+            "suite('phase16-unified-execution'", source
+        )
+
+        for module in modules:
+            self.assertIn(module, source)
 
 if __name__ == '__main__':
     unittest.main()

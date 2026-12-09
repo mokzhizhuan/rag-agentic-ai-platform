@@ -141,6 +141,8 @@ def main():
             db_guard()
             suite('phase16-capabilities',backend+['manage.py','test','ai_frameworks.capabilities_test','core.capability_api_test','--verbosity','1'],'python')
             db_guard()
+            suite('phase16-unified-execution',backend+['manage.py','test','ai_frameworks.unified_execution_test','ai_frameworks.unified_database_test','--verbosity','1'],'python')
+            db_guard()
             suite('django-check',backend+['manage.py','check'],timeout=120)
             suite('migration-check',backend+['manage.py','makemigrations','--check','--dry-run'],timeout=120)
             for name,build,tests in plan['frontend_groups']:
