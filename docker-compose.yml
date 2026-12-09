@@ -152,6 +152,7 @@ services:
 
       RAG_AGENT_CACHE_BACKEND: "${RAG_AGENT_CACHE_BACKEND:-sqlite}"
       RAG_PHASE13_DJANGO_CACHE: "${RAG_PHASE13_DJANGO_CACHE:-0}"
+      RAG_PHASE13_QUOTAS: "${RAG_PHASE13_QUOTAS:-0}"
       # Phase 10.9 - Langflow client configuration
       LANGFLOW_BASE_URL: http://langflow:7860
       LANGFLOW_ENABLED: "true"

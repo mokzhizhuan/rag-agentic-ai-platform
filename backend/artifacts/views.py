@@ -1,3 +1,4 @@
+from core.quotas import limit_inflight
 import logging
 import os
 import re
@@ -27,6 +28,7 @@ def serialize(a):
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@limit_inflight('generation_sync', 'SYNC_GENERATION_ACTIVE', 'SYNC_GENERATION_GLOBAL_ACTIVE')
 def artifacts(request):
     owner_sub = request.user.sub
     if request.method == 'GET':

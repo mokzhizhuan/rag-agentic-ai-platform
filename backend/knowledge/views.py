@@ -9,6 +9,8 @@ from rest_framework import status
 from .models import KnowledgeDocument, KnowledgeChunk
 from .embeddings import embed, config
 from .ingest import ingest_document
+from django.db import transaction
+from core.quotas import check_ingestion, enabled as quotas_enabled, limit_inflight
 
 log=logging.getLogger(__name__)
 ALLOWED={'.pdf','.docx','.txt','.md','.csv','.xlsx'}
@@ -114,6 +116,7 @@ def _matching_document(owner_sub, binary):
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
+@limit_inflight('ingestion', 'INGESTION_ACTIVE', 'INGESTION_GLOBAL_ACTIVE')
 def documents(request):
 
     sub = request.user.sub
@@ -216,11 +219,13 @@ def documents(request):
 
     from django.core.files.base import ContentFile
 
-    doc.file.save(
-        filename,
-        ContentFile(binary),
-        save=True
-    )
+    with transaction.atomic():
+        check_ingestion(sub, len(binary))
+        doc.file.save(
+            filename,
+            ContentFile(binary),
+            save=True
+        )
 
     # SECTION 7 - Document ingestion
     try:
@@ -265,6 +270,8 @@ def document_detail(request,pk):
     doc=KnowledgeDocument.objects.filter(pk=pk,owner_sub=request.user.sub).first()
     if doc is None: return Response({'detail':'Not found'},status=404)
     if request.method=='GET': return Response(serialize(doc))
+    if quotas_enabled() and doc.status == 'processing':
+        return Response({'detail':'Document is still processing.'}, status=409)
     storage=doc.file.storage; name=doc.file.name
     doc.delete()
     if name:storage.delete(name)

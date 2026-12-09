@@ -201,4 +201,3 @@ Phase 13.7: Rate limiting and quotas.
 
 Preserve owner isolation, authoritative PostgreSQL job state,
 optional Redis caching and optional Celery execution.
-

@@ -50,10 +50,12 @@ MEDIA_URL = '/media/'
 DATA_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 3 * 1024 * 1024
 CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:5174').split(',')
+CORS_EXPOSE_HEADERS = ['Retry-After']
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['core.authentication.KeycloakJWTAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
+    'DEFAULT_THROTTLE_CLASSES': ['core.quotas.OwnerQuotaThrottle'],
 }
 KEYCLOAK_JWKS_URL = os.environ['KEYCLOAK_JWKS_URL']
 KEYCLOAK_ISSUER = os.environ['KEYCLOAK_ISSUER']

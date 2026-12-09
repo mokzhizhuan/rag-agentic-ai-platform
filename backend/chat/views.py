@@ -1,3 +1,4 @@
+from core.quotas import limit_inflight
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from time import perf_counter
@@ -87,6 +88,7 @@ def graph_checkpoints(request, pk):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@limit_inflight('chat', 'CHAT_ACTIVE', 'CHAT_GLOBAL_ACTIVE')
 def ask(request):
     if request.data.get('retrieval_profile', 'standard') != 'standard':
         return Response({'detail': 'Advanced retrieval requires the streaming chat endpoint.'}, status=400)
@@ -223,6 +225,7 @@ def _sse(event, payload):
 @api_view(['POST'])
 @renderer_classes([EventStreamRenderer, JSONRenderer])
 @permission_classes([IsAuthenticated])
+@limit_inflight('chat', 'CHAT_ACTIVE', 'CHAT_GLOBAL_ACTIVE')
 def ask_stream(request):
     if not isinstance(request.data, Mapping):
         return Response({'detail': 'Invalid request body.'}, status=400)

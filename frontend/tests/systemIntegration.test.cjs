@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {agentHttpError,chatSelectionError,PollRevision,fixtureActions}=require('../.integration-test-build/integration.js');
+const {agentHttpError,chatSelectionError,PollRevision,fixtureActions,quotaHttpError}=require('../.integration-test-build/integration.js');
 
 test('durable and advanced objective failures share a safe message',()=>{
   const expected='400: Invalid agent request. Check the objective and remove sensitive information.';
@@ -123,4 +123,13 @@ test('grounded retrieval is opt-in and rejects incompatible routes',()=>{
   assert.ok(retrievalProfileError('deep','custom','rag','openai',0));
   assert.ok(retrievalProfileError('deep','custom','rag','ollama',1));
   assert.equal(retrievalProfileError('standard','langgraph','advanced','ollama',0),null);
+});
+
+
+test('quota errors accept bounded retry seconds without echoing untrusted headers',()=>{
+  assert.match(quotaHttpError('24'), /24 seconds/);
+  assert.match(quotaHttpError('86400'), /86400 seconds/);
+  for(const value of [null,'0','-1','86401','1.5','2026-12-09','secret-token',' 5','1234567890']) {
+    assert.equal(quotaHttpError(value),'429: Request or workload limit reached. Finish outstanding work or free storage before trying again.');
+  }
 });

@@ -1,4 +1,5 @@
 """Authenticated, retrieval-only lab endpoint; never accept a client owner ID."""
+from core.quotas import limit_inflight
 import logging
 
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -13,6 +14,7 @@ log = logging.getLogger(__name__)
 @api_view(['POST'])
 @authentication_classes([KeycloakJWTAuthentication])
 @permission_classes([IsAuthenticated])
+@limit_inflight('benchmark', 'BENCHMARK_ACTIVE', 'BENCHMARK_GLOBAL_ACTIVE')
 def retrieval_comparison(request):
     owner = getattr(request.user, 'sub', None)
     if not isinstance(owner, str) or not owner.strip() or len(owner) > 120:

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
 import { API, askLangflowRag } from '../services/api';
-import { agentHttpError, chatSelectionError, retrievalProfileError } from '../services/integration';
+import { agentHttpError, chatSelectionError, retrievalProfileError, quotaHttpError } from '../services/integration';
 import type Keycloak from 'keycloak-js';
 import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
@@ -133,6 +133,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                 body: form, signal: controller.signal
             });
             if (!response.ok) {
+                if (response.status === 429) throw new Error(quotaHttpError(response.headers.get('Retry-After')));
                 const body = await response.json().catch(() => ({}));
                 if (mode === 'advanced') throw new Error(agentHttpError(response.status, body));
                 throw new Error(`${response.status}: ${typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail ?? body)}`);

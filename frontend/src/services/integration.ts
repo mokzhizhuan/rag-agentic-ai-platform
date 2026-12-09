@@ -104,3 +104,15 @@ export function updateWorkspaceMessage(messages: WorkspaceMessages, tab: Workspa
     const next = typeof value === 'function' ? value(previous[field]) : value;
     return next === previous[field] ? messages : {...messages, [tab]: {...previous, [field]: next}};
 }
+
+/** Only trust a bounded integer delta-seconds Retry-After value. No auto retry. */
+export function quotaHttpError(retryAfter: string | null): string {
+    const base = '429: Request or workload limit reached.';
+    if (retryAfter !== null && /^[0-9]{1,5}$/.test(retryAfter)) {
+        const seconds = Number(retryAfter);
+        if (Number.isSafeInteger(seconds) && seconds >= 1 && seconds <= 86400) {
+            return `${base} Try again in ${seconds} seconds.`;
+        }
+    }
+    return `${base} Finish outstanding work or free storage before trying again.`;
+}

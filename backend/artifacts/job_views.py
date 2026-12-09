@@ -11,6 +11,7 @@ from .generator import FORMAT_EXT
 from django.core.files.base import ContentFile
 from django.db import transaction
 from .jobs import GenerationJob, GenerationJobInput
+from core.quotas import check_generation
 
 def _job_record(job):
     return {'id': job.id, 'status': job.status, 'stage': job.stage,
@@ -42,6 +43,7 @@ def generation_jobs(request):
             params[field] = str(value)[:12000]
     # Record and inputs persist across refresh/restarts. Keep file bytes in the private MEDIA_ROOT volume.
     with transaction.atomic():
+        check_generation(owner)
         job = GenerationJob.objects.create(owner_sub=owner,prompt=prompt,provider=provider,
                                            output_format=output_format,parameters=params)
         for f in uploaded:

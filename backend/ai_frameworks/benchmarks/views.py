@@ -1,3 +1,4 @@
+from core.quotas import limit_inflight
 
 import logging
 
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 @api_view(["POST"])
 @authentication_classes([KeycloakJWTAuthentication])
 @permission_classes([IsAuthenticated])
+@limit_inflight('benchmark', 'BENCHMARK_ACTIVE', 'BENCHMARK_GLOBAL_ACTIVE')
 def compare_frameworks(request):
 
     if not isinstance(request.data, dict):

@@ -1,3 +1,4 @@
+from core.quotas import limit_inflight
 import logging
 
 from rest_framework.decorators import (
@@ -30,6 +31,7 @@ logger = logging.getLogger(__name__)
     [KeycloakJWTAuthentication]
 )
 @permission_classes([IsAuthenticated])
+@limit_inflight('chat', 'CHAT_ACTIVE', 'CHAT_GLOBAL_ACTIVE')
 def run_workflow(request):
 
     if not isinstance(request.data, dict):

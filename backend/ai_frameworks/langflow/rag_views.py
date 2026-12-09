@@ -1,3 +1,4 @@
+from core.quotas import limit_inflight
 from datetime import datetime, timezone
 from time import perf_counter
 from ai_frameworks.observability.recorder import record
@@ -44,6 +45,7 @@ def is_rag_api_enabled() -> bool:
     [KeycloakJWTAuthentication]
 )
 @permission_classes([IsAuthenticated])
+@limit_inflight('chat', 'CHAT_ACTIVE', 'CHAT_GLOBAL_ACTIVE')
 def run_rag_workflow(request):
 
     # 1. Validate the request structure.

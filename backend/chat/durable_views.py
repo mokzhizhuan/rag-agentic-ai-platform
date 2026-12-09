@@ -51,7 +51,7 @@ def runs(request):
             if run.objective!=objective.strip() or run.mode!=mode or run.approval_policy!=policy: return Response({'detail':'Idempotency conflict.'},status=409)
             return Response(serialize(run,True))
         if AgentRun.objects.filter(status__in=ACTIVE).count()>=10 or AgentRun.objects.filter(owner_sub=sub,status__in=ACTIVE).count()>=2:
-            return Response({'detail':'Agent queue full.'},status=429)
+            return Response({'detail':'Agent queue full.'},status=429,headers={'Retry-After':'10'})
         run=AgentRun.objects.create(owner_sub=sub,request_id=key,objective=objective.strip(),mode=mode,approval_policy=policy)
     return Response(serialize(run,True),status=202)
 

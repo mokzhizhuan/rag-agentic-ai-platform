@@ -1,6 +1,6 @@
 
 import type Keycloak from 'keycloak-js';
-import { agentHttpError } from './integration';
+import { agentHttpError, quotaHttpError } from './integration';
 
 import type {
     LangflowRagRequest,
@@ -34,6 +34,7 @@ export function createApi(keycloak: Keycloak) {
         );
 
         if (!response.ok) {
+            if (response.status === 429) throw new Error(quotaHttpError(response.headers.get('Retry-After')));
 
             const body = await response.json()
                 .catch(() => ({}));

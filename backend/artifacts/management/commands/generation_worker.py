@@ -9,6 +9,7 @@ import time
 from types import SimpleNamespace
 from django.core.management.base import BaseCommand, CommandError
 from core.background_lock import GenerationBusy, generation_lock
+from core.quotas import trusted_generation_execution
 from django.db import close_old_connections, transaction
 from django.utils import timezone
 from django.test.client import RequestFactory
@@ -66,7 +67,8 @@ def process_job(job_id):
             log.info('Job #%s [%s%%] %s', job_id, percent, stage)
         progress_token = bind_progress(on_progress)
         try:
-            result=create_artifact_endpoint(req)
+            with trusted_generation_execution():
+                result=create_artifact_endpoint(req)
         finally:
             reset_progress(progress_token)
         # Existing authenticated API owns all generation, formats, references, and save logic.
