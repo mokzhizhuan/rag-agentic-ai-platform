@@ -1,5 +1,7 @@
 
 import logging
+import os
+from core.ai_resources import local_call, guarded_stream
 
 from langchain_core.output_parsers import StrOutputParser
 
@@ -56,7 +58,8 @@ def generate_with_chain(
             provider,
         )
 
-        return chain.invoke(inputs)
+        with local_call((provider or os.getenv("AI_PROVIDER", "ollama")).strip().lower()):
+            return chain.invoke(inputs)
 
     except LangChainEngineError:
         raise
@@ -98,7 +101,8 @@ def stream_with_chain(
             provider,
         )
 
-        for chunk in chain.stream(inputs):
+        for chunk in guarded_stream(lambda: chain.stream(inputs),
+                                    (provider or os.getenv("AI_PROVIDER", "ollama")).strip().lower()):
 
             if chunk:
                 yield chunk

@@ -1,6 +1,7 @@
 
 import os
 import logging
+from core.ai_resources import local_call, guarded_stream, keep_alive, read_timeout
 
 from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
@@ -44,9 +45,8 @@ def get_langchain_model(provider=None):
             num_predict=int(
                 os.getenv("OLLAMA_MAX_TOKENS", "180")
             ),
-            keep_alive=os.getenv(
-                "OLLAMA_KEEP_ALIVE", "5m"
-            ),
+            keep_alive=keep_alive(os.getenv("OLLAMA_KEEP_ALIVE", "5m")),
+            client_kwargs={"timeout": read_timeout(120)},
         )
 
     if provider == "openai":
@@ -67,7 +67,7 @@ def get_langchain_model(provider=None):
             "model": model,
             "api_key": key,
             "timeout": 120,
-            "max_retries": 1,
+            "max_retries": 0,
             "max_tokens": int(
                 os.getenv("OPENAI_MAX_TOKENS", "800")
             ),
@@ -146,9 +146,8 @@ def generate(messages, provider=None):
 
         llm = get_langchain_model(provider)
 
-        response = llm.invoke(
-            convert_messages(messages)
-        )
+        with local_call((provider or os.getenv("AI_PROVIDER", "ollama")).strip().lower()):
+            response = llm.invoke(convert_messages(messages))
 
         return extract_text(response.content)
 
@@ -174,9 +173,8 @@ def stream_generate(messages, provider=None):
 
         llm = get_langchain_model(provider)
 
-        for chunk in llm.stream(
-            convert_messages(messages)
-        ):
+        for chunk in guarded_stream(lambda: llm.stream(convert_messages(messages)),
+                                    (provider or os.getenv("AI_PROVIDER", "ollama")).strip().lower()):
 
             text = extract_text(chunk.content)
 

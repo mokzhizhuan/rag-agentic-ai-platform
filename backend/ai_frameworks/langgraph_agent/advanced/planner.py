@@ -52,6 +52,7 @@ def model_text(state, purpose):
     """One non-streaming provider request per reservation; no hidden retries."""
     import os
     import requests
+    from core.ai_resources import local_call, local_post
     from chat.providers import chat_settings
     from config.secret_manager import get_openai_api_key
     if purpose not in ('planning', 'final'):
@@ -87,11 +88,12 @@ def model_text(state, purpose):
                                                   num_ctx=4096,num_predict=256 if purpose=='planning' else 512))
         if purpose=='planning': payload['format']=decision_schema()
         url=os.getenv('OLLAMA_BASE_URL','http://host.docker.internal:11434').rstrip('/')+'/api/chat'
-        with requests.post(url,json=payload,timeout=(15,120),allow_redirects=False) as response:
-            response.raise_for_status(); result=response.json()
-        if result.get('done') is not True or result.get('error') or result.get('done_reason')=='length':
-            raise ValueError('Incomplete model response.')
-        text=(result.get('message') or {}).get('content')
+        with local_call():
+            with local_post(requests.post,url,json=payload,timeout=(15,120),allow_redirects=False) as response:
+                response.raise_for_status(); result=response.json()
+            if result.get('done') is not True or result.get('error') or result.get('done_reason')=='length':
+                raise ValueError('Incomplete model response.')
+            text=(result.get('message') or {}).get('content')
     elif provider=='openai':
         key=get_openai_api_key()
         if not key: raise ValueError('Provider not configured.')

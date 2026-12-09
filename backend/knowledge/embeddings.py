@@ -1,5 +1,6 @@
 import os
 import requests
+from core.ai_resources import local_call, local_post
 from rest_framework.exceptions import ValidationError
 from config.secret_manager import is_openai_configured,get_openai_api_key
 # Embedding provider can be chosen independently of the future chat model.
@@ -18,9 +19,10 @@ def embed(texts):
     try:
         if provider == 'ollama':
             base = os.getenv('OLLAMA_BASE_URL','http://host.docker.internal:11434').rstrip('/')
-            res = requests.post(base+'/api/embed', json={'model':model, 'input': texts}, timeout=180)
-            res.raise_for_status()
-            vectors = res.json()['embeddings']
+            with local_call():
+                res = local_post(requests.post, base+'/api/embed', json={'model':model, 'input': texts}, timeout=180)
+                res.raise_for_status()
+                vectors = res.json()['embeddings']
         else:
             key = get_openai_api_key()
             if not key: raise ValidationError({'embedding': 'OPENAI_API_KEY is not configured'})

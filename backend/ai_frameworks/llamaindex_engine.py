@@ -1,6 +1,7 @@
 
 import os
 import logging
+from core.ai_resources import guarded_stream, keep_alive, read_timeout
 
 from llama_index.llms.ollama import Ollama
 
@@ -38,13 +39,10 @@ def get_llamaindex_model(provider=None):
             "OLLAMA_BASE_URL",
             "http://host.docker.internal:11434",
         ).rstrip("/"),
-        request_timeout=120.0,
+        request_timeout=float(read_timeout(120)),
         temperature=0.2,
         context_window=4096,
-        keep_alive=os.getenv(
-            "OLLAMA_KEEP_ALIVE",
-            "5m",
-        ),
+        keep_alive=keep_alive(os.getenv("OLLAMA_KEEP_ALIVE", "5m")),
         additional_kwargs={
             "num_predict": int(
                 os.getenv(
@@ -94,7 +92,7 @@ def stream_with_llamaindex(
 
         has_text = False
 
-        for chunk in llm.stream_chat(messages):
+        for chunk in guarded_stream(lambda: llm.stream_chat(messages)):
 
             delta = chunk.delta or ""
 

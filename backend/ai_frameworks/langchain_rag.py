@@ -2,6 +2,7 @@
 import os
 import math
 import logging
+from core.ai_resources import local_call, read_timeout
 from typing import Any
 
 from knowledge.document_scope import (
@@ -41,7 +42,8 @@ def get_embedding_model() -> Embeddings:
             base_url=os.getenv(
                 "OLLAMA_BASE_URL",
                 "http://host.docker.internal:11434"
-            ).rstrip("/")
+            ).rstrip("/"),
+            client_kwargs={"timeout": read_timeout(120)}
         )
 
     if provider == "openai":
@@ -55,7 +57,7 @@ def get_embedding_model() -> Embeddings:
 
         return OpenAIEmbeddings(
             model=model,
-            api_key=key
+            api_key=key, max_retries=0, request_timeout=120
         )
 
     raise LangChainRAGError(
@@ -75,9 +77,8 @@ def embed_query(query: str) -> list[float]:
 
         embeddings = get_embedding_model()
 
-        vector = embeddings.embed_query(
-            query.strip()
-        )
+        with local_call(config()[0]):
+            vector = embeddings.embed_query(query.strip())
 
         if not vector or not all(
             math.isfinite(value) for value in vector

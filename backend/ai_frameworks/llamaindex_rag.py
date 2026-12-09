@@ -2,6 +2,7 @@
 import os
 import math
 import logging
+from core.ai_resources import local_call
 
 from llama_index.core.retrievers import BaseRetriever
 from llama_index.core.schema import (
@@ -56,9 +57,8 @@ def embed_query(query: str) -> list[float]:
     try:
         embeddings = get_embedding_model()
 
-        vector = embeddings.get_query_embedding(
-            query.strip()
-        )
+        with local_call():
+            vector = embeddings.get_query_embedding(query.strip())
 
         if not vector or not all(
             math.isfinite(value) for value in vector

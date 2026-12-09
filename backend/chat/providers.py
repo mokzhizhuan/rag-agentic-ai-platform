@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import requests
+from core.ai_resources import enabled as resources_enabled, local_call, local_post
 from config.secret_manager import get_openai_api_key,is_openai_configured
 
 log = logging.getLogger(__name__)
@@ -50,19 +51,24 @@ def stream_generate(question, passages, history, provider_override=None, system_
                 'keep_alive': os.getenv('OLLAMA_KEEP_ALIVE', '15m'),
                 'options': {'temperature': 0.2, 'num_predict': int(os.getenv('OLLAMA_MAX_TOKENS', '180'))},
             }
-            with requests.post(base + '/api/chat', json=payload, stream=True, timeout=(15, 240)) as response:
-                response.raise_for_status()
-                for raw in response.iter_lines():
-                    if not raw:
-                        continue
-                    item = json.loads(raw)
-                    if 'error' in item:
-                        raise ChatProviderError('Ollama returned a generation error')
-                    token = (item.get('message') or {}).get('content') or ''
-                    if token:
-                        yield token
-                    if item.get('done'):
-                        break
+            with local_call():
+                with local_post(requests.post, base + '/api/chat', json=payload, stream=True, timeout=(15, 240)) as response:
+                    response.raise_for_status()
+                    done = False
+                    for raw in response.iter_lines():
+                        if not raw:
+                            continue
+                        item = json.loads(raw)
+                        if 'error' in item:
+                            raise ChatProviderError('Ollama returned a generation error')
+                        token = (item.get('message') or {}).get('content') or ''
+                        if token:
+                            yield token
+                        if item.get('done'):
+                            done = True
+                            break
+                    if resources_enabled() and not done:
+                        raise ChatProviderError('Ollama stream ended before completion')
         else:
             key = get_openai_api_key()
             if not key:

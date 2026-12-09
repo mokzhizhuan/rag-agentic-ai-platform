@@ -3,7 +3,7 @@ param([switch]$Phase12Only, [string]$HistoricalBundle)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Set-Location $root
-$backend = @('compose','exec','-T','-e','RAG_LANGSMITH_ENABLED=false','-e','RAG_LANGFUSE_ENABLED=false','-e','LANGSMITH_TRACING=false','-e','LANGCHAIN_TRACING_V2=false','-e','AI_PROVIDER=ollama','-e','EMBEDDING_PROVIDER=ollama','-e','RAG_AGENT_TOOL_TRANSPORT=native','-e','RAG_AGENT_CACHE_BACKEND=sqlite','-e','RAG_PHASE13_DJANGO_CACHE=0','-e','RAG_DB_POOL=0','-e','RAG_PHASE13_QUOTAS=0','backend','python')
+$backend = @('compose','exec','-T','-e','RAG_LANGSMITH_ENABLED=false','-e','RAG_LANGFUSE_ENABLED=false','-e','LANGSMITH_TRACING=false','-e','LANGCHAIN_TRACING_V2=false','-e','AI_PROVIDER=ollama','-e','EMBEDDING_PROVIDER=ollama','-e','RAG_AGENT_TOOL_TRANSPORT=native','-e','RAG_AGENT_CACHE_BACKEND=sqlite','-e','RAG_PHASE13_DJANGO_CACHE=0','-e','RAG_AI_RESOURCES=0','-e','RAG_DB_POOL=0','-e','RAG_PHASE13_QUOTAS=0','backend','python')
 $front = @('compose','exec','-T','frontend')
 function Run-Suite([string]$Label,[string[]]$Command) {
     Write-Host "=== $Label ==="
@@ -66,6 +66,7 @@ if (-not $Phase12Only) {
     Run-Django 'generation-worker' @('artifacts.worker_regression_test','artifacts.worker_cancellation_test','artifacts.worker_concurrency_test','core.background_tasks_test')
     Run-Django 'phase13-quotas' @('core.quotas_test')
     Run-Django 'phase13-database' @('core.database_test')
+    Run-Suite 'phase13-ai-resources' ($backend + @('-m','unittest','core.ai_resources_test'))
     Run-Django 'historical-evaluation' @('ai_frameworks.evaluation.tests','ai_frameworks.evaluation.scoped_import_test','ai_frameworks.evaluation.scoped_capture_test','ai_frameworks.evaluation.scoped_aggregator_test','ai_frameworks.evaluation.scope_metadata_test','ai_frameworks.evaluation.quality_grouping_test','ai_frameworks.evaluation.dataset_scope_test','ai_frameworks.evaluation.application_evaluator_integrated_test','ai_frameworks.evaluation.extraction_pipeline_test','ai_frameworks.evaluation.evaluator_metadata_test','ai_frameworks.evaluation.import_evaluation_v2_test')
 }
 Run-Suite 'django-check' ($backend + @('manage.py','check'))

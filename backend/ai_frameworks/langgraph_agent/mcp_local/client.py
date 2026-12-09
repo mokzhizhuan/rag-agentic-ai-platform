@@ -27,14 +27,22 @@ def child_env(owner, *, knowledge=False):
         # not a stale production POSTGRES_DB environment variable.
         from django.db import connections
         db = connections['default'].settings_dict
-        if db['ENGINE'] != 'django.db.backends.postgresql' or db.get('OPTIONS'):
+        options = db.get('OPTIONS') or {}
+        from config.database_pool import reset_session
+        pool = options.get('pool')
+        known_pool = (set(options) == {'pool'} and isinstance(pool, dict)
+                      and pool.get('reset') is reset_session)
+        if db['ENGINE'] != 'django.db.backends.postgresql' or (options and not known_pool):
             raise MCPError('mcp_config_error')
         for key in ('NAME', 'USER', 'PASSWORD', 'HOST', 'PORT'):
             value = db.get(key)
             if value is None or (key == 'NAME' and not value):
                 raise MCPError('mcp_config_error')
             env['RAG_MCP_DB_' + key] = str(value)
-        for key in ('EMBEDDING_PROVIDER', 'OLLAMA_EMBED_MODEL', 'OLLAMA_BASE_URL', 'RAG_TOP_K', 'RAG_MIN_SIMILARITY'):
+        for key in ('EMBEDDING_PROVIDER', 'OLLAMA_EMBED_MODEL', 'OLLAMA_BASE_URL', 'RAG_TOP_K', 'RAG_MIN_SIMILARITY',
+                    'RAG_AI_RESOURCES', 'RAG_AI_WAIT_SECONDS', 'RAG_AI_CONNECT_SECONDS',
+                    'RAG_AI_READ_SECONDS', 'RAG_AI_CONNECT_RETRIES', 'RAG_AI_BREAKER_FAILURES',
+                    'RAG_AI_BREAKER_SECONDS', 'RAG_AI_KEEP_ALIVE_SECONDS'):
             if key in os.environ:
                 env[key] = os.environ[key]
     return env
