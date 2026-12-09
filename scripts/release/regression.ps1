@@ -38,12 +38,13 @@ function Invoke-Suite([string]$Label,[string[]]$Command,[string]$Kind,[int]$Time
 try {
     $report['candidate']=Get-ReleaseCandidate
     $report['source_audit']=Get-ReleaseAudit $work
+    $phase16 = $report['candidate'].branch -eq 'phase16-unified-ai-platform'
     $phase15 = $report['candidate'].branch -eq 'phase15-ai-evaluation-quality'
-    $phase13 = $phase15 -or $report['candidate'].branch -eq 'phase13-production-ai-engineering'
+    $phase13 = $phase16 -or $phase15 -or $report['candidate'].branch -eq 'phase13-production-ai-engineering'
     if ($phase13) {
         $report['candidate']=Get-ReleaseCandidate -Committed
-        $report['schema']=if ($phase15) {'phase15-regression-v1'} else {'phase13-regression-v1'}
-        $plan=Invoke-Validation -Work $work -Operation @($(if ($phase15) {'plan-phase15'} else {'plan-phase13'}))
+        $report['schema']=if ($phase16) {'phase16-regression-v1'} elseif ($phase15) {'phase15-regression-v1'} else {'phase13-regression-v1'}
+        $plan=Invoke-Validation -Work $work -Operation @($(if ($phase16) {'plan-phase16'} elseif ($phase15) {'plan-phase15'} else {'plan-phase13'}))
     } else { $plan=Get-ReleasePlan $work }
     Write-ReleaseJson $summaryPath $report
     Invoke-Suite 'compose-config' @('docker','compose','config','--quiet') '' 60

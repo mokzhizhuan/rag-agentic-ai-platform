@@ -1,0 +1,128 @@
+"""Phase 16 regression plan contracts; no live services required."""
+
+import unittest
+from unittest.mock import patch
+import io
+import json
+
+import common
+import docker_validation as helper
+import phase13_plan
+
+
+class Phase16RegressionTests(unittest.TestCase):
+
+    def test_phase16_extends_phase15(self):
+        old = phase13_plan.load(phase15=True)
+        new = phase13_plan.load(phase16=True)
+
+        self.assertEqual(
+            set(new['django']) - set(old['django']),
+            {'phase16-capabilities'},
+        )
+
+        for label, modules in old['django'].items():
+            self.assertEqual(new['django'][label], modules)
+
+        for group in ('backend', 'unit', 'frontend_groups'):
+            self.assertEqual(old[group], new[group])
+
+    def test_exact_capability_modules(self):
+        plan = phase13_plan.load(phase16=True)
+
+        self.assertEqual(
+            plan['django']['phase16-capabilities'],
+            [
+                'ai_frameworks.capabilities_test',
+                'core.capability_api_test',
+            ],
+        )
+
+        for module in plan['django']['phase16-capabilities']:
+            path = common.ROOT / 'backend' / (
+                module.replace('.', '/') + '.py'
+            )
+            self.assertTrue(path.is_file())
+
+    def test_older_plans_do_not_include_phase16(self):
+        for plan in (
+            phase13_plan.load(),
+            phase13_plan.load(phase15=True),
+        ):
+            self.assertNotIn(
+                'phase16-capabilities', plan['django']
+            )
+
+    def test_public_plan_excludes_only_private_fixture(self):
+        local = phase13_plan.load(phase16=True)
+
+        local['django']['historical-evaluation'].remove(
+            phase13_plan.PRIVATE_MODULE
+        )
+
+        self.assertEqual(
+            phase13_plan.load(public=True, phase16=True),
+            local,
+        )
+
+    def test_phase16_preserves_six_idle_guards(self):
+        previous = helper.plan(phase15=True)
+        current = helper.plan(phase16=True)
+
+        self.assertEqual(current['idle_count'], 6)
+        self.assertEqual(current['idle'], previous['idle'])
+        self.assertEqual(current['sql'], previous['sql'])
+
+        compile(current['idle'], '<idle>', 'exec')
+
+    def test_phase16_helper_contains_capability_suite(self):
+        plan = helper.plan(phase16=True)
+
+        suites = {
+            group['label']: group['modules']
+            for group in plan['django']
+        }
+
+        self.assertIn('phase14-workflows', suites)
+        self.assertIn('phase15-quality', suites)
+        self.assertIn('phase16-capabilities', suites)
+
+    def test_offline_dispatcher(self):
+        output = io.StringIO()
+
+        with patch('sys.argv', [
+            'docker_validation.py', 'plan-phase16'
+        ]), patch('sys.stdout', output):
+            helper.main()
+
+        result = json.loads(output.getvalue())
+
+        self.assertEqual(result, helper.plan(phase16=True))
+
+    def test_hosted_ci_contains_phase16_suite(self):
+        path = common.ROOT / 'scripts/phase13/ci.py'
+        source = path.read_text(encoding='utf-8')
+
+        self.assertIn("suite('phase16-capabilities'", source)
+        self.assertIn('ai_frameworks.capabilities_test', source)
+        self.assertIn('core.capability_api_test', source)
+        self.assertIn("suite('phase15-quality'", source)
+        self.assertIn("suite('phase14-workflows'", source)
+
+    def test_phase16_branch_and_schema_selection(self):
+        path = common.ROOT / 'scripts/release/regression.ps1'
+        source = path.read_text(encoding='utf-8')
+
+        self.assertIn(phase13_plan.PHASE16_BRANCH, source)
+        self.assertIn('phase16-regression-v1', source)
+        self.assertIn('plan-phase16', source)
+
+    def test_candidate_guard_recognizes_phase16(self):
+        path = common.ROOT / 'scripts/release/common.ps1'
+        source = path.read_text(encoding='utf-8')
+
+        self.assertIn(phase13_plan.PHASE16_BRANCH, source)
+
+
+if __name__ == '__main__':
+    unittest.main()

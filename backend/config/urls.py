@@ -2,6 +2,7 @@ from django.urls import include, path
 from core.operational_health import live, ready
 from core.views import health, me, provider_info
 from core.integration_views import system_readiness
+from core.capability_views import ai_capabilities
 
 from knowledge.views import documents, document_detail, semantic_search
 from knowledge.comparison_views import retrieval_comparison
@@ -13,6 +14,7 @@ urlpatterns = [
     path('api/diagnostics/system-readiness/', system_readiness),
     path('api/auth/me/', me),
     path('api/ai/provider/', provider_info),
+    path('api/ai/capabilities/', ai_capabilities),
     path('api/knowledge/documents/', documents),
     path('api/knowledge/documents/<int:pk>/', document_detail),
     path('api/knowledge/search/', semantic_search),

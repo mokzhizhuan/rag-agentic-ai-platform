@@ -139,6 +139,8 @@ def main():
             db_guard()
             suite('phase15-quality',backend+['manage.py','test','ai_frameworks.evaluation.quality_contract_test','ai_frameworks.evaluation.grounded_capture_test','ai_frameworks.evaluation.graph_flow_grounding_test','ai_frameworks.evaluation.question_intent_test','ai_frameworks.evaluation.quality_integration_test','--verbosity','1'],'python')
             db_guard()
+            suite('phase16-capabilities',backend+['manage.py','test','ai_frameworks.capabilities_test','core.capability_api_test','--verbosity','1'],'python')
+            db_guard()
             suite('django-check',backend+['manage.py','check'],timeout=120)
             suite('migration-check',backend+['manage.py','makemigrations','--check','--dry-run'],timeout=120)
             for name,build,tests in plan['frontend_groups']:

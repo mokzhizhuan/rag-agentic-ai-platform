@@ -1,9 +1,9 @@
 name: Phase 13 CI
 on:
   push:
-    branches: [phase13-production-ai-engineering, phase14-enterprise-workflows, phase15-ai-evaluation-quality]
+    branches: [phase13-production-ai-engineering, phase14-enterprise-workflows, phase15-ai-evaluation-quality, phase16-unified-ai-platform]
   pull_request:
-    branches: [main, phase13-production-ai-engineering, phase14-enterprise-workflows, phase15-ai-evaluation-quality]
+    branches: [main, phase13-production-ai-engineering, phase14-enterprise-workflows, phase15-ai-evaluation-quality, phase16-unified-ai-platform]
   workflow_dispatch:
 permissions:
   contents: read
