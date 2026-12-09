@@ -1,0 +1,117 @@
+/* Phase 14 — scoped Workflow Studio layout and readability. */
+main.rag-shell > section.workflow-studio {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 20px clamp(16px, 2vw, 28px);
+  background: var(--rag-bg, #0b0f19);
+  color: var(--rag-text, #f8fafc);
+  border: 1px solid var(--rag-border, #334155);
+  border-radius: 10px;
+}
+main.rag-shell > section.workflow-studio > h2 {
+  margin: 0;
+  color: var(--rag-text, #f8fafc) !important;
+  font-size: 24px;
+}
+main.rag-shell > section.workflow-studio > p {
+  margin: 0;
+  color: var(--rag-muted, #94a3b8);
+  font-size: 14px;
+  line-height: 1.5;
+}
+main.rag-shell > section.workflow-studio > p.error {
+  color: #fca5a5;
+}
+.workflow-studio .workflow-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 16px;
+  align-items: start;
+}
+main.rag-shell .workflow-studio article {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  margin: 0;
+  border: 1px solid var(--rag-border, #334155);
+  border-radius: 12px;
+  background: var(--rag-surface, #111827);
+  color: var(--rag-text, #f8fafc);
+  min-width: 0;
+}
+.workflow-studio article h3 {
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 0;
+}
+.workflow-studio article h4 { margin: 4px 0 0; font-size: 15px; }
+.workflow-studio article p { margin: 0; line-height: 1.5; }
+.workflow-studio article h3:not(:first-child) {
+  border-top: 1px solid var(--rag-border, #334155);
+  padding-top: 16px;
+  margin-top: 6px;
+}
+.workflow-studio label {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+main.rag-shell .workflow-studio input,
+main.rag-shell .workflow-studio textarea,
+main.rag-shell .workflow-studio select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+}
+main.rag-shell .workflow-studio select { padding-right: 28px; }
+main.rag-shell .workflow-studio textarea { min-height: 112px; resize: vertical; }
+main.rag-shell .workflow-studio button {
+  min-height: 40px;
+  align-self: flex-start;
+  font-size: 14px;
+  line-height: 1.4;
+  max-width: 100%;
+  white-space: normal;
+}
+.workflow-studio .workflow-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.workflow-studio ol, .workflow-studio ul {
+  margin: 0;
+  padding-left: 24px;
+  line-height: 1.6;
+}
+.workflow-studio .workflow-panels ol {
+  background: var(--rag-panel, #1e293b);
+  border-radius: 8px;
+  padding: 10px 14px 10px 34px;
+}
+.workflow-studio pre {
+  margin: 0;
+  padding: 14px;
+  background: #0b1220;
+  color: var(--rag-text, #f8fafc);
+  border: 1px solid var(--rag-border, #334155);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.workflow-studio li { overflow-wrap: anywhere; }
+@media (max-width: 1050px) {
+  .workflow-studio .workflow-panels { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  main.rag-shell > section.workflow-studio { padding: 14px 12px; }
+  main.rag-shell .workflow-studio article { padding: 16px; }
+}

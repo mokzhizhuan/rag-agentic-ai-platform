@@ -90,8 +90,8 @@ export function agentRetrievalText(event: AgentCounters): string {
     return parts.join(' · ');
 }
 
-export type WorkspaceTab = 'chat' | 'documents' | 'create' | 'diagnostics' | 'benchmarks' | 'observability' | 'evaluation' | 'retrieval';
-export const workspaceTabs: readonly WorkspaceTab[] = ['chat','documents','create','diagnostics','benchmarks','observability','evaluation','retrieval'];
+export type WorkspaceTab = 'chat' | 'documents' | 'create' | 'diagnostics' | 'benchmarks' | 'observability' | 'evaluation' | 'retrieval' | 'workflows';
+export const workspaceTabs: readonly WorkspaceTab[] = ['chat','documents','create','diagnostics','benchmarks','observability','evaluation','retrieval','workflows'];
 export type WorkspaceMessage = { error: string; notice: string };
 export type WorkspaceMessages = Partial<Record<WorkspaceTab, WorkspaceMessage>>;
 const emptyMessage: WorkspaceMessage = {error:'',notice:''};

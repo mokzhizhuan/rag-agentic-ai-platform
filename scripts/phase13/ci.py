@@ -134,6 +134,9 @@ def main():
                 db_guard()
                 suite(label,backend+['manage.py','test',*modules,'--verbosity','1'],'python')
                 db_guard()
+            db_guard()
+            suite('phase14-workflows',backend+['manage.py','test','enterprise_workflows.validation_test','enterprise_workflows.integration_test','--verbosity','1'],'python')
+            db_guard()
             suite('django-check',backend+['manage.py','check'],timeout=120)
             suite('migration-check',backend+['manage.py','makemigrations','--check','--dry-run'],timeout=120)
             for name,build,tests in plan['frontend_groups']:

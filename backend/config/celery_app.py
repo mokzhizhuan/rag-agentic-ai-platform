@@ -43,6 +43,11 @@ app.conf.update(
             'schedule': 2.0,
             'options': {'expires': 6},
         },
+        'workflow-tick': {
+            'task': 'rag.phase14.workflow_tick',
+            'schedule': 3.0,
+            'options': {'expires': 6},
+        },
         'agent-tick': {
             'task': 'rag.phase13.agent_tick',
             'schedule': 2.0,

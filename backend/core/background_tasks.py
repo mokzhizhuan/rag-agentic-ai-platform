@@ -28,6 +28,20 @@ def generation_tick():
         close_old_connections()
 
 
+@app.task(name='rag.phase14.workflow_tick', ignore_result=True, max_retries=0)
+def workflow_tick():
+    _require_mode()
+    from ai_frameworks.langgraph_agent.advanced.admission import AdvancedBusy
+    from enterprise_workflows.execution import process_one
+    close_old_connections()
+    try:
+        return observed_tick('workflow', process_one)
+    except AdvancedBusy:
+        return False
+    finally:
+        close_old_connections()
+
+
 @app.task(name='rag.phase13.agent_tick', ignore_result=True, max_retries=0)
 def agent_tick():
     _require_mode()

@@ -18,12 +18,30 @@ def validate_chat_profile(profile, mode, engine, provider, has_files, question):
         raise ValueError('Advanced retrieval requires 2–1000 question characters.')
 
 
+# Deliberately bounded noun variants; do not stem identifiers or arbitrary words.
+_NOUN_VARIANTS = {word + 's': word for word in (
+    'vector', 'database', 'extension', 'service', 'document', 'token',
+    'embedding', 'workflow', 'attribute', 'field', 'record', 'chunk',
+    'source', 'citation', 'endpoint', 'model', 'identifier', 'code',
+)}
+
+
+def _canonical(word):
+    return _NOUN_VARIANTS.get(word, word)
+
+
+def _question_terms(question):
+    return {_canonical(word) for word in content_terms(question)}
+
+
+def _words(text):
+    return {_canonical(word) for word in re.findall(r'[^\W_]+', text.lower())}
+
+
 def evidence_sufficient(question, registry):
-    # Require all bounded content terms in the supplied excerpts. This catches
-    # missing attributes but can reject synonyms and accept coincidental overlap.
-    terms = set(content_terms(question))
-    words = set(re.findall(r'[^\W_]+', ' '.join(
-        excerpt for row in registry for excerpt in row['excerpts']).lower()))
+    # Lexical coverage is a gate, not semantic entailment.
+    terms = _question_terms(question)
+    words = _words(' '.join(excerpt for row in registry for excerpt in row['excerpts']))
     return bool(registry and terms and terms <= words)
 
 
@@ -43,35 +61,46 @@ def checked_answer(tokens, registry):
 
 
 def fallback_excerpts(question, registry):
-    """Return labeled retrieval excerpts, not a verified semantic answer.
+    """Return bounded verbatim excerpts from one individually sufficient citation.
 
-    Only use the highest-ranked citation, never pool unrelated documents to
-    satisfy coverage. Keep complete retained excerpts, with original citation
-    IDs, and independently validate the resulting text before publication.
+    Rank by uncovered question terms before applying the four-line limit.
+    Never combine citations to manufacture coverage. Distinct viable outputs
+    from multiple citations are treated conservatively as ambiguous.
     """
-    if not registry or not evidence_sufficient(question, registry[:1]):
+    terms = _question_terms(question)
+    if not terms:
         return ABSTENTION
-    terms = set(content_terms(question))
-    row = registry[0]
-    lines = []
-    covered = set()
-    for excerpt in row['excerpts']:
-        text = ' '.join(excerpt.split())
-        overlap = terms & set(re.findall(r'[^\W_]+', text.lower()))
-        if not overlap or len(text) > 2000:
+    answers = []
+    for row in registry:
+        if not evidence_sufficient(question, [row]):
             continue
-        line = f"{text} [{row['citation_id']}]"
-        if validate_grounded_answer(line, registry)['status'] != 'literal_match':
-            continue
-        if line not in lines:
+        candidates = []
+        for index, excerpt in enumerate(row['excerpts']):
+            text = ' '.join(excerpt.split())
+            overlap = terms & _words(text)
+            if not overlap or len(text) > 2000:
+                continue
+            line = f"{text} [{row['citation_id']}]"
+            if validate_grounded_answer(line, registry)['status'] == 'literal_match':
+                candidates.append((index, text, line, overlap))
+        lines, texts, covered = [], [], set()
+        while candidates and len(lines) < 4 and not terms <= covered:
+            index, text, line, overlap = max(candidates, key=lambda item: (
+                len(item[3] - covered), len(item[3]), -len(item[1]), -item[0]))
+            if not overlap - covered:
+                break
+            candidates = [item for item in candidates if item[0] != index]
+            if len('\n'.join(lines + [line])) > 4000:
+                continue
             lines.append(line)
+            texts.append(text)
             covered.update(overlap)
-        if len(lines) >= 4:
-            break
-    answer = '\n'.join(lines)
-    if not terms <= covered or len(answer) > 4000:
+        answer = '\n'.join(lines)
+        if terms <= covered and validate_grounded_answer(answer, registry)['status'] == 'literal_match':
+            answers.append((frozenset(texts), answer))
+    if not answers or any(texts != answers[0][0] for texts, _ in answers):
         return ABSTENTION
-    return answer if validate_grounded_answer(answer, registry)['status'] == 'literal_match' else ABSTENTION
+    return answers[0][1]
 
 
 def prepare_chat(question, owner_sub, profile):
