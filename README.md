@@ -36,7 +36,7 @@ flowchart TD
   GW --> PG
 ```
 
-All seven Compose services are local: `db`, `keycloak`, `backend`, `frontend`, `generation-worker`, `agent-worker`, `langflow`. Ollama runs on the host. PostgreSQL holds separate `ragdb` and `keycloak` databases; Langflow has its own named volume. See [Architecture and API](docs/ARCHITECTURE-AND-API.md).
+The normal Phase 13 optimized Compose services are `db`, `keycloak`, `backend`, `frontend`, `celery-worker`, `redis-cache`, `redis-broker`, and `langflow`. The legacy `generation-worker` and `agent-worker` require the explicit `phase13-legacy` profile and polling mode. Ollama runs on the host. PostgreSQL holds separate `ragdb` and `keycloak` databases; Langflow has its own named volume. See [Architecture and API](docs/ARCHITECTURE-AND-API.md).
 
 ## Start a new development environment (Windows PowerShell)
 
@@ -53,12 +53,13 @@ Set strong local passwords and a random Django secret in `.env`, including the r
 ```powershell
 ollama pull llama3.2
 ollama pull nomic-embed-text
-docker compose config --quiet
-docker compose up -d --build
-docker compose ps
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/phase13/runtime.ps1 -Mode SelfTest
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/phase13/runtime.ps1 -Mode Persist
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/phase13/runtime.ps1 -Mode Start
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/phase13/runtime.ps1 -Mode Status
 ```
 
-The dependency installation/model downloads need network access and disk space. On your existing environment, reuse the working images/model tags instead of rebuilding unnecessarily. Verify the backend migration finishes before using the workers.
+See [Phase 13 local runtime](docs/phase13/RUNTIME-SECURITY.md) before persisting settings or restarting an existing system. The startup runner may need to build/pull missing images for a new installation. The dependency installation/model downloads need network access and disk space. On your existing environment, reuse the working images/model tags instead of rebuilding unnecessarily. Verify the backend migration finishes before using the workers.
 
 | Interface | Local address |
 |---|---|
@@ -76,7 +77,7 @@ For Langflow, follow [the workflow setup](langflow/README.md). Use the configure
 ```powershell
 docker compose exec -T backend python manage.py check
 docker compose exec -T backend python manage.py system_integration_check
-docker compose exec -T agent-worker python -m ai_frameworks.langgraph_agent.mcp_local.diagnostics
+docker compose --profile phase13-tasks exec -T celery-worker python -m ai_frameworks.langgraph_agent.mcp_local.diagnostics
 ```
 
 Browser readiness measures connectivity/configuration, not full model execution. See [Phase 11.13 release guide](docs/phase11-13-release.md) for the selected regression runner, final browser checks, safe backups, isolated logical restore and release gate. [Part 2 roadmap](docs/PART-2-ROADMAP.md), [Part 1 completion](docs/PART-1-COMPLETION.md), and [Cross-laptop recovery](docs/CROSS-LAPTOP-RECOVERY.md) preserve the historical development context.

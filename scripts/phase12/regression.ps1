@@ -3,7 +3,7 @@ param([switch]$Phase12Only, [string]$HistoricalBundle)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Set-Location $root
-$backend = @('compose','exec','-T','-e','RAG_LANGSMITH_ENABLED=false','-e','RAG_LANGFUSE_ENABLED=false','-e','LANGSMITH_TRACING=false','-e','LANGCHAIN_TRACING_V2=false','-e','AI_PROVIDER=ollama','-e','EMBEDDING_PROVIDER=ollama','-e','RAG_AGENT_TOOL_TRANSPORT=native','-e','RAG_AGENT_CACHE_BACKEND=sqlite','-e','RAG_PHASE13_DJANGO_CACHE=0','-e','RAG_AI_RESOURCES=0','-e','RAG_DB_POOL=0','-e','RAG_PHASE13_QUOTAS=0','backend','python')
+$backend = @('compose','exec','-T','-e','RAG_LANGSMITH_ENABLED=false','-e','RAG_LANGFUSE_ENABLED=false','-e','LANGSMITH_TRACING=false','-e','LANGCHAIN_TRACING_V2=false','-e','AI_PROVIDER=ollama','-e','EMBEDDING_PROVIDER=ollama','-e','RAG_AGENT_TOOL_TRANSPORT=native','-e','RAG_AGENT_CACHE_BACKEND=sqlite','-e','RAG_PHASE13_DJANGO_CACHE=0','-e','RAG_TASK_EXECUTION_MODE=polling','-e','RAG_AI_RESOURCES=0','-e','RAG_DB_POOL=0','-e','RAG_PHASE13_QUOTAS=0','backend','python')
 $front = @('compose','exec','-T','frontend')
 function Run-Suite([string]$Label,[string[]]$Command) {
     Write-Host "=== $Label ==="

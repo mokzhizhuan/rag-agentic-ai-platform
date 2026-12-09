@@ -1,7 +1,7 @@
 param([ValidateSet('Activate','Verify','Smoke','Regression')][string]$Mode='Verify',[string]$HistoricalBundle)
 $ErrorActionPreference = 'Stop'
 Set-Location (Resolve-Path (Join-Path $PSScriptRoot '../..'))
-$profiles = @('compose','--profile','phase13-cache','--profile','phase13-tasks')
+$profiles = @('compose','--profile','phase13-cache','--profile','phase13-tasks','--profile','phase13-legacy')
 function Run-Docker([string[]]$Arguments) {
     & docker @profiles @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Docker operation failed: $($Arguments[0])" }
@@ -118,6 +118,7 @@ if ($Mode -eq 'Verify') {
     Run-Docker @('exec','-T','-e','RAG_DB_POOL=0','-e','RAG_PHASE13_QUOTAS=0','backend','python','manage.py','test','core.operational_test')
     Assert-TestDb
 }
+Wait-Backend
 $dir = Join-Path $env:LOCALAPPDATA ('RagPlatform/phase13/batch07-' + (Get-Date -Format yyyyMMdd-HHmmssfff))
 New-Item -ItemType Directory -Path $dir | Out-Null
 $result = @(& docker @profiles exec -T backend python -m core.operational_smoke)

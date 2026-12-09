@@ -6,6 +6,38 @@ x-phase13-logging: &phase13-logging
     max-file: '3'
 
 
+x-phase13-worker: &phase13-worker
+  security_opt: ["no-new-privileges:true"]
+  logging: *phase13-logging
+  build: ./backend
+  env_file: .env
+  secrets:
+    - openai_api_key
+  environment: &phase13-worker-env
+    RAG_AI_RESOURCES: "${RAG_AI_RESOURCES:-0}"
+    RAG_DB_POOL: "0"
+    RAG_DB_POOL_MAX: "${RAG_DB_POOL_MAX:-4}"
+    RAG_PHASE13_QUOTAS: "${RAG_PHASE13_QUOTAS:-0}"
+    RAG_TASK_EXECUTION_MODE: "${RAG_TASK_EXECUTION_MODE:-polling}"
+    RAG_AGENT_CACHE_BACKEND: "sqlite"
+    RAG_PHASE13_DJANGO_CACHE: "0"
+    LANGSMITH_TRACING: "false"
+    LANGCHAIN_TRACING_V2: "false"
+    POSTGRES_HOST: db
+    POSTGRES_PORT: '5432'
+    KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/rag-app/protocol/openid-connect/certs
+    KEYCLOAK_ISSUER: http://localhost:8180/realms/rag-app
+    KEYCLOAK_AUDIENCE: rag-api
+    CORS_ALLOWED_ORIGINS: http://localhost:5174
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+  volumes:
+    - ./backend:/app
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+
 services:
   redis-cache:
     image: redis:7.4-alpine
@@ -59,54 +91,27 @@ services:
     restart: unless-stopped
 
   generation-worker:
-    logging: *phase13-logging
-    build: ./backend
-    command: python -u manage.py generation_worker
-    env_file: .env
-    secrets:
-      - openai_api_key
-    environment:
-      RAG_AI_RESOURCES: "${RAG_AI_RESOURCES:-0}"
-      RAG_DB_POOL: "0"
-      RAG_TASK_EXECUTION_MODE: "${RAG_TASK_EXECUTION_MODE:-polling}"
-      RAG_AGENT_CACHE_BACKEND: "sqlite"
-      RAG_PHASE13_DJANGO_CACHE: "0"
-      LANGSMITH_TRACING: "false"
-      LANGCHAIN_TRACING_V2: "false"
-      POSTGRES_HOST: db
-      POSTGRES_PORT: '5432'
-      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/rag-app/protocol/openid-connect/certs
-      KEYCLOAK_ISSUER: http://localhost:8180/realms/rag-app
-      KEYCLOAK_AUDIENCE: rag-api
-      CORS_ALLOWED_ORIGINS: http://localhost:5174
-      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
-    volumes:
-      - ./backend:/app
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: unless-stopped
+    <<: *phase13-worker
+    profiles: [phase13-legacy]
+    command: ["python", "-u", "manage.py", "generation_worker"]
 
-  # Phase 11.4 - Permanent Durable Agent Worker
   agent-worker:
-    extends:
-      service: generation-worker
+    <<: *phase13-worker
+    profiles: [phase13-legacy]
     command: ["python", "-u", "manage.py", "agent_worker"]
     networks: [default, phase13_cache]
-    environment:
+    environment: &phase13-agent-env
+      <<: *phase13-worker-env
       RAG_AGENT_CACHE_BACKEND: "${RAG_AGENT_CACHE_BACKEND:-sqlite}"
       RAG_PHASE13_DJANGO_CACHE: "${RAG_PHASE13_DJANGO_CACHE:-0}"
-    restart: unless-stopped
 
   celery-worker:
-    extends:
-      service: agent-worker
+    <<: *phase13-worker
     profiles: [phase13-tasks]
-    # The operator must stop both polling services before enabling this mode.
     command: ["sh", "-c", "test \"$$RAG_TASK_EXECUTION_MODE\" = celery || exit 2; exec celery -A config.celery_app:app worker --beat --schedule=/tmp/rag-phase13-beat --pool=prefork --concurrency=1 --loglevel=WARNING --without-gossip --without-mingle"]
     networks: [default, phase13_cache, phase13_broker]
     environment:
-      RAG_TASK_EXECUTION_MODE: "${RAG_TASK_EXECUTION_MODE:-polling}"
+      <<: *phase13-agent-env
       RAG_LANGSMITH_ENABLED: "false"
       RAG_LANGFUSE_ENABLED: "false"
     depends_on:
@@ -115,7 +120,6 @@ services:
       redis-broker:
         condition: service_healthy
     stop_grace_period: 930s
-    restart: unless-stopped
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1
@@ -140,6 +144,7 @@ services:
     restart: unless-stopped
 
   backend:
+    security_opt: ["no-new-privileges:true"]
     logging: *phase13-logging
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/live/', timeout=2).close()"]
@@ -169,6 +174,7 @@ services:
 
       RAG_AGENT_CACHE_BACKEND: "${RAG_AGENT_CACHE_BACKEND:-sqlite}"
       RAG_PHASE13_DJANGO_CACHE: "${RAG_PHASE13_DJANGO_CACHE:-0}"
+      RAG_TASK_EXECUTION_MODE: "${RAG_TASK_EXECUTION_MODE:-polling}"
       RAG_PHASE13_QUOTAS: "${RAG_PHASE13_QUOTAS:-0}"
       RAG_AI_RESOURCES: "${RAG_AI_RESOURCES:-0}"
       RAG_DB_POOL: "${RAG_DB_POOL:-0}"

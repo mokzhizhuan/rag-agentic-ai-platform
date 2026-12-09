@@ -1,0 +1,10 @@
+{
+  "COMPOSE_PROFILES": "phase13-cache,phase13-tasks",
+  "RAG_TASK_EXECUTION_MODE": "celery",
+  "RAG_AGENT_CACHE_BACKEND": "redis",
+  "RAG_PHASE13_DJANGO_CACHE": "1",
+  "RAG_PHASE13_QUOTAS": "1",
+  "RAG_DB_POOL": "1",
+  "RAG_DB_POOL_MAX": "4",
+  "RAG_AI_RESOURCES": "1"
+}

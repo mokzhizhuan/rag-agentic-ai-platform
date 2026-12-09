@@ -1,0 +1,80 @@
+"""Source-model checks; actual Compose and PowerShell verification is separate."""
+import json
+from pathlib import Path
+import unittest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class RuntimeSourceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.config = yaml.safe_load((ROOT / 'docker-compose.yml').read_text())
+        cls.services = cls.config['services']
+        cls.settings = json.loads((ROOT / 'scripts/phase13/runtime-settings.json').read_text())
+
+    def test_exact_normal_service_selection(self):
+        profiles = set(self.settings['COMPOSE_PROFILES'].split(','))
+        active = {name for name, service in self.services.items()
+                  if not service.get('profiles') or profiles.intersection(service['profiles'])}
+        self.assertEqual(active, {'db', 'redis-cache', 'redis-broker', 'backend',
+                                  'celery-worker', 'frontend', 'keycloak', 'langflow'})
+
+    def test_profiles_not_inherited(self):
+        for name in ('generation-worker', 'agent-worker'):
+            self.assertEqual(self.services[name]['profiles'], ['phase13-legacy'])
+        self.assertEqual(self.services['celery-worker']['profiles'], ['phase13-tasks'])
+        for name in ('generation-worker', 'agent-worker', 'celery-worker'):
+            self.assertNotIn('extends', self.services[name])
+
+    def test_worker_config_preserved(self):
+        for name in ('generation-worker', 'agent-worker', 'celery-worker'):
+            worker = self.services[name]
+            self.assertEqual(worker['environment']['RAG_DB_POOL'], '0')
+            self.assertEqual(worker['secrets'], ['openai_api_key'])
+            self.assertEqual(worker['volumes'], ['./backend:/app'])
+            self.assertEqual(worker['depends_on']['db']['condition'], 'service_healthy')
+            self.assertEqual(worker['restart'], 'unless-stopped')
+        celery = self.services['celery-worker']
+        self.assertIn('--concurrency=1', celery['command'][-1])
+        self.assertIn('= celery || exit 2', celery['command'][-1])
+        self.assertEqual(celery['stop_grace_period'], '930s')
+        self.assertEqual(celery['depends_on']['redis-broker']['condition'], 'service_healthy')
+
+    def test_network_isolation(self):
+        for network in ('phase13_cache', 'phase13_broker'):
+            self.assertIs(self.config['networks'][network]['internal'], True)
+        self.assertNotIn('phase13_broker', self.services['backend']['networks'])
+        self.assertIn('phase13_broker', self.services['celery-worker']['networks'])
+        for name in ('redis-cache', 'redis-broker'):
+            self.assertNotIn('ports', self.services[name])
+
+    def test_scoped_security(self):
+        for name in ('backend', 'generation-worker', 'agent-worker', 'celery-worker'):
+            self.assertIn('no-new-privileges:true', self.services[name]['security_opt'])
+        for service in self.services.values():
+            self.assertFalse(service.get('privileged', False))
+            self.assertNotEqual(service.get('network_mode'), 'host')
+            for port in service.get('ports', []):
+                self.assertTrue(port.startswith('127.0.0.1:'))
+            for volume in service.get('volumes', []):
+                self.assertNotIn('docker.sock', volume)
+
+    def test_persisted_settings_allowlist(self):
+        self.assertEqual(self.settings, {
+            'COMPOSE_PROFILES': 'phase13-cache,phase13-tasks',
+            'RAG_TASK_EXECUTION_MODE': 'celery', 'RAG_AGENT_CACHE_BACKEND': 'redis',
+            'RAG_PHASE13_DJANGO_CACHE': '1', 'RAG_PHASE13_QUOTAS': '1',
+            'RAG_DB_POOL': '1', 'RAG_DB_POOL_MAX': '4', 'RAG_AI_RESOURCES': '1'})
+        for key in self.settings.keys() - {'COMPOSE_PROFILES'}:
+            self.assertIn('${' + key + ':-', self.services['backend']['environment'][key])
+
+    def test_volumes_preserved(self):
+        self.assertEqual(set(self.config['volumes']), {'pg_data', 'langflow_data', 'phase13_broker_data'})
+        self.assertIn('pg_data:/var/lib/postgresql/data', self.services['db']['volumes'])
+        self.assertIn('langflow_data:/app/langflow', self.services['langflow']['volumes'])
+
+
+if __name__ == '__main__':
+    unittest.main()

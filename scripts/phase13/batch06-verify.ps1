@@ -1,7 +1,7 @@
 param([ValidateSet('Activate','Verify','Smoke','Regression','Disable')][string]$Mode='Verify',[string]$HistoricalBundle)
 $ErrorActionPreference = 'Stop'
 Set-Location (Resolve-Path (Join-Path $PSScriptRoot '../..'))
-$profiles = @('compose','--profile','phase13-cache','--profile','phase13-tasks')
+$profiles = @('compose','--profile','phase13-cache','--profile','phase13-tasks','--profile','phase13-legacy')
 function Run-Docker([string[]]$Arguments) {
     & docker @profiles @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Docker operation failed: $($Arguments[0])" }
