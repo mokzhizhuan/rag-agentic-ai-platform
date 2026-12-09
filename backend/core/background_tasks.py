@@ -1,0 +1,42 @@
+"""Internal broker tasks carry no prompt, owner, credentials or job ID.
+
+Each delivery asks the existing authoritative DB queue to process one item.
+Duplicate or stale deliveries cannot select completed or cancelled jobs.
+"""
+import os
+from django.db import close_old_connections
+from config.celery_app import app
+
+
+def _require_mode():
+    if os.getenv('RAG_TASK_EXECUTION_MODE', 'polling') != 'celery':
+        raise RuntimeError('Celery execution mode is not enabled.')
+
+
+@app.task(name='rag.phase13.generation_tick', ignore_result=True, max_retries=0)
+def generation_tick():
+    _require_mode()
+    from core.background_lock import GenerationBusy
+    from artifacts.management.commands.generation_worker import process_one
+    close_old_connections()
+    try:
+        return process_one()
+    except GenerationBusy:
+        return False
+    finally:
+        close_old_connections()
+
+
+@app.task(name='rag.phase13.agent_tick', ignore_result=True, max_retries=0)
+def agent_tick():
+    _require_mode()
+    from ai_frameworks.langgraph_agent.advanced.admission import AdvancedBusy
+    from chat.durable_execution import process_one
+    os.environ.setdefault('RAG_AGENT_EMBED_CACHE', '1')
+    close_old_connections()
+    try:
+        return process_one()
+    except AdvancedBusy:
+        return False
+    finally:
+        close_old_connections()

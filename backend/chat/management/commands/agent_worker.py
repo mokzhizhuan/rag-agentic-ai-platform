@@ -1,6 +1,6 @@
 from time import sleep
 import os
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from ai_frameworks.langgraph_agent.advanced.admission import AdvancedBusy
 from ai_frameworks.langgraph_agent.performance import poll_interval
@@ -11,6 +11,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--once', action='store_true')
     def handle(self, *args, **options):
+        if os.getenv('RAG_TASK_EXECUTION_MODE', 'polling') != 'polling':
+            raise CommandError('Polling worker disabled in this execution mode.')
         # Only the durable worker opts in by default; other routes retain their
         # original behaviour unless explicitly enabled by the operator.
         os.environ.setdefault('RAG_AGENT_EMBED_CACHE', '1')

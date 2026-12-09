@@ -18,6 +18,23 @@ services:
       retries: 10
     restart: unless-stopped
 
+  redis-broker:
+    image: redis:7.4-alpine
+    profiles: [phase13-tasks]
+    command: ["redis-server", "/usr/local/etc/redis/phase13-broker.conf"]
+    volumes:
+      - ./redis/phase13-broker.conf:/usr/local/etc/redis/phase13-broker.conf:ro
+      - phase13_broker_data:/data
+    networks: [phase13_broker]
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
   db:
     image: pgvector/pgvector:0.8.7-pg16
     environment:
@@ -41,6 +58,7 @@ services:
     secrets:
       - openai_api_key
     environment:
+      RAG_TASK_EXECUTION_MODE: "${RAG_TASK_EXECUTION_MODE:-polling}"
       RAG_AGENT_CACHE_BACKEND: "sqlite"
       RAG_PHASE13_DJANGO_CACHE: "0"
       LANGSMITH_TRACING: "false"
@@ -68,6 +86,25 @@ services:
     environment:
       RAG_AGENT_CACHE_BACKEND: "${RAG_AGENT_CACHE_BACKEND:-sqlite}"
       RAG_PHASE13_DJANGO_CACHE: "${RAG_PHASE13_DJANGO_CACHE:-0}"
+    restart: unless-stopped
+
+  celery-worker:
+    extends:
+      service: agent-worker
+    profiles: [phase13-tasks]
+    # The operator must stop both polling services before enabling this mode.
+    command: ["sh", "-c", "test \"$$RAG_TASK_EXECUTION_MODE\" = celery || exit 2; exec celery -A config.celery_app:app worker --beat --schedule=/tmp/rag-phase13-beat --pool=prefork --concurrency=1 --loglevel=WARNING --without-gossip --without-mingle"]
+    networks: [default, phase13_cache, phase13_broker]
+    environment:
+      RAG_TASK_EXECUTION_MODE: "${RAG_TASK_EXECUTION_MODE:-polling}"
+      RAG_LANGSMITH_ENABLED: "false"
+      RAG_LANGFUSE_ENABLED: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis-broker:
+        condition: service_healthy
+    stop_grace_period: 930s
     restart: unless-stopped
 
   keycloak:
@@ -187,10 +224,13 @@ services:
 networks:
   phase13_cache:
     internal: true
+  phase13_broker:
+    internal: true
 
 volumes:
   pg_data:
   langflow_data:
+  phase13_broker_data:
 
 secrets:
   openai_api_key:

@@ -1,13 +1,14 @@
 """DB-backed job worker. Run separately from the Django web server.
 
-A single worker is appropriate for first deployment. Do NOT use multiple workers
-without distributed job leases and idempotency controls.
+Both polling and Celery use the same PostgreSQL admission lock. Run one
+supervised execution mode; uncertain provider calls are never replayed.
 """
 import logging
 import os
 import time
 from types import SimpleNamespace
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
+from core.background_lock import GenerationBusy, generation_lock
 from django.db import close_old_connections, transaction
 from django.utils import timezone
 from django.test.client import RequestFactory
@@ -26,11 +27,13 @@ def _cleanup(job):
 
 
 def _update(job_id, **values):
-    GenerationJob.objects.filter(pk=job_id).update(**values)
+    GenerationJob.objects.filter(pk=job_id, status="running").update(**values)
 
 
 def process_job(job_id):
     job = GenerationJob.objects.get(pk=job_id)
+    if job.status != "running":
+        return
     if job.cancel_requested:
         _update(job_id, status='cancelled',stage='Cancelled',finished_at=timezone.now());_cleanup(job);return
     # Real measured phase: validation/persistence completes only AFTER synchronous generator returns.
@@ -84,32 +87,48 @@ def process_job(job_id):
         _cleanup(job)
 
 
-class Command(BaseCommand):
-    help='Run a single, DB-backed artifact generation worker (separate service)'
 
-    def handle(self,*args,**kwargs):
+def process_one():
+    """Claim at most one job under the same lock for every execution mode.
+
+    Only a lock holder may recover uncertain running jobs. Never requeue them:
+    an external provider might already have performed or billed the request.
+    """
+    with generation_lock():
+        with transaction.atomic():
+            GenerationJob.objects.filter(status='running').update(
+                status='failed', stage='Interrupted by worker restart',
+                error='Worker interrupted before generation completed.',
+                finished_at=timezone.now(),
+            )
+            job = (GenerationJob.objects.select_for_update(skip_locked=True)
+                   .filter(status='queued', cancel_requested=False).order_by('id').first())
+            if job is None:
+                return False
+            job.status = 'running'
+            job.stage = 'Preparing request'
+            job.percent = 5
+            job.started_at = timezone.now()
+            job.save(update_fields=['status', 'stage', 'percent', 'started_at'])
+            job_id = job.pk
+        process_job(job_id)
+        return True
+
+
+class Command(BaseCommand):
+    help = 'Run the DB-backed artifact generation polling worker'
+
+    def handle(self, *args, **kwargs):
+        if os.getenv('RAG_TASK_EXECUTION_MODE', 'polling') != 'polling':
+            raise CommandError('Polling worker disabled in this execution mode.')
         self.stdout.write('Artifact generation worker started')
-        # After an unclean container stop, don't leave jobs claiming to run forever.
-        # Their state is uncertain; do not retry automatically (provider may have billed).
-        GenerationJob.objects.filter(status='running').update(status='failed', stage='Interrupted by worker restart',error='Worker restarted before this generation completed.',finished_at=timezone.now())
         while True:
             close_old_connections()
-            with transaction.atomic():
-                job=GenerationJob.objects.select_for_update(skip_locked=True).filter(status='queued',cancel_requested=False).order_by('id').first()
-                job_id=job.id if job else None
-                if job:
-                    job.status='running';job.stage='Preparing request';job.percent=5;job.started_at=timezone.now();job.save(update_fields=['status','stage','percent','started_at'])
-            if job_id is not None:
-                self.stdout.write(
-                    self.style.SUCCESS(
-                        f"[Worker] Picked up job #{job_id}"
-                    )
-                )
-            if job_id is None:
+            try:
+                worked = process_one()
+            except GenerationBusy:
+                worked = False
+            finally:
+                close_old_connections()
+            if not worked:
                 time.sleep(2)
-                continue
-            process_job(job_id)
-            log.warning(
-                "Job #%s: starting artifact generation",
-                job_id,
-            )
