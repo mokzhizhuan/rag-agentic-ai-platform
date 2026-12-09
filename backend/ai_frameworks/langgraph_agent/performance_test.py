@@ -19,7 +19,7 @@ class PerformanceTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.patch = patch.object(p, 'private_root', return_value=self.root)
         self.patch.start(); self.addCleanup(self.patch.stop)
-        self.env = patch.dict(os.environ, {'RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':'test'})
+        self.env = patch.dict(os.environ, {'RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':'test','RAG_AGENT_CACHE_BACKEND':'sqlite'})
         self.env.start(); self.addCleanup(self.env.stop)
         self.compute = Mock(return_value=[1.,2.,3.])
 
@@ -157,7 +157,7 @@ class SharedCacheProcessTests(unittest.TestCase):
         import sys
         from uuid import uuid4
         epoch=str(uuid4())
-        with patch.dict(os.environ,{'RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':epoch}):
+        with patch.dict(os.environ,{'RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':epoch,'RAG_AGENT_CACHE_BACKEND':'sqlite'}):
             root=p.private_root()
             self.assertIsNotNone(root)
             with p.capture() as first, p.agent_embedding('owner-a'):

@@ -1,5 +1,23 @@
 
 services:
+  redis-cache:
+    image: redis:7.4-alpine
+    profiles: [phase13-cache]
+    command: ["redis-server", "/usr/local/etc/redis/phase13-cache.conf"]
+    volumes:
+      - ./redis/phase13-cache.conf:/usr/local/etc/redis/phase13-cache.conf:ro
+    tmpfs:
+      - /data:size=16m
+    networks: [phase13_cache]
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
   db:
     image: pgvector/pgvector:0.8.7-pg16
     environment:
@@ -23,6 +41,8 @@ services:
     secrets:
       - openai_api_key
     environment:
+      RAG_AGENT_CACHE_BACKEND: "sqlite"
+      RAG_PHASE13_DJANGO_CACHE: "0"
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"
       POSTGRES_HOST: db
@@ -44,6 +64,10 @@ services:
     extends:
       service: generation-worker
     command: ["python", "-u", "manage.py", "agent_worker"]
+    networks: [default, phase13_cache]
+    environment:
+      RAG_AGENT_CACHE_BACKEND: "${RAG_AGENT_CACHE_BACKEND:-sqlite}"
+      RAG_PHASE13_DJANGO_CACHE: "${RAG_PHASE13_DJANGO_CACHE:-0}"
     restart: unless-stopped
 
   keycloak:
@@ -70,6 +94,7 @@ services:
 
   backend:
     build: ./backend
+    networks: [default, phase13_cache]
     env_file: .env
     secrets:
       - openai_api_key
@@ -88,6 +113,8 @@ services:
       CORS_ALLOWED_ORIGINS: http://localhost:5174
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
 
+      RAG_AGENT_CACHE_BACKEND: "${RAG_AGENT_CACHE_BACKEND:-sqlite}"
+      RAG_PHASE13_DJANGO_CACHE: "${RAG_PHASE13_DJANGO_CACHE:-0}"
       # Phase 10.9 - Langflow client configuration
       LANGFLOW_BASE_URL: http://langflow:7860
       LANGFLOW_ENABLED: "true"
@@ -156,6 +183,10 @@ services:
     volumes:
       - langflow_data:/app/langflow
     restart: unless-stopped
+
+networks:
+  phase13_cache:
+    internal: true
 
 volumes:
   pg_data:

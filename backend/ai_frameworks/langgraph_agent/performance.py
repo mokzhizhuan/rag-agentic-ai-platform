@@ -183,7 +183,7 @@ def store(root, key, value, now):
         conn.close()
 
 
-def cached_embedding(query, provider, model, endpoint, compute):
+def _sqlite_cached_embedding(query, provider, model, endpoint, compute):
     owner = _owner.get()
     root = private_root() if owner and provider == 'ollama' and cache_enabled() else None
     if root is None:
@@ -208,6 +208,45 @@ def cached_embedding(query, provider, model, endpoint, compute):
             store(root, key, value, time.monotonic())
         except (OSError, sqlite3.Error, ValueError, OverflowError, struct.error):
             record(embedding_cache='unavailable')
+        return value
+
+
+def cached_embedding(query, provider, model, endpoint, compute):
+    if (os.getenv('RAG_AGENT_CACHE_BACKEND', 'sqlite') != 'redis'
+            or not _owner.get() or provider != 'ollama' or not cache_enabled()):
+        return _sqlite_cached_embedding(query, provider, model, endpoint, compute)
+
+    # Keep the existing trusted-child/private-root eligibility check.
+    if private_root() is None:
+        return _sqlite_cached_embedding(query, provider, model, endpoint, compute)
+
+    from . import redis_cache
+    query = safe_text(query, 1000)
+    key = _key(_owner.get(), provider, model, endpoint, query)
+    with measured('embedding_ms'):
+        try:
+            with measured('embedding_cache_lookup_ms'):
+                value = redis_cache.lookup(key, TTL_SECONDS)
+        except redis_cache.CacheUnavailable:
+            # Do not retry inference; fallback owns the single computation.
+            return _sqlite_cached_embedding(query, provider, model, endpoint, compute)
+        if value is not None:
+            record(embedding_cache='hit')
+            return value
+        record(embedding_cache='miss')
+        with measured('embedding_inference_ms'):
+            value = compute(query)
+        try:
+            redis_cache.store(key, value, TTL_SECONDS, CAPACITY)
+        except (redis_cache.CacheUnavailable, ValueError, OverflowError, struct.error):
+            # Reuse the already-computed vector if Redis write failed.
+            try:
+                root = private_root()
+                if root is None:
+                    raise ValueError('No private fallback')
+                store(root, key, value, time.monotonic())
+            except (OSError, sqlite3.Error, ValueError, OverflowError, struct.error):
+                record(embedding_cache='unavailable')
         return value
 
 

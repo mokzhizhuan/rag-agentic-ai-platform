@@ -216,6 +216,7 @@ def call_tool(name, arguments, owner, *, cancelled=None):
             if root is not None:
                 env['RAG_MCP_PERF_DIR'] = str(root)
                 env['RAG_AGENT_EMBED_CACHE'] = '1' if cache_enabled() else '0'
+                env['RAG_AGENT_CACHE_BACKEND'] = 'redis' if os.getenv('RAG_AGENT_CACHE_BACKEND') == 'redis' else 'sqlite'
                 env['RAG_AGENT_CACHE_EPOCH'] = os.getenv('RAG_AGENT_CACHE_EPOCH', '1')
                 if recording():
                     profile = child_profile_file(root)

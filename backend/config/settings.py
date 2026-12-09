@@ -58,3 +58,22 @@ REST_FRAMEWORK = {
 KEYCLOAK_JWKS_URL = os.environ['KEYCLOAK_JWKS_URL']
 KEYCLOAK_ISSUER = os.environ['KEYCLOAK_ISSUER']
 KEYCLOAK_AUDIENCE = os.environ['KEYCLOAK_AUDIENCE']
+
+# Phase 13: opt-in shared alias; preserve the application's default cache.
+CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+if os.getenv('RAG_PHASE13_DJANGO_CACHE', '0') == '1':
+    from redis.backoff import NoBackoff
+    from redis.retry import Retry
+    CACHES['phase13_shared'] = {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': 'redis://redis-cache:6379/1',
+        'KEY_PREFIX': 'rag-phase13:django',
+        'TIMEOUT': 120,
+        'OPTIONS': {
+            'serializer': 'config.cache_serializers.JsonCacheSerializer',
+            'socket_connect_timeout': 0.2,
+            'socket_timeout': 0.2,
+            'retry': Retry(NoBackoff(), 0),
+            'max_connections': 4,
+        },
+    }
