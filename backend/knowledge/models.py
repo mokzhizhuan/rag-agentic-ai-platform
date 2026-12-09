@@ -22,7 +22,13 @@ class KnowledgeDocument(models.Model):
         ],
         default="custom",
     )
-    
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['owner_sub', 'status', 'embedding_provider', 'embedding_model'], name='kb_owner_status_model_idx'),
+            models.Index(fields=['owner_sub', '-created_at'], name='kb_owner_created_idx'),
+        ]
+
 
 class KnowledgeChunk(models.Model):
     document = models.ForeignKey(KnowledgeDocument, related_name='chunks', on_delete=models.CASCADE)

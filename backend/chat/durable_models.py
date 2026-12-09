@@ -23,6 +23,11 @@ class AgentRun(models.Model):
     finished_at = models.DateTimeField(null=True)
 
     class Meta:
+        indexes = [
+            models.Index(fields=['status', 'created_at'], name='agent_status_created_idx'),
+            models.Index(fields=['owner_sub', 'status'], name='agent_owner_status_idx'),
+            models.Index(fields=['owner_sub', '-created_at'], name='agent_owner_created_idx'),
+        ]
         constraints = [models.UniqueConstraint(fields=['owner_sub','request_id'], name='agent_run_owner_request_uniq')]
 
 

@@ -43,6 +43,8 @@ DATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql',
     'PASSWORD': os.environ['POSTGRES_PASSWORD'],
     'HOST': os.getenv('POSTGRES_HOST', 'db'),
     'PORT': os.getenv('POSTGRES_PORT', '5432')}}
+from config.database_pool import configure_database
+configure_database(DATABASES['default'])
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 STATIC_URL = 'static/'
 MEDIA_ROOT = os.getenv('MEDIA_ROOT', str(BASE_DIR / 'media'))

@@ -292,7 +292,7 @@ def semantic_search(request):
     try: vector=embed([query.strip()])[0]
     except ValidationError as exc:return Response(exc.detail,status=503)
     # Models with different vector lengths cannot be compared: only same model above.
-    matches=base.annotate(distance=CosineDistance('embedding',vector)).order_by('distance','pk')[:5]
+    matches=base.select_related('document').annotate(distance=CosineDistance('embedding',vector)).order_by('distance','pk')[:5]
     return Response({'model':model,'results':[
         {'document_id':c.document_id,'filename':c.document.filename,'page':c.page,
          'text':c.text,'similarity':round(1-float(c.distance),4)} for c in matches]})

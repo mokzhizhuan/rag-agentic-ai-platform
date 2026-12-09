@@ -5,6 +5,12 @@ class Conversation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=['owner_sub', '-updated_at'], name='conv_owner_updated_idx'),
+        ]
+
+
 class ChatMessage(models.Model):
     conversation = models.ForeignKey(Conversation,on_delete=models.CASCADE,related_name='messages')
     role = models.CharField(max_length=12,choices=[('user','User'),('assistant','Assistant')])
