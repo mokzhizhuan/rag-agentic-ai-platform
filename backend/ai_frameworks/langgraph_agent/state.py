@@ -37,6 +37,10 @@ class AgentState(TypedDict, total=False):
     # Internal evaluation document scope
     document_ids: list[int] | tuple[int, ...] | None
 
+    grounded_evaluation: bool
+    grounding_status: str
+    generation_performed: bool
+
     # Calculator result
     tool_result: str
 

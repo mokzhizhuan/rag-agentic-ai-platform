@@ -165,6 +165,28 @@ def generate_node(state: AgentState) -> dict:
     writer = get_stream_writer()
     passages = state.get("passages", [])
     route = state["route"]
+    if state.get("grounded_evaluation"):
+        if (route != "knowledge_search" or state.get("mode") != "rag"
+                or state.get("provider") != "ollama" or not state.get("document_ids")
+                or state.get("history") or state.get("memory_context") or state.get("attachment_passages")):
+            raise ValueError("Invalid grounded graph state.")
+        from ai_frameworks.evaluation.grounded_capture import registry_for, generate
+        registry = registry_for(state["question"], passages, state["owner_sub"], state["document_ids"])
+
+        def graph_stream(**kwargs):
+            # This is the graph's existing LCEL generator, not a second pipeline.
+            kwargs.pop("engine")
+            kwargs["provider"] = kwargs.pop("provider_override")
+            return stream_with_chain(**kwargs)
+
+        answer, performed, status = generate(state["question"], registry, "langchain", graph_stream)
+        original = {(p['document_id'], p['chunk_index']): p for p in passages}
+        passages = [dict(original[(r['document_id'], r['chunk_index'])], text='\n'.join(r['excerpts'])) for r in registry]
+        writer({"text": answer})
+        return {"answer": answer, "passages": passages, "grounding_status": status,
+                "generation_performed": performed, "execution_path": [*state["execution_path"], "generate"],
+                "generation_seconds": perf_counter() - started if performed else None,
+                "first_token_seconds": None, "first_token_at": None}
     if route == "calculator":
         answer = state["answer"]
         writer({"text": answer})

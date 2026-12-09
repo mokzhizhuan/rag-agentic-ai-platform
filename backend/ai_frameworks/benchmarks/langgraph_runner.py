@@ -19,7 +19,10 @@ def run_langgraph_benchmark(
     *,
     capture_context=False,
     document_ids=None,
+    grounded=False,
 ):
+    if grounded and (not capture_context or not document_ids or provider != "ollama"):
+        raise ValueError("Invalid grounded graph capture.")
     if document_ids is not None and not capture_context:
         raise ValueError(
             "Document scope requires internal evaluation capture."
@@ -30,6 +33,8 @@ def run_langgraph_benchmark(
         if document_ids is None
         else {"document_ids": document_ids}
     )
+    if grounded:
+        scope_kwargs["grounded"] = True
     started = perf_counter()
 
     state = {}
@@ -99,7 +104,7 @@ def run_langgraph_benchmark(
             "OLLAMA_CHAT_MODEL",
             "llama3.2",
         ),
-        "generation_performed": first is not None,
+        "generation_performed": state["generation_performed"] if grounded else first is not None,
         "metrics": metrics,
         "answer": answer,
         "execution_path": nodes,
@@ -116,9 +121,11 @@ def run_langgraph_benchmark(
         ],
     }
 
+    if grounded:
+        result["grounding_status"] = state["grounding_status"]
     if capture_context:
         result["retrieved_contexts"] = [
-            p["text"][:1200]
+            p["text"] if grounded else p["text"][:1200]
             for p in passages
         ]
 

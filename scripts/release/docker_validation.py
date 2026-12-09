@@ -13,21 +13,27 @@ import regression
 WORK = Path('/work')
 
 
-def plan(phase13=False):
+def plan(phase13=False, phase15=False):
     unit, django, frontend, backend = regression.UNIT, regression.DJANGO, regression.FRONTEND, regression.BACKEND
-    if phase13:
+    if phase13 or phase15:
         from phase13_plan import load
-        p = load()
+        p = load(phase15=phase15)
         unit, django, frontend, backend = p['unit'], p['django'], p['frontend_groups'], p['backend']
+    idle = regression.IDLE
+    sql = {key: getattr(backup, key + '_SQL') for key in ('ACTIVE','CLIENTS','TABLES','EXTENSIONS','VECTOR','MEDIA')}
+    if phase15:
+        idle = ("from enterprise_workflows.models import WorkflowRun; from ai_frameworks.evaluation.models import QualityJob; " + idle.replace("KnowledgeDocument.objects.filter(status='processing').count()]", "KnowledgeDocument.objects.filter(status='processing').count(),WorkflowRun.objects.filter(status__in=['queued','running','awaiting_approval']).count(),QualityJob.objects.filter(status__in=['queued','running']).count()]"))
+        sql['ACTIVE'] = sql['ACTIVE'].replace("WHERE status='processing'));", "WHERE status='processing'), (SELECT count(*) FROM enterprise_workflows_workflowrun WHERE status IN ('queued','running','awaiting_approval')), (SELECT count(*) FROM evaluation_qualityjob WHERE status IN ('queued','running')));")
     return {
+        'idle_count': 6 if phase15 else 4,
         'backend': backend,
         'frontend': regression.FRONT,
         'preflight': regression.PREFLIGHT,
-        'idle': regression.IDLE,
+        'idle': idle,
         'unit': [{'label': label, 'modules': modules} for label, modules in unit.items()],
         'django': [{'label': label, 'modules': modules} for label, modules in django.items()],
         'frontend_groups': [{'name': name, 'build': build, 'tests': tests} for name, build, tests in frontend],
-        'sql': {key: getattr(backup, key + '_SQL') for key in ('ACTIVE','CLIENTS','TABLES','EXTENSIONS','VECTOR','MEDIA')},
+        'sql': sql,
         'cosine': "SELECT ('[1,0]'::vector <=> '[1,0]'::vector)=0;",
     }
 
@@ -112,6 +118,7 @@ def main():
     operation = sys.argv[1]
     if operation == 'plan': result = plan()
     elif operation == 'plan-phase13': result = plan(phase13=True)
+    elif operation == 'plan-phase15': result = plan(phase15=True)
     elif operation == 'phase13-gate':
         from phase13_acceptance import verify
         result = verify(WORK, Path('/evidence'), Path('/backup'))

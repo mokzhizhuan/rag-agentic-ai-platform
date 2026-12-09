@@ -42,6 +42,20 @@ def workflow_tick():
         close_old_connections()
 
 
+@app.task(name='rag.phase15.evaluation_tick', ignore_result=True, max_retries=0)
+def evaluation_tick():
+    _require_mode()
+    from ai_frameworks.langgraph_agent.advanced.admission import AdvancedBusy
+    from ai_frameworks.evaluation.quality_execution import process_one
+    close_old_connections()
+    try:
+        return observed_tick('evaluation', process_one)
+    except AdvancedBusy:
+        return False
+    finally:
+        close_old_connections()
+
+
 @app.task(name='rag.phase13.agent_tick', ignore_result=True, max_retries=0)
 def agent_tick():
     _require_mode()

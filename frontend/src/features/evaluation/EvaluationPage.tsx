@@ -33,6 +33,7 @@ import { emptyFilters, filterResponses, type Filters } from './evaluationFilterU
 import type { EvaluationDetailData } from '../../types';
 import './evaluation.css';
 import { AgentEvaluationPanel } from './AgentEvaluationPanel';
+import { QualityStudio } from './QualityStudio';
 
 
 function EvaluationDatasetDetails({
@@ -182,6 +183,7 @@ export function EvaluationPage({
         <section className="evaluation-page">
 
             <h2>AI Evaluation</h2>
+            <QualityStudio api={api}/>
             <AgentEvaluationPanel api={api}/>
 
             <p className="evaluation-muted">

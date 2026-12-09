@@ -48,6 +48,11 @@ app.conf.update(
             'schedule': 3.0,
             'options': {'expires': 6},
         },
+        'evaluation-tick': {
+            'task': 'rag.phase15.evaluation_tick',
+            'schedule': 5.0,
+            'options': {'expires': 6},
+        },
         'agent-tick': {
             'task': 'rag.phase13.agent_tick',
             'schedule': 2.0,

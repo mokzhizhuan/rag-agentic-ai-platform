@@ -10,13 +10,13 @@ from backup import read_json, verify_payloads, VERIFY_SCHEMA
 from regression import UNIT, DJANGO, FRONTEND, parse_test_summary
 
 
-def expected_suites(phase13=False):
+def expected_suites(phase13=False, phase15=False):
     counts = {'compose-config':False,'release-tooling':True,'django-check':False,
               'migration-check':False,'frontend-build':False}
     unit, django, frontend = UNIT, DJANGO, FRONTEND
-    if phase13:
+    if phase13 or phase15:
         from phase13_plan import load
-        plan = load()
+        plan = load(phase15=phase15)
         unit, django, frontend = plan['unit'], plan['django'], plan['frontend_groups']
         counts.update({'historical-fixture-fingerprint':False,'phase13-runtime-source':True,'dependency-check':False})
     counts.update({label:True for label in [*unit,*django]})
@@ -25,16 +25,16 @@ def expected_suites(phase13=False):
     return counts
 
 
-def verify_regression(directory, tree, *, phase13=False, candidate=None):
+def verify_regression(directory, tree, *, phase13=False, phase15=False, candidate=None):
     directory=outside_repository(directory)
     report=read_json(directory/'summary.json')
-    if not isinstance(report,dict) or report.get('schema')!=('phase13-regression-v1' if phase13 else 'release-regression-v1') or report.get('status')!='pass':
+    if not isinstance(report,dict) or report.get('schema')!=('phase15-regression-v1' if phase15 else 'phase13-regression-v1' if phase13 else 'release-regression-v1') or report.get('status')!='pass':
         raise ReleaseError('Regression report is not a successful release report.')
     if report.get('candidate',{}).get('tree')!=tree:
         raise ReleaseError('Regression tested a different Git tree.')
-    if phase13 and (candidate is None or report.get('candidate') != candidate):
+    if (phase13 or phase15) and (candidate is None or report.get('candidate') != candidate):
         raise ReleaseError('Phase 13 regression must match the exact committed candidate.')
-    required=expected_suites(phase13)
+    required=expected_suites(phase13, phase15)
     rows=report.get('suites')
     if not isinstance(rows,list) or not all(isinstance(row,dict) for row in rows):
         raise ReleaseError('Regression suite evidence is invalid.')

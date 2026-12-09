@@ -110,10 +110,23 @@ services:
     profiles: [phase13-tasks]
     command: ["sh", "-c", "test \"$$RAG_TASK_EXECUTION_MODE\" = celery || exit 2; exec celery -A config.celery_app:app worker --beat --schedule=/tmp/rag-phase13-beat --pool=prefork --concurrency=1 --loglevel=WARNING --without-gossip --without-mingle"]
     networks: [default, phase13_cache, phase13_broker]
+    secrets:
+      - openai_api_key
+      - langflow_api_key
     environment:
       <<: *phase13-agent-env
       RAG_LANGSMITH_ENABLED: "false"
       RAG_LANGFUSE_ENABLED: "false"
+
+      # Phase 15 - Langflow evaluation configuration
+      LANGFLOW_BASE_URL: http://langflow:7860
+      LANGFLOW_ENABLED: "true"
+      LANGFLOW_TIMEOUT_SECONDS: "300"
+      LANGFLOW_FLOW_ID: "${LANGFLOW_FLOW_ID:-}"
+      LANGFLOW_RAG_FLOW_ID: "${LANGFLOW_RAG_FLOW_ID:-}"
+      LANGFLOW_RAG_API_ENABLED: "${LANGFLOW_RAG_API_ENABLED:-false}"
+      LANGFLOW_BENCHMARK_ENABLED: "${LANGFLOW_BENCHMARK_ENABLED:-false}"
+
     depends_on:
       db:
         condition: service_healthy

@@ -7,7 +7,7 @@ from pathlib import Path
 from common import ReleaseError, sha256
 from backup import read_json
 from gate import verify_regression, verify_restore
-from phase13_plan import BRANCH
+from phase13_plan import BRANCH, PHASE15_BRANCH
 
 LIVE_FILES = ('live.json','worker.json','events.json','resources.txt','host-memory.json','runtime-resources.txt')
 CHECKS = {'configured_cache','correlation_ids','database','diagnostics_protected','keycloak_reachable',
@@ -65,20 +65,21 @@ def verify_live(directory, candidate):
 def verify(work, evidence, backup):
     work,evidence,backup=map(Path,(work,evidence,backup))
     candidate=read_json(work/'candidate.json')
-    require(candidate.get('branch')==BRANCH and all(re.fullmatch(r'[a-f0-9]{40,64}',candidate.get(k,'')) for k in ('head','tree')),
+    phase15 = candidate.get('branch') == PHASE15_BRANCH
+    require(candidate.get('branch') in (BRANCH, PHASE15_BRANCH) and all(re.fullmatch(r'[a-f0-9]{40,64}',candidate.get(k,'')) for k in ('head','tree')),
             'Unexpected Phase 13 candidate.')
     attestation=read_json(work/'attestation.json')
     require(attestation.get('ci_commit')==candidate['head'] and CI_URL.fullmatch(attestation.get('ci_run_url','')) and
             all(attestation.get(k) is True for k in ('hosted_ci','browser_acceptance','private_backup')),
             'Exact-commit hosted CI, browser and private backup confirmations required.')
-    total=verify_regression(evidence,candidate['tree'],phase13=True,candidate=candidate)
+    total=verify_regression(evidence,candidate['tree'],phase13=True,phase15=phase15,candidate=candidate)
     restored=verify_restore(backup,candidate)
     live=verify_live(work/'live',candidate)
     restored_time=datetime.fromisoformat(restored['verified_utc'])
     live_time=datetime.fromisoformat(live['created_utc'])
     require(restored_time.tzinfo is not None and live_time.tzinfo is not None and live_time>=restored_time,
             'Collect final live evidence after isolated restore verification and normal restart.')
-    return {'schema':'phase13-gate-v1','status':'pass','candidate':candidate,'test_executions':total,
+    return {'schema':'phase15-gate-v1' if phase15 else 'phase13-gate-v1','status':'pass','candidate':candidate,'test_executions':total,
             'ci_run_url':attestation['ci_run_url'],'ci_verification':'operator-attested; not an API-verified run',
             'browser_verification':'operator-attested local application checks',
             'evidence_hashes':{'regression_summary':sha256(evidence/'summary.json'),

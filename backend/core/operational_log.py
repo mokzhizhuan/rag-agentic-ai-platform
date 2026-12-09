@@ -25,7 +25,7 @@ def emit(event, **fields):
             data[key] = value
     for key, allowed in [('method', {'GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'}),
                          ('failure', FAILURES), ('provider', {'ollama'}),
-                         ('worker', {'generation','agent','workflow'}), ('outcome', {'success','busy','error','closed','exhausted'})]:
+                         ('worker', {'generation','agent','workflow','evaluation'}), ('outcome', {'success','busy','error','closed','exhausted'})]:
         value = fields.get(key)
         if isinstance(value, str) and value in allowed:
             data[key] = value

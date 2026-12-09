@@ -55,7 +55,7 @@ function Get-ReleaseCandidate([switch]$Committed) {
         if ($Committed -or $line.Length -lt 2 -or $line.StartsWith('??') -or $line[1] -ne ' ' -or $line.Substring(0,2) -in @('DD','AU','UD','UA','DU','AA','UU')) { throw 'Unstaged/untracked/conflicting files or uncommitted source. Inspect git status.' }
     }
     $branch = Get-ReleaseGit @('branch','--show-current')
-    if ($branch -notin @('phase11-agentic-ai','phase13-production-ai-engineering')) { throw 'Unexpected release branch.' }
+    if ($branch -notin @('phase11-agentic-ai','phase13-production-ai-engineering','phase15-ai-evaluation-quality')) { throw 'Unexpected release branch.' }
     $head = Get-ReleaseGit @('rev-parse','HEAD'); $tree = Get-ReleaseGit @('write-tree')
     if ($head -notmatch '^[a-f0-9]{40,64}$' -or $tree -notmatch '^[a-f0-9]{40,64}$') { throw 'Invalid Git identity.' }
     return [ordered]@{head=$head;tree=$tree;branch=$branch}

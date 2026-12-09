@@ -22,7 +22,10 @@ def answer_with_langflow(
     *,
     capture_context: bool = False,
     document_ids=None,
+    grounded=False,
 ) -> dict:
+    if grounded and (not capture_context or not document_ids):
+        raise ValueError("Evidence-gated flow requires internal scoped capture.")
     """Execute an owner-filtered Langflow RAG pipeline."""
 
     started = time.perf_counter()
@@ -77,6 +80,23 @@ def answer_with_langflow(
         question,
         passages,
     )
+
+    # Gate the exact bounded evidence that would be supplied to the workflow.
+    if grounded:
+        from knowledge.chat_grounding import evidence_sufficient
+        from knowledge.grounding import ABSTENTION
+        from ai_frameworks.evaluation.grounded_capture import registry_for
+        # Revalidate full retrieved records before trusting their bounded excerpts.
+        registry_for(question, passages, owner_sub, document_ids)
+        contexts = [p['text'] for p in json.loads(request_text)['source_passages']] if sources else []
+        registry = [dict(citation_id=i+1, excerpts=[text]) for i, text in enumerate(contexts)]
+        if not evidence_sufficient(question, registry):
+            return dict(engine="langflow", provider="ollama", mode="rag", answer=ABSTENTION,
+                sources=sources, retrieved_contexts=contexts, generation_performed=False,
+                grounding_status="insufficient_evidence", citations=validate_citations(ABSTENTION,sources),
+                metrics=dict(retrieval_ms=retrieval_ms, generation_ms=None,
+                    total_ms=round((time.perf_counter()-started)*1000,2),
+                    retrieved_chunks=len(passages), supplied_chunks=0))
 
     # 6. Skip generation without usable evidence.
     if not sources:
@@ -149,6 +169,9 @@ def answer_with_langflow(
             "supplied_chunks": len(sources),
         },
     }
+
+    if grounded:
+        response["grounding_status"] = "workflow_output_unverified"
 
     # 10. Optional internal evaluation context.
     # Capture exactly the bounded evidence supplied

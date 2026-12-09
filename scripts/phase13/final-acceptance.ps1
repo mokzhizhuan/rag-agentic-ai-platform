@@ -6,7 +6,7 @@ param([Parameter(Mandatory)][ValidateSet('Live','Gate')][string]$Mode,
 . (Join-Path $PSScriptRoot '../release/common.ps1')
 $files=@('live.json','worker.json','events.json','resources.txt','host-memory.json','runtime-resources.txt')
 $candidate=Get-ReleaseCandidate -Committed
-if ($candidate.branch -ne 'phase13-production-ai-engineering') { throw 'Expected Phase 13 development branch.' }
+if ($candidate.branch -notin @('phase13-production-ai-engineering','phase15-ai-evaluation-quality')) { throw 'Unexpected optimized release branch.' }
 if ($Mode -eq 'Live') {
     $dir=New-PrivateDirectory $ReportDirectory
     $reportRoot=Join-Path $env:LOCALAPPDATA 'RagPlatform/phase13'
@@ -38,7 +38,7 @@ if ($Mode -eq 'Live') {
 }
 if (-not $ConfirmHostedCI -or -not $ConfirmBrowserAcceptance -or -not $ConfirmPrivateBackup) { throw 'Explicit hosted CI, browser and protected backup confirmations are required.' }
 if ($CiCommit -cne $candidate.head -or $CiRunUrl -cnotmatch '^https://github\.com/mokzhizhuan/rag-agentic-ai-platform/actions/runs/[0-9]+(?:/attempts/[0-9]+)?$') { throw 'Supply the successful CI run URL and exact candidate commit.' }
-if ((Get-ReleaseGit @('rev-parse','--verify','refs/remotes/origin/phase13-production-ai-engineering')) -ne $candidate.head) { throw 'Fetch/push and confirm the origin branch matches the candidate.' }
+if ((Get-ReleaseGit @('rev-parse','--verify',('refs/remotes/origin/'+$candidate.branch))) -ne $candidate.head) { throw 'Fetch/push and confirm the origin branch matches the candidate.' }
 $evidence=Get-PrivatePath $RegressionDirectory
 $backup=Get-PrivatePath $BackupDirectory
 $liveDir=Get-PrivatePath $LiveDirectory

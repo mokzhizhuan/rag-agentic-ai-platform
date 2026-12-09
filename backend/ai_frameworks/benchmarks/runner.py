@@ -127,6 +127,7 @@ def _run_benchmark(
     *,
     capture_context=False,
     document_ids=None,
+    grounded=False,
 ):
     """Measure one complete document-grounded AI pipeline."""
 
@@ -152,6 +153,9 @@ def _run_benchmark(
             "Document scope requires internal evaluation capture."
         )
 
+    if grounded and (not capture_context or not document_ids or engine not in BENCHMARK_ENGINES):
+        raise ValueError("Grounded capture requires supported internal scoped execution.")
+
     if engine == "langgraph":
 
         scope_kwargs = (
@@ -159,6 +163,9 @@ def _run_benchmark(
             if document_ids is None
             else {"document_ids": document_ids}
         )
+
+        if grounded:
+            scope_kwargs["grounded"] = True
 
         return run_langgraph_benchmark(
             question,
@@ -175,6 +182,9 @@ def _run_benchmark(
             if document_ids is None
             else {"document_ids": document_ids}
         )
+
+        if grounded:
+            scope_kwargs["grounded"] = True
 
         return run_langflow_benchmark(
             question,
@@ -236,7 +246,16 @@ def _run_benchmark(
 
     generation_started = perf_counter()
 
-    if passages:
+    generation_performed = bool(passages)
+    grounding_status = None
+    if grounded:
+        from ai_frameworks.evaluation.grounded_capture import registry_for, generate
+        registry = registry_for(question, passages, owner_sub, document_ids)
+        answer, generation_performed, grounding_status = generate(question, registry, engine, stream_with_engine)
+        # Sources and judge contexts are the exact numbered evidence sent to generation.
+        original = {(p['document_id'], p['chunk_index']): p for p in passages}
+        passages = [dict(original[(r['document_id'], r['chunk_index'])], text='\n'.join(r['excerpts'])) for r in registry]
+    elif passages:
 
         for token in stream_with_engine(
             question=question,
@@ -293,7 +312,7 @@ def _run_benchmark(
             milliseconds(
                 generation_finished - generation_started
             )
-            if passages else None
+            if generation_performed else None
         ),
 
         "total_ms": milliseconds(
@@ -315,7 +334,7 @@ def _run_benchmark(
             "OLLAMA_CHAT_MODEL",
             "llama3.2"
         ),
-        "generation_performed": bool(passages),
+        "generation_performed": generation_performed,
         "metrics": metrics,
         "answer": answer,
         "sources": [
@@ -331,9 +350,11 @@ def _run_benchmark(
         ],
     }
 
+    if grounded:
+        result["grounding_status"] = grounding_status
     if capture_context:
         result["retrieved_contexts"] = [
-            p["text"][:1200]
+            p["text"] if grounded else p["text"][:1200]
             for p in passages
         ]
 

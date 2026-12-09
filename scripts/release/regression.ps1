@@ -17,7 +17,7 @@ function Assert-ReleaseIdle {
     $lines=@($result -split '\r?\n' | Where-Object {$_.StartsWith('RELEASE_IDLE=')})
     if ($lines.Count -ne 1) { throw 'Idle preflight marker missing.' }
     $values=ConvertFrom-Json -InputObject ($lines[0].Substring(13))
-    if ($values.Count -ne 4 -or @($values | Where-Object {$_ -ne 0}).Count -ne 0) { throw 'Active runs, approvals, jobs or documents remain.' }
+    if ($values.Count -ne $plan.idle_count -or @($values | Where-Object {$_ -ne 0}).Count -ne 0) { throw 'Active runs, approvals, jobs or documents remain.' }
 }
 function Invoke-Suite([string]$Label,[string[]]$Command,[string]$Kind,[int]$TimeoutSeconds=1800,[switch]$OfflineTests) {
     $report['current_suite']=$Label; Write-ReleaseJson $summaryPath $report
@@ -38,11 +38,12 @@ function Invoke-Suite([string]$Label,[string[]]$Command,[string]$Kind,[int]$Time
 try {
     $report['candidate']=Get-ReleaseCandidate
     $report['source_audit']=Get-ReleaseAudit $work
-    $phase13 = $report['candidate'].branch -eq 'phase13-production-ai-engineering'
+    $phase15 = $report['candidate'].branch -eq 'phase15-ai-evaluation-quality'
+    $phase13 = $phase15 -or $report['candidate'].branch -eq 'phase13-production-ai-engineering'
     if ($phase13) {
         $report['candidate']=Get-ReleaseCandidate -Committed
-        $report['schema']='phase13-regression-v1'
-        $plan=Invoke-Validation -Work $work -Operation @('plan-phase13')
+        $report['schema']=if ($phase15) {'phase15-regression-v1'} else {'phase13-regression-v1'}
+        $plan=Invoke-Validation -Work $work -Operation @($(if ($phase15) {'plan-phase15'} else {'plan-phase13'}))
     } else { $plan=Get-ReleasePlan $work }
     Write-ReleaseJson $summaryPath $report
     Invoke-Suite 'compose-config' @('docker','compose','config','--quiet') '' 60
@@ -82,6 +83,7 @@ try {
         $tests=@($group.tests | ForEach-Object {'tests/'+$_})
         Invoke-Suite ('frontend-'+$name) (@($plan.frontend)+@('node','--test')+$tests) 'node' 180
     }
+    Assert-ReleaseDb; Assert-ReleaseIdle
     Invoke-Suite 'frontend-build' (@($plan.frontend)+@('npm','run','build')) '' 300
     if ($phase13) { Assert-SameCandidate $report['candidate'] (Get-ReleaseCandidate -Committed) } else { Assert-SameCandidate $report['candidate'] (Get-ReleaseCandidate) }
     $report['status']='pass'

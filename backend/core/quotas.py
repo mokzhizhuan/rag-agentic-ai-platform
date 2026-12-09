@@ -155,6 +155,7 @@ POST_SCOPES = {
     '/api/artifacts/jobs/': ('generation',),
     '/api/chat/agent-runs/': ('agent',),
     '/api/workflows/runs/': ('agent',),
+    '/api/evaluation/quality/jobs/': ('benchmark',),
     '/api/knowledge/documents/': ('ingestion',),
     '/api/knowledge/search/': ('retrieval',),
     '/api/knowledge/retrieval-comparison/': ('benchmark',),
@@ -169,7 +170,7 @@ def control_request(method, path):
     if method == 'DELETE' and re.fullmatch(r'/api/artifacts/jobs/\d+/', path):
         return True
     return method == 'POST' and bool(re.fullmatch(
-        r'/api/(?:chat/agent-runs|workflows/runs)/[0-9a-fA-F-]{36}/(?:cancel/|approvals/[0-9a-fA-F-]{36}/)', path))
+        r'/api/(?:chat/agent-runs|workflows/runs|evaluation/quality/jobs)/[0-9a-fA-F-]{36}/(?:cancel/|approvals/[0-9a-fA-F-]{36}/)', path))
 
 
 def paid_admission(request, path):

@@ -19,7 +19,7 @@ function Assert-Quiescent {
     if ($backend.State.Running -or @($backend.Config.Env | Where-Object {$_ -eq 'POSTGRES_HOST=db'}).Count -ne 1 -or @($backend.Config.Env | Where-Object {($_ -like 'POSTGRES_DB=*' -and $_ -ne 'POSTGRES_DB=ragdb') -or ($_ -like 'MEDIA_ROOT=*' -and $_ -ne 'MEDIA_ROOT=/app/media')}).Count -gt 0) { throw 'Unexpected backend DB or media configuration.' }
     if ((Invoke-SourceSql 'ragdb' 'SELECT current_database();').Trim() -ne 'ragdb') { throw 'Wrong source database.' }
     $active=ConvertFrom-Json -InputObject (Invoke-SourceSql 'ragdb' $plan.sql.ACTIVE)
-    if ($active.Count -ne 4 -or @($active | Where-Object {$_ -ne 0}).Count -gt 0) { throw 'Active application records remain.' }
+    if ($active.Count -ne $plan.idle_count -or @($active | Where-Object {$_ -ne 0}).Count -gt 0) { throw 'Active application records remain.' }
     if ((Invoke-SourceSql 'ragdb' $plan.sql.CLIENTS).Trim() -ne '0') { throw 'Other PostgreSQL client sessions remain.' }
 }
 function Write-Snapshot([string]$Target,[string]$Container) {
@@ -40,7 +40,7 @@ if ($Operation -eq 'create') {
     $candidate=Get-ReleaseCandidate -Committed
     $dest=New-PrivateDirectory $Directory
     $work=Join-Path $dest '.capture'; New-Item -ItemType Directory -Path $work | Out-Null
-    $null=Get-ReleaseAudit $work; $plan=Get-ReleasePlan $work
+    $null=Get-ReleaseAudit $work; $plan=if ($candidate.branch -eq 'phase15-ai-evaluation-quality') { Invoke-Validation -Work $work -Operation @('plan-phase15') } else { Get-ReleasePlan $work }
     Assert-Quiescent
     foreach ($path in @('.env','secrets','backend/media')) { Assert-NoReparse (Join-Path $script:ReleaseRoot $path) -Recursive }
     Write-Snapshot (Join-Path $work 'before')

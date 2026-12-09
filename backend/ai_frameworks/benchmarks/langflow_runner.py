@@ -38,7 +38,10 @@ def run_langflow_benchmark(
     *,
     capture_context=False,
     document_ids=None,
+    grounded=False,
 ):
+    if grounded and (not capture_context or not document_ids or provider != "ollama"):
+        raise ValueError("Invalid evidence-gated flow capture.")
     """Execute Langflow and normalize its benchmark metrics."""
 
 
@@ -79,6 +82,8 @@ def run_langflow_benchmark(
         else {"document_ids": document_ids}
     )
 
+    if grounded:
+        scope_kwargs["grounded"] = True
     response = answer_with_langflow(
         question,
         owner_sub,
@@ -139,6 +144,9 @@ def run_langflow_benchmark(
         "answer": answer,
         "sources": sources,
     }
+
+    if grounded:
+        result["grounding_status"] = response["grounding_status"]
 
     # 8. Optional internal evaluation capture.
     if capture_context:

@@ -4,13 +4,24 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BRANCH = 'phase13-production-ai-engineering'
+PHASE15_BRANCH = 'phase15-ai-evaluation-quality'
 PRIVATE_MODULE = 'ai_frameworks.evaluation.import_evaluation_v2_test'
 FIXTURE = '/tmp/phase10-9-7E-8I-integrated-bundle-v2.json'
 
 
-def load(public=False):
+def load(public=False, phase15=False):
     plan = json.loads((ROOT / 'scripts/phase13/regression-plan.json').read_text(encoding='utf-8'))
     if public:
         # Explicitly exclude only the privately held fixture module, never skip it silently.
         plan['django']['historical-evaluation'].remove(PRIVATE_MODULE)
+    if phase15:
+        plan['django']['phase14-workflows'] = [
+            'enterprise_workflows.validation_test', 'enterprise_workflows.integration_test',
+            'knowledge.phase14_grounding_test']
+        plan['django']['phase15-quality'] = [
+            'ai_frameworks.evaluation.quality_contract_test',
+            'ai_frameworks.evaluation.grounded_capture_test',
+            'ai_frameworks.evaluation.graph_flow_grounding_test',
+            'ai_frameworks.evaluation.question_intent_test',
+            'ai_frameworks.evaluation.quality_integration_test']
     return plan

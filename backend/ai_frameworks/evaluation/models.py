@@ -280,3 +280,44 @@ class EvaluationMetricResult(models.Model):
         return (
             f"{self.metric_name}: {self.score}"
         )
+
+
+# Phase 15: separate from the historical, imported evaluation schema.
+from uuid import uuid4
+
+
+class QualityDataset(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    owner_sub = models.CharField(max_length=120, db_index=True)
+    series_id = models.UUIDField(default=uuid4, editable=False)
+    number = models.PositiveIntegerField(default=1)
+    name = models.CharField(max_length=100)
+    cases = models.JSONField()
+    digest = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['owner_sub', 'series_id', 'number'], name='quality_dataset_version_unique')]
+
+
+class QualityJob(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    owner_sub = models.CharField(max_length=120, db_index=True)
+    dataset = models.ForeignKey(QualityDataset, on_delete=models.PROTECT, related_name='quality_jobs')
+    baseline = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT, related_name='candidates')
+    request_id = models.UUIDField()
+    configuration = models.JSONField()
+    status = models.CharField(max_length=24, default='queued', db_index=True)
+    cursor = models.PositiveIntegerField(default=0)
+    cancel_requested = models.BooleanField(default=False)
+    results = models.JSONField(default=list)
+    gate = models.JSONField(default=dict)
+    error_code = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    finished_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['owner_sub', 'request_id'], name='quality_job_request_unique')]
+        indexes = [models.Index(fields=['status', 'created_at'], name='quality_job_status_idx'),
+                   models.Index(fields=['owner_sub', '-created_at'], name='quality_job_owner_idx')]

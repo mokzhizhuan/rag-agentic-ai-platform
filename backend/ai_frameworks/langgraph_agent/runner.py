@@ -80,8 +80,12 @@ def stream_agent(
     include_tokens=False,
     thread_id=None,
     document_ids=None,
+    grounded=False,
 ):
     """Stream LangGraph execution with optional evaluation scope."""
+
+    if grounded and (not document_ids or provider != "ollama" or mode != "rag" or force_knowledge):
+        raise ValueError("Grounded graph requires internal scoped Ollama RAG.")
 
     # Validate internal evaluation restrictions.
     if document_ids is not None:
@@ -125,6 +129,9 @@ def stream_agent(
     # Keep the scope request-local.
     if document_ids is not None:
         initial_state["document_ids"] = document_ids
+
+    if grounded:
+        initial_state["grounded_evaluation"] = True
 
     # Preserve persistent conversation execution.
     if thread_id is not None:

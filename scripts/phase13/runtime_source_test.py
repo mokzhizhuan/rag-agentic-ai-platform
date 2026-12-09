@@ -32,11 +32,14 @@ class RuntimeSourceTests(unittest.TestCase):
         for name in ('generation-worker', 'agent-worker', 'celery-worker'):
             worker = self.services[name]
             self.assertEqual(worker['environment']['RAG_DB_POOL'], '0')
-            self.assertEqual(worker['secrets'], ['openai_api_key'])
+            self.assertEqual(worker['secrets'], ['openai_api_key', 'langflow_api_key'] if name == 'celery-worker' else ['openai_api_key'])
             self.assertEqual(worker['volumes'], ['./backend:/app'])
             self.assertEqual(worker['depends_on']['db']['condition'], 'service_healthy')
             self.assertEqual(worker['restart'], 'unless-stopped')
         celery = self.services['celery-worker']
+        for key in ('LANGFLOW_BASE_URL', 'LANGFLOW_ENABLED', 'LANGFLOW_TIMEOUT_SECONDS', 'LANGFLOW_FLOW_ID', 'LANGFLOW_RAG_FLOW_ID', 'LANGFLOW_RAG_API_ENABLED'):
+            self.assertEqual(celery['environment'][key], self.services['backend']['environment'][key])
+        self.assertEqual(celery['environment']['LANGFLOW_BENCHMARK_ENABLED'], '${LANGFLOW_BENCHMARK_ENABLED:-false}')
         self.assertIn('--concurrency=1', celery['command'][-1])
         self.assertIn('= celery || exit 2', celery['command'][-1])
         self.assertEqual(celery['stop_grace_period'], '930s')
