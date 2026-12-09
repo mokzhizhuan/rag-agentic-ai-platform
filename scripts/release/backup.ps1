@@ -13,7 +13,7 @@ function Invoke-SourceSql([string]$Db,[string]$Sql,[string]$OutputFile) {
     Invoke-ReleaseNative @parameters
 }
 function Assert-Quiescent {
-    $running=(Invoke-ReleaseNative -Command @('docker','compose','ps','--status','running','--services') -TimeoutSeconds 30).Trim()
+    $running=(Invoke-ReleaseNative -Command @('docker','compose','--profile','*','ps','--status','running','--services') -TimeoutSeconds 30).Trim()
     if ($running -ne 'db') { throw 'Only db may be running. Stop application writers and frontend first.' }
     $backend=Get-Inspect (Get-ServiceId 'backend')
     if ($backend.State.Running -or @($backend.Config.Env | Where-Object {$_ -eq 'POSTGRES_HOST=db'}).Count -ne 1 -or @($backend.Config.Env | Where-Object {($_ -like 'POSTGRES_DB=*' -and $_ -ne 'POSTGRES_DB=ragdb') -or ($_ -like 'MEDIA_ROOT=*' -and $_ -ne 'MEDIA_ROOT=/app/media')}).Count -gt 0) { throw 'Unexpected backend DB or media configuration.' }

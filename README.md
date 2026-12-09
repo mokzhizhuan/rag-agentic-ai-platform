@@ -85,3 +85,7 @@ Browser readiness measures connectivity/configuration, not full model execution.
 ## Security and limits
 
 Keep the development stack on loopback. Django DEBUG, Keycloak start-dev, HTTP, local service credentials, local stdio MCP and the Vite development server are **not production hardening**. Do not expose the stack or publish local images/archives with private data. Current agents restrict tool capabilities but cannot guarantee semantic correctness or catch arbitrary secret strings. Agent fixture 7/7 is a finite synthetic acceptance result, not universal answer accuracy. Model invocation, tool budgets, approvals and cancellations have distinct limitations; see the release guide and phase-specific docs. No commercial cloud API is required for the local release checks.
+
+### Phase 13 final local acceptance
+
+See [Phase 13 CI and final acceptance](docs/phase13/FINAL-ACCEPTANCE.md) for the hosted synthetic regression and exact-commit local release gate. Private configuration, evaluation fixtures and backup payloads remain local.

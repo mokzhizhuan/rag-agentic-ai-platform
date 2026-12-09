@@ -1,0 +1,5 @@
+# Used only on disposable hosted CI runners. The default runtime network has no
+# external route; the existing Redis networks are already internal.
+networks:
+  default:
+    internal: true

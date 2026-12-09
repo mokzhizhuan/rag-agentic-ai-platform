@@ -118,7 +118,7 @@ def container_inspect(service):
 
 
 def check_quiescent():
-    running = set(compose('ps','--status','running','--services',timeout=30).decode('utf-8').split())
+    running = set(compose('--profile','*','ps','--status','running','--services',timeout=30).decode('utf-8').split())
     if running != {'db'}:
         raise ReleaseError('Stop frontend, backend, agent-worker, generation-worker, keycloak and langflow. Leave only db running.')
     actual = source_sql('ragdb','SELECT current_database();')
@@ -253,8 +253,8 @@ def verify_langflow_sqlite(path, members, temporary_parent):
 
 def create_backup(destination):
     candidate=candidate_tree(committed=True)
-    if candidate['branch']!='phase11-agentic-ai':
-        raise ReleaseError('Expected phase11-agentic-ai branch.')
+    if candidate['branch'] not in ('phase11-agentic-ai', 'phase13-production-ai-engineering'):
+        raise ReleaseError('Unexpected release branch.')
     require_source_audit()
     check_quiescent()
     dest=new_directory(destination)

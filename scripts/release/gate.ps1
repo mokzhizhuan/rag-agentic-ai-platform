@@ -5,6 +5,7 @@ param([Parameter(Mandatory,Position=0)][string]$RegressionDirectory,
 . (Join-Path $PSScriptRoot 'common.ps1')
 if (-not $ConfirmLiveAcceptance -or -not $ConfirmPrivateBackup) { throw 'Both operator confirmations required.' }
 $candidate=Get-ReleaseCandidate -Committed
+if ($candidate.branch -ne 'phase11-agentic-ai') { throw 'Use the Phase 13 final acceptance gate on the Phase 13 branch.' }
 if ((Get-ReleaseGit @('rev-parse','--verify','refs/remotes/origin/phase11-agentic-ai')) -ne $candidate.head) { throw 'Branch not synchronized with local origin tracking ref; fetch/push first.' }
 $evidence=Get-PrivatePath $RegressionDirectory; $backup=Get-PrivatePath $BackupDirectory
 Assert-NoReparse $evidence -Recursive; Assert-NoReparse $backup -Recursive

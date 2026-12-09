@@ -1,0 +1,24 @@
+name: Phase 13 CI
+on:
+  push:
+    branches: [phase13-production-ai-engineering]
+  pull_request:
+    branches: [main, phase13-production-ai-engineering]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phase13-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    name: Synthetic PostgreSQL and frontend regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Run isolated CI
+        run: python3 -B scripts/phase13/ci.py

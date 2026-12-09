@@ -119,6 +119,8 @@ def main():
         write_json(directory/'summary.json',report)
     try:
         report['candidate'] = candidate_tree()
+        if report['candidate']['branch'] == 'phase13-production-ai-engineering':
+            raise ReleaseError('Use scripts/release/regression.ps1 for Phase 13 release evidence.')
         report['source_audit'] = require_source_audit()
         write_json(directory/'summary.json',report)
         run('compose-config',['docker','compose','config','--quiet'],timeout=60)

@@ -13,15 +13,20 @@ import regression
 WORK = Path('/work')
 
 
-def plan():
+def plan(phase13=False):
+    unit, django, frontend, backend = regression.UNIT, regression.DJANGO, regression.FRONTEND, regression.BACKEND
+    if phase13:
+        from phase13_plan import load
+        p = load()
+        unit, django, frontend, backend = p['unit'], p['django'], p['frontend_groups'], p['backend']
     return {
-        'backend': regression.BACKEND,
+        'backend': backend,
         'frontend': regression.FRONT,
         'preflight': regression.PREFLIGHT,
         'idle': regression.IDLE,
-        'unit': [{'label': label, 'modules': modules} for label, modules in regression.UNIT.items()],
-        'django': [{'label': label, 'modules': modules} for label, modules in regression.DJANGO.items()],
-        'frontend_groups': [{'name': name, 'build': build, 'tests': tests} for name, build, tests in regression.FRONTEND],
+        'unit': [{'label': label, 'modules': modules} for label, modules in unit.items()],
+        'django': [{'label': label, 'modules': modules} for label, modules in django.items()],
+        'frontend_groups': [{'name': name, 'build': build, 'tests': tests} for name, build, tests in frontend],
         'sql': {key: getattr(backup, key + '_SQL') for key in ('ACTIVE','CLIENTS','TABLES','EXTENSIONS','VECTOR','MEDIA')},
         'cosine': "SELECT ('[1,0]'::vector <=> '[1,0]'::vector)=0;",
     }
@@ -106,6 +111,10 @@ def restored_report():
 def main():
     operation = sys.argv[1]
     if operation == 'plan': result = plan()
+    elif operation == 'plan-phase13': result = plan(phase13=True)
+    elif operation == 'phase13-gate':
+        from phase13_acceptance import verify
+        result = verify(WORK, Path('/evidence'), Path('/backup'))
     elif operation == 'audit': result = audit()
     elif operation == 'archive-host':
         backup.create_host_tar(WORK/'config.tar',[(common.ROOT/'.env','.env'),(common.ROOT/'secrets','secrets')])

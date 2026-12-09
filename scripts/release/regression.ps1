@@ -1,4 +1,4 @@
-param([Parameter(Mandatory,Position=0)][string]$ReportDirectory)
+param([Parameter(Mandatory,Position=0)][string]$ReportDirectory,[string]$HistoricalBundle)
 . (Join-Path $PSScriptRoot 'common.ps1')
 $reportDir=New-PrivateDirectory $ReportDirectory
 $work=Join-Path $reportDir '.work'; New-Item -ItemType Directory -Path $work | Out-Null
@@ -24,7 +24,9 @@ function Invoke-Suite([string]$Label,[string[]]$Command,[string]$Kind,[int]$Time
     Write-Host ('Running '+$Label+' ...')
     $log=Join-Path $reportDir ($Label+'.log')
     if ($OfflineTests) {
-        Invoke-ReleasePython -Work $work -PythonArgs @('-m','unittest','discover','-s','scripts/release','-p','test_*.py') -OutputFile $log -CombineLog -TimeoutSeconds $TimeoutSeconds
+        $testArgs = @('-m','unittest','discover','-s','scripts/release','-p','test_*.py')
+        if ($Label -eq 'phase13-runtime-source') { $testArgs = @('-m','unittest','discover','-s','scripts/phase13','-p','runtime_source_test.py') }
+        Invoke-ReleasePython -Work $work -PythonArgs $testArgs -OutputFile $log -CombineLog -TimeoutSeconds $TimeoutSeconds
     } else {
         Invoke-ReleaseNative -Command $Command -OutputFile $log -CombineLog -TimeoutSeconds $TimeoutSeconds
     }
@@ -36,11 +38,34 @@ function Invoke-Suite([string]$Label,[string[]]$Command,[string]$Kind,[int]$Time
 try {
     $report['candidate']=Get-ReleaseCandidate
     $report['source_audit']=Get-ReleaseAudit $work
-    $plan=Get-ReleasePlan $work
+    $phase13 = $report['candidate'].branch -eq 'phase13-production-ai-engineering'
+    if ($phase13) {
+        $report['candidate']=Get-ReleaseCandidate -Committed
+        $report['schema']='phase13-regression-v1'
+        $plan=Invoke-Validation -Work $work -Operation @('plan-phase13')
+    } else { $plan=Get-ReleasePlan $work }
     Write-ReleaseJson $summaryPath $report
     Invoke-Suite 'compose-config' @('docker','compose','config','--quiet') '' 60
     Assert-ReleaseDb; Assert-ReleaseIdle
     Invoke-Suite -Label 'release-tooling' -Kind 'python' -TimeoutSeconds 180 -OfflineTests
+    if ($phase13) {
+        Invoke-Suite -Label 'phase13-runtime-source' -Kind 'python' -TimeoutSeconds 180 -OfflineTests
+        Invoke-Suite 'dependency-check' (@($plan.backend)+@('-m','pip','check')) '' 120
+        $target = '/tmp/phase10-9-7E-8I-integrated-bundle-v2.json'
+        if ($HistoricalBundle) {
+            $source=Get-Item -LiteralPath $HistoricalBundle
+            if ($source.PSIsContainer) { throw 'HistoricalBundle must be a file.' }
+            $null=Invoke-ReleaseNative -Command @('docker','compose','cp',$source.FullName,('backend:'+$target)) -TimeoutSeconds 120
+        } else {
+            try { $null=Invoke-ReleaseNative -Command @('docker','compose','exec','-T','backend','test','-f',$target) -TimeoutSeconds 30 } catch {
+                $source=Join-Path $env:USERPROFILE 'Downloads/RAG-Platform-Backups/private-evaluation-fixtures/phase10-9-7E-8I-integrated-bundle-v2.json'
+                if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Approved private historical fixture missing; supply -HistoricalBundle.' }
+                $null=Invoke-ReleaseNative -Command @('docker','compose','cp',$source,('backend:'+$target)) -TimeoutSeconds 120
+            }
+        }
+        $fingerprint = "import json; from pathlib import Path; from ai_frameworks.evaluation.management.commands.import_evaluation import APPROVED_V2_SHA256,fingerprint; p=Path('$target'); b=json.loads(p.read_text(encoding='utf-8-sig')); raise SystemExit(0 if fingerprint(b)==APPROVED_V2_SHA256 else 1)"
+        Invoke-Suite 'historical-fixture-fingerprint' (@($plan.backend)+@('manage.py','shell','--no-imports','-c',$fingerprint)) '' 120
+    }
     foreach ($group in $plan.unit) { Invoke-Suite $group.label (@($plan.backend)+@('-m','unittest')+@($group.modules)) 'python' }
     foreach ($group in $plan.django) {
         Assert-ReleaseDb; Assert-ReleaseIdle
@@ -58,7 +83,7 @@ try {
         Invoke-Suite ('frontend-'+$name) (@($plan.frontend)+@('node','--test')+$tests) 'node' 180
     }
     Invoke-Suite 'frontend-build' (@($plan.frontend)+@('npm','run','build')) '' 300
-    Assert-SameCandidate $report['candidate'] (Get-ReleaseCandidate)
+    if ($phase13) { Assert-SameCandidate $report['candidate'] (Get-ReleaseCandidate -Committed) } else { Assert-SameCandidate $report['candidate'] (Get-ReleaseCandidate) }
     $report['status']='pass'
     Write-ReleaseJson $summaryPath $report
     Write-Host ('RELEASE REGRESSION PASS: '+$report['test_executions']+' test executions')

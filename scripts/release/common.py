@@ -87,7 +87,7 @@ def private_path(path):
         return True
     if any(part in ('secrets', 'release-backups', 'release-evidence', 'node_modules',
                     '.integration-test-build', '.evaluation-test-build', '.chat-stream-test-build',
-                    '.chat-attachment-test-build') for part in parts):
+                    '.chat-attachment-test-build', '.retrieval-test-build') for part in parts):
         return True
     if parts[:2] == ('backend', 'media'):
         return True
