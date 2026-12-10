@@ -9,6 +9,7 @@ from knowledge.comparison_views import retrieval_comparison
 urlpatterns = [
     path('api/health/', health),
     path('api/workflows/', include('enterprise_workflows.urls')),
+    path('api/lifecycle/', include('core.lifecycle_urls')),
     path('api/health/live/', live),
     path('api/health/ready/', ready),
     path('api/diagnostics/system-readiness/', system_readiness),
