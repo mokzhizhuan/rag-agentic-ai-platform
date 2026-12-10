@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import Keycloak from 'keycloak-js';
 import App from './App';
 import './style.css';
+import './workspace-theme.css';
 
 const keycloak = new Keycloak({
   url: 'http://localhost:8180', realm: 'rag-app', clientId: 'rag-frontend'

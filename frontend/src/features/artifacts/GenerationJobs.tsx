@@ -15,7 +15,7 @@ export function GenerationJobs({ workspace }: {
               {job.status === 'running' && <progress style={{ width: '100%', marginTop: 6 }} value={job.percent ?? 0} max={100} aria-label="Completed workflow milestones"/>}
               {job.status !== 'running' && <progress style={{ width: '100%', marginTop: 6 }} value={job.percent ?? 0} max={100}/>}
               <div style={{ fontSize: 12 }}>{job.status === 'running' ? `${job.percent ?? 0}% — completed workflow milestones (not model thinking)` : `${job.percent ?? 0}%`}</div>
-              {job.error && <div style={{ color: '#ba2525', overflowWrap: 'anywhere' }}>Error: {job.error}</div>}
+              {job.error && <div style={{ color: '#fca5a5', overflowWrap: 'anywhere' }}>Error: {job.error}</div>}
               {['queued', 'running'].includes(job.status) && <button type="button" onClick={() => void cancelGenerationJob(job.id)}>Request cancel</button>}
               {job.status === 'completed' && <span> File ready in My generated files.</span>}
             </div>)}

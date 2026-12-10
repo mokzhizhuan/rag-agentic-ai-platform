@@ -7,6 +7,7 @@ BRANCH = 'phase13-production-ai-engineering'
 PHASE15_BRANCH = 'phase15-ai-evaluation-quality'
 PHASE16_BRANCH = 'phase16-unified-ai-platform'
 PRIVATE_MODULE = 'ai_frameworks.evaluation.import_evaluation_v2_test'
+PHASE169_FRONTEND = ['phase169', '/tmp/phase169-contracts', ['phase169.test.cjs']]
 FIXTURE = '/tmp/phase10-9-7E-8I-integrated-bundle-v2.json'
 
 
@@ -53,4 +54,6 @@ def load(public=False, phase15=False, phase16=False):
             'core.quality_provenance_test.QualityProvenanceTests',
             'core.quality_provenance_test.QualityProvenanceExportTests',
         ]
+    if phase16:
+        plan['frontend_groups'].append(PHASE169_FRONTEND)
     return plan

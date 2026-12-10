@@ -1,0 +1,51 @@
+/* Phase 16.9K.3 — shared workspace contrast. Imported after legacy CSS. */
+main.rag-shell {
+  --rag-bg:#0b0f19; --rag-surface:#111827; --rag-panel:#172334;
+  --rag-panel-high:#263347; --rag-text:#f8fafc; --rag-muted:#b7c7de;
+  --rag-border:#334155; color-scheme:dark;
+}
+/* Match the legacy high-specificity light-page rules, including mobile. */
+main.rag-shell > .chat-layout,
+main.rag-shell > section:is(.knowledge-studio,.artifact-studio,.diagnostics-studio,.benchmark-studio,.retrieval-lab,.obs-page,.evaluation-page,.workflow-studio,.ix-workspace) {
+  background:var(--rag-bg) !important; color:var(--rag-text) !important;
+  border-color:var(--rag-border);
+}
+main.rag-shell > section:is(.knowledge-studio,.artifact-studio,.diagnostics-studio,.benchmark-studio,.retrieval-lab,.obs-page,.evaluation-page,.workflow-studio,.ix-workspace) > h2 {
+  color:var(--rag-text) !important;
+}
+main.rag-shell > section:is(.knowledge-studio,.artifact-studio,.diagnostics-studio,.benchmark-studio,.retrieval-lab,.obs-page,.evaluation-page,.workflow-studio,.ix-workspace) > p.muted,
+main.rag-shell .diagnostics-intro {color:var(--rag-muted) !important;}
+main.rag-shell > nav.tabs::before {color:var(--rag-muted);}
+main.rag-shell > p.muted {color:var(--rag-muted);}
+main.rag-shell :is(.diagnostics-card,.diagnostics-stat,.diagnostics-note) {
+  background:var(--rag-panel) !important; color:var(--rag-text) !important; border-color:var(--rag-border) !important;
+}
+main.rag-shell > section:is(.knowledge-studio,.artifact-studio) > article {background:var(--rag-panel);border-color:var(--rag-border);}
+/* Inputs: style foreground and background together; preserve native control types. */
+main.rag-shell :is(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]),textarea,select) {
+  background:#0b1220 !important; color:#f8fafc !important; caret-color:#f8fafc;
+  -webkit-text-fill-color:#f8fafc; border-color:#64748b !important;
+  color-scheme:dark;
+}
+main.rag-shell :is(input,textarea)::placeholder {color:#94a3b8 !important;-webkit-text-fill-color:#94a3b8;opacity:1;}
+main.rag-shell select option {background:#0b1220;color:#f8fafc;}
+main.rag-shell :is(input,textarea,select,button):disabled {opacity:1;cursor:not-allowed;}
+main.rag-shell :is(input,textarea,select):disabled {color:#b7c7de !important;-webkit-text-fill-color:#b7c7de;background:#263347 !important;}
+main.rag-shell button:disabled {filter:saturate(.35);outline:1px dashed #94a3b8;outline-offset:-2px;}
+main.rag-shell :is(input,textarea,select,button):focus-visible {outline:2px solid #a5b4fc;outline-offset:2px;}
+main.rag-shell input[type=file]::file-selector-button {background:#293957;color:#f8fafc;border:1px solid #64748b;}
+/* Output and code previews: avoid inheriting light-theme pre backgrounds. */
+main.rag-shell :is(pre,.message details,.message .source) {
+  background:#0b1220 !important;color:#f1f5f9 !important;border-color:#334155;
+  overflow-wrap:anywhere;
+}
+main.rag-shell pre code {color:inherit;background:transparent;}
+main.rag-shell .message :is(p,summary,strong),
+main.rag-shell .chat-panel .chat-empty {color:#f1f5f9;}
+main.rag-shell .message .message-label {color:#67e8f9;}
+main.rag-shell .message .message-label small,main.rag-shell .source small {color:#b7c7de;}
+main.rag-shell :is(.benchmark-engine-note,.agent-node-indicator) {color:#b7c7de;}
+main.rag-shell .agent-workflow-node.completed .agent-node-indicator {color:#86efac;}
+main.rag-shell :is(.error,[role=alert]) {color:#fca5a5;}
+main.rag-shell .notice {color:#86efac;}
+/* Avoid global descendant color resets: semantic status, chart colors and SVGs stay intact. */

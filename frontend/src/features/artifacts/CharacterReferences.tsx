@@ -26,7 +26,7 @@ export function CharacterReferences({ workspace }: {
         setReferenceWeights, 
         setSelectedCharacter 
     } = workspace;
-    return (<div style={{ marginTop: 12, padding: 14, background: '#f4f7fc', border: '1px solid #d7e1ed', borderRadius: 9 }}>
+    return (<div style={{ marginTop: 12, padding: 14, background: '#172334', border: '1px solid #d7e1ed', borderRadius: 9 }}>
             <strong>Blended image & video references</strong>
             <p className="muted">Identity, visual style, composition and scene are used together. Adjust the blend, or leave the Balanced preset.</p>
             <div className="action" style={{ marginTop: 10, flexWrap: 'wrap' }}>

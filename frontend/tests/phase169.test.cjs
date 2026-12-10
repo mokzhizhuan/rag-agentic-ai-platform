@@ -1,0 +1,14 @@
+const test=require('node:test'), assert=require('node:assert/strict');
+const c=require(process.env.PHASE169_CONTRACTS || '/tmp/phase169-contracts/contracts.js');
+test('zero is not missing',()=>assert.equal(c.metricScore({status:'success',score:0}),'0'));
+test('provisional metric hidden',()=>assert.equal(c.metricScore({status:'review_required',score:.9}),'Unavailable'));
+test('invalid scores hidden',()=>{for(const n of [NaN,Infinity,2,null])assert.equal(c.metricScore({status:'success',score:n}),'Unavailable')});
+test('wrong schema rejected',()=>assert.throws(()=>c.envelope({schema:'other'},c.schemas.quality)));
+test('path traversal rejected',()=>assert.throws(()=>c.activityPath('workflow','../secret')));
+test('unknown kind rejected',()=>assert.throws(()=>c.activityPath('other','1')));
+test('numeric identity',()=>assert.equal(c.activityPath('generation','12',true),'/api/lifecycle/activities/generation/12/timeline/'));
+test('workflow identity',()=>assert.equal(c.workflowPath('12345678-1234-1234-1234-123456789abc','artifact'),'/api/quality-provenance/workflows/12345678-1234-1234-1234-123456789abc/artifact/'));
+test('bounded offsets',()=>{assert.equal(c.nextOffset(500),500);assert.equal(c.nextOffset(501),null);assert.equal(c.nextOffset(null),null)});
+test('query encoding',()=>assert.equal(c.query('/x/',{kind:'a&b',offset:0,status:''}),'/x/?kind=a%26b&offset=0'));
+test('runtime catalog cannot imply verified health',()=>assert.throws(()=>c.catalog({schema:c.schemas.catalog,runtime_verified:true})));
+test('missing numeric value not zero',()=>assert.equal(c.number(null),'Unavailable'));

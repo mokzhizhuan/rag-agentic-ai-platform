@@ -24,8 +24,12 @@ class Phase16RegressionTests(unittest.TestCase):
         for label, modules in old['django'].items():
             self.assertEqual(new['django'][label], modules)
 
-        for group in ('backend', 'unit', 'frontend_groups'):
+        for group in ('backend', 'unit'):
             self.assertEqual(old[group], new[group])
+        self.assertEqual(new['frontend_groups'], old['frontend_groups'] + [phase13_plan.PHASE169_FRONTEND])
+        self.assertTrue((common.ROOT / 'frontend/tsconfig.phase169-test.json').is_file())
+        self.assertTrue((common.ROOT / 'frontend/tests/phase169.test.cjs').is_file())
+        self.assertIn('phase13_plan.PHASE169_FRONTEND', (common.ROOT / 'scripts/phase13/ci.py').read_text(encoding='utf-8'))
 
     def test_exact_capability_modules(self):
         plan = phase13_plan.load(phase16=True)

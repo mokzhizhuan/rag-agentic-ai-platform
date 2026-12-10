@@ -14,6 +14,7 @@ import { DiagnosticsPage } from './features/diagnostics/DiagnosticsPage';
 import { KnowledgePage } from './features/knowledge/KnowledgePage';
 import { BenchmarkPage } from './features/benchmarks/BenchmarkPage';
 import { RetrievalLab } from './features/retrieval/RetrievalLab';
+import { IntegrationPage } from './features/integration/IntegrationPage';
 import { WorkflowPage } from './features/workflows/WorkflowPage';
 
 export default function App({ keycloak }: { keycloak: Keycloak }) {
@@ -64,6 +65,7 @@ export default function App({ keycloak }: { keycloak: Keycloak }) {
             AI Evaluation
         </button>
         <button className={tab === 'workflows' ? 'selected' : ''} onClick={() => setTab('workflows')}>AI Workflows</button>
+        <button className={tab === 'integration' ? 'selected' : ''} onClick={() => setTab('integration')}>AI Integration</button>
       </nav>
 
       {error && <div className="error" role="alert">{error} <button type="button" onClick={() => setError('')}>Dismiss error</button></div>}
@@ -76,6 +78,7 @@ export default function App({ keycloak }: { keycloak: Keycloak }) {
       : tab === 'observability' ? <ObservabilityPage keycloak={keycloak} />
       : tab === 'evaluation' ? <EvaluationPage keycloak={keycloak} />
       : tab === 'workflows' ? <WorkflowPage keycloak={keycloak} />
+      : tab === 'integration' ? <IntegrationPage keycloak={keycloak} />
       : tab === 'diagnostics' ? <DiagnosticsPage workspace={workspace} />
       : <KnowledgePage workspace={workspace} />}
 
