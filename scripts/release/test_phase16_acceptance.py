@@ -194,6 +194,8 @@ class Phase16RegressionTests(unittest.TestCase):
             'enterprise_workflows.artifact_workflow_test',
             'enterprise_workflows.schema_five_integration_test.SchemaFiveTests',
             'core.lifecycle_test.LifecycleTests',
+            'core.quality_provenance_test.QualityProvenanceTests',
+            'core.quality_provenance_test.QualityProvenanceExportTests',
         ]
 
         for public in (False, True):

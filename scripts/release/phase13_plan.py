@@ -50,5 +50,7 @@ def load(public=False, phase15=False, phase16=False):
             'enterprise_workflows.artifact_workflow_test',
             'enterprise_workflows.schema_five_integration_test.SchemaFiveTests',
             'core.lifecycle_test.LifecycleTests',
+            'core.quality_provenance_test.QualityProvenanceTests',
+            'core.quality_provenance_test.QualityProvenanceExportTests',
         ]
     return plan

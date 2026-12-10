@@ -160,6 +160,8 @@ def main():
                 'enterprise_workflows.artifact_workflow_test',
                 'enterprise_workflows.schema_five_integration_test.SchemaFiveTests',
                 'core.lifecycle_test.LifecycleTests',
+                'core.quality_provenance_test.QualityProvenanceTests',
+                'core.quality_provenance_test.QualityProvenanceExportTests',
                 '--verbosity','1'],'python')
             db_guard()
             suite('django-check',backend+['manage.py','check'],timeout=120)
