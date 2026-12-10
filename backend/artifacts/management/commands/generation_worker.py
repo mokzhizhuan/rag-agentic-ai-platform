@@ -35,6 +35,9 @@ def process_job(job_id):
     job = GenerationJob.objects.get(pk=job_id)
     if job.status != "running":
         return
+    from enterprise_workflows import artifact_execution
+    if artifact_execution.is_workflow_job(job):
+        artifact_execution.process_job(job_id); return
     if job.cancel_requested:
         _update(job_id, status='cancelled',stage='Cancelled',finished_at=timezone.now());_cleanup(job);return
     # Real measured phase: validation/persistence completes only AFTER synchronous generator returns.
@@ -113,7 +116,12 @@ def process_one():
             job.started_at = timezone.now()
             job.save(update_fields=['status', 'stage', 'percent', 'started_at'])
             job_id = job.pk
-        process_job(job_id)
+        from enterprise_workflows.models import WorkflowArtifact
+        if WorkflowArtifact.objects.filter(job_id=job_id).exists():
+            from enterprise_workflows.artifact_execution import process_job as export_job
+            export_job(job_id)
+        else:
+            process_job(job_id)
         return True
 
 

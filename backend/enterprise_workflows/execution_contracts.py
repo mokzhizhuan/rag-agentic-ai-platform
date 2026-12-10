@@ -7,7 +7,7 @@ database access, inference, approval or result publication.
 from dataclasses import dataclass
 
 from . import validation
-from . import runtime_contracts, tool_workflow
+from . import runtime_contracts, tool_workflow, artifact_workflow
 
 from .configurable import compile_definition
 
@@ -30,6 +30,9 @@ def canonical_definition(value):
     if type(schema) is not int:
         raise ValueError('Invalid workflow schema.')
 
+    if schema == 5:
+        return artifact_workflow.compile_definition_five(value)
+
     if schema == 4:
         return tool_workflow.compile_definition_four(value)
 
@@ -49,7 +52,7 @@ def normalized_inputs(spec, value):
 
     schema = schema_version(spec)
 
-    if schema in (3, 4):
+    if schema in (3, 4, 5):
 
         return runtime_contracts.normalize_inputs(value)
 
@@ -59,6 +62,10 @@ def normalized_inputs(spec, value):
 def execution_selection(value):
 
     spec = canonical_definition(value)
+
+    if spec['schema'] == 5:
+        base = artifact_workflow.projection(spec)
+        return runtime_contracts.selection(tool_workflow.projection(base) if base['schema']==4 else base)
 
     if spec['schema'] == 4:
         return runtime_contracts.selection(tool_workflow.projection(spec))
@@ -74,7 +81,7 @@ def step_identities(value):
 
     spec = canonical_definition(value)
 
-    if spec['schema'] == 4:
+    if spec['schema'] in (4, 5):
         return tuple(StepIdentity(s['id'], s['type']) for s in spec['steps'])
 
     if spec['schema'] == 3:
@@ -108,7 +115,7 @@ def operations(value):
 
 def requires_binding(value):
 
-    return schema_version(value) in (2, 3, 4)
+    return schema_version(value) in (2, 3, 4, 5)
 
 
 def requires_approval(value):
@@ -154,6 +161,9 @@ def approval_target(value, cursor):
     if current.operation != 'approve':
         raise ValueError('Invalid approval position.')
 
+    if spec['schema'] == 5:
+        return artifact_workflow.approval_target(spec)
+
     if spec['schema'] == 4:
         return tool_workflow.approval_target(spec)
 
@@ -180,6 +190,9 @@ def approval_target(value, cursor):
 
 
 def resolve_current_step(run):
+
+    if schema_version(run.definition) == 5:
+        return artifact_workflow.resolve_step(run)
 
     if schema_version(run.definition) == 4:
         return tool_workflow.resolve_step(run)

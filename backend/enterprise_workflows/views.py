@@ -17,7 +17,8 @@ from .execution_contracts import (
     operations,
     execution_selection,
 )
-from . import runtime_contracts, tool_workflow, governed_tools
+from . import runtime_contracts, tool_workflow, governed_tools, artifact_workflow, artifact_execution
+from django.http import HttpResponse
 from .execution import ACTIVE, cancel, decide
 from .adapters import registry
 from . import bindings, provenance, publication
@@ -60,7 +61,7 @@ def run_data(run, detail=False):
 
         result.update(execution_selection(spec))
 
-    if spec['schema'] in (3, 4):
+    if spec['schema'] in (3, 4, 5):
         result.update(
             schema=spec['schema'],
             steps=list(operations(spec)),
@@ -72,16 +73,18 @@ def run_data(run, detail=False):
 
         if requires_binding(spec):
             result['provenance'] = {}
-        if spec['schema'] == 4:
+        if spec['schema'] in (4, 5):
             result['tool_results'] = []
+        if spec['schema'] == 5:
+            result['artifact'] = None
         if run.status == 'awaiting_approval':
             result['approval'] = {k: run.approval[k] for k in ('id','expires_at')}
-            if spec['schema'] == 4:
-                result['approval']['target'] = tool_workflow.approval_target(spec)
+            if spec['schema'] in (4, 5):
+                result['approval']['target'] = (artifact_workflow if spec['schema']==5 else tool_workflow).approval_target(spec)
         if run.status == 'completed':
             try:
-                if spec['schema'] in (3, 4):
-                    (tool_workflow if spec['schema']==4 else runtime_contracts).validate_state(run)
+                if spec['schema'] in (3, 4, 5):
+                    {3:runtime_contracts,4:tool_workflow,5:artifact_workflow}[spec['schema']].validate_state(run)
 
                 if requires_binding(spec):
 
@@ -118,16 +121,22 @@ def run_data(run, detail=False):
                         run.answer,
                     )
 
-                if spec['schema'] == 4:
+                if spec['schema'] in (4, 5):
                     governed_tools.lock_results(run)
                     governed_tools.verify_results(run)
+
+                exported = None
+                if spec['schema'] == 5:
+                    record, _ = artifact_execution.completed_artifact(run)
+                    if record is not None: exported = artifact_execution.metadata(run, record)
 
                 if evaluate(run.answer, evidence)['status'] not in ('literal_match','abstained'):
                     raise ValueError('Grounding invalid.')
             except Exception:
                 result['output_unavailable'] = True
             else:
-                if spec['schema'] == 4:
+                if spec['schema'] == 5: result['artifact'] = exported
+                if spec['schema'] in (4, 5):
                     result['tool_results'] = [{k: row[k] for k in ('step_id','tool','transport','output','policy')} for row in run.tool_results]
                 result.update(answer=run.answer, sources=[{k:r[k] for k in ('citation_id','document_id','chunk_index','filename','page')} for r in evidence], evaluation=run.evaluation)
 
@@ -168,7 +177,7 @@ def endpoint(methods):
 @endpoint(['GET','POST'])
 def definitions(request, sub):
     if request.method == 'GET':
-        return Response({'workflows': [workflow_data(w) for w in Workflow.objects.filter(owner_sub=sub).order_by('-created_at')[:50]], 'templates': TEMPLATES, 'governed_tools': governed_tools.catalog()})
+        return Response({'workflows': [workflow_data(w) for w in Workflow.objects.filter(owner_sub=sub).order_by('-created_at')[:50]], 'templates': TEMPLATES, 'governed_tools': governed_tools.catalog(), 'artifact_exports': artifact_workflow.catalog()})
     try:
         if type(request.data) is not dict or set(request.data) != {'name','definition'}: raise ValueError()
         name = safe_text(request.data['name'], 100, multiline=False)
@@ -266,7 +275,11 @@ def detail(request, sub, run_id):
         if run is None: return error('Not found.',404)
         if request.method == 'DELETE':
             if run.status in ACTIVE: return error('Active run cannot be deleted.',409)
-            run.delete(); return Response(status=204)
+            if run.definition.get('schema') == 5:
+                try: artifact_execution.delete_run(run)
+                except ValueError: return error('Export cleanup unavailable.',409)
+            else: run.delete()
+            return Response(status=204)
         return Response(run_data(run,True))
 
 
@@ -287,3 +300,22 @@ def approval(request, sub, run_id, approval_id):
         if run is None: return error('Not found.',404)
         ok = decide(run, approval_id, request.data['decision'])
         return Response(run_data(run,True),status=200 if ok else 409)
+
+
+@endpoint(['GET'])
+def artifact_download(request, sub, run_id):
+    with transaction.atomic():
+        run = WorkflowRun.objects.select_for_update().filter(pk=run_id,owner_sub=sub,version__workflow__owner_sub=sub).first()
+        if run is None: return error('Not found.',404)
+        try:
+            record, payload = artifact_execution.completed_artifact(run)
+            if record is None: return error('Not found.',404)
+            meta = artifact_execution.metadata(run, record)
+            response = HttpResponse(payload, content_type=artifact_workflow.FORMATS[record.format][1])
+            response['Content-Disposition'] = 'attachment; filename="'+meta['filename']+'"'
+            response['Content-Length'] = str(len(payload))
+            response['Cache-Control'] = 'private, no-store'
+            response['X-Content-Type-Options'] = 'nosniff'
+            return response
+        except Exception:
+            return error('Not found.',404)

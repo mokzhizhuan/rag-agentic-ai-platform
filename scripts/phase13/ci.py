@@ -155,6 +155,10 @@ def main():
                 'enterprise_workflows.execution_contracts_test',
                 'enterprise_workflows.schema_three_integration_test.SchemaThreeTests',
                 'enterprise_workflows.schema_three_evidence_test.SchemaThreeEvidenceTests',
+                'enterprise_workflows.governed_tools_test',
+                'enterprise_workflows.schema_four_integration_test.SchemaFourTests',
+                'enterprise_workflows.artifact_workflow_test',
+                'enterprise_workflows.schema_five_integration_test.SchemaFiveTests',
                 '--verbosity','1'],'python')
             db_guard()
             suite('django-check',backend+['manage.py','check'],timeout=120)

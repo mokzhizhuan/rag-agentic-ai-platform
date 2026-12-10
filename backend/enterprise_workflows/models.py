@@ -47,3 +47,14 @@ class WorkflowRun(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['owner_sub', 'request_id'], name='workflow_owner_request_unique')]
         indexes = [models.Index(fields=['status', 'created_at'], name='workflow_status_created_idx'), models.Index(fields=['owner_sub', '-created_at'], name='workflow_owner_created_idx')]
+
+
+class WorkflowArtifact(models.Model):
+    """Bounded private bytes, published only via authenticated workflow routes."""
+    run = models.OneToOneField(WorkflowRun, on_delete=models.CASCADE, related_name='workflow_artifact')
+    job = models.OneToOneField('artifacts.GenerationJob', on_delete=models.PROTECT, related_name='workflow_artifact')
+    format = models.CharField(max_length=12)
+    source_digest = models.CharField(max_length=64)
+    payload = models.BinaryField(null=True, blank=True, editable=False)
+    sha256 = models.CharField(max_length=64, blank=True)
+    byte_size = models.PositiveIntegerField(default=0)

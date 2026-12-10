@@ -12,6 +12,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from .jobs import GenerationJob, GenerationJobInput
 from core.quotas import check_generation
+from enterprise_workflows.artifact_execution import public_jobs
 
 def _job_record(job):
     return {'id': job.id, 'status': job.status, 'stage': job.stage,
@@ -27,7 +28,7 @@ def _job_record(job):
 def generation_jobs(request):
     owner = request.user.sub
     if request.method == 'GET':
-        return Response({'jobs': [_job_record(x) for x in GenerationJob.objects.filter(owner_sub=owner)[:30]]})
+        return Response({'jobs': [_job_record(x) for x in public_jobs(GenerationJob.objects.filter(owner_sub=owner))[:30]]})
     prompt = str(request.data.get('prompt','')).strip()
     provider = request.data.get('provider','')
     output_format = request.data.get('format','auto')
@@ -60,7 +61,7 @@ def generation_job_detail(request, pk):
 
     if request.method == 'GET':
         job = get_object_or_404(
-            GenerationJob,
+            public_jobs(GenerationJob.objects.all()),
             pk=pk,
             owner_sub=owner,
         )
@@ -72,7 +73,7 @@ def generation_job_detail(request, pk):
     with transaction.atomic():
         # Lock the same database row used by the worker.
         job = get_object_or_404(
-            GenerationJob.objects.select_for_update(),
+            public_jobs(GenerationJob.objects.select_for_update()),
             pk=pk,
             owner_sub=owner,
         )
@@ -138,7 +139,7 @@ def remove_failed_generation_job(request, pk):
     """Remove only the current user's failed job, never a live or successful job."""
     with transaction.atomic():
         job = get_object_or_404(
-            GenerationJob.objects.select_for_update(), pk=pk, owner_sub=request.user.sub
+            public_jobs(GenerationJob.objects.select_for_update()), pk=pk, owner_sub=request.user.sub
         )
         if job.status != 'failed' or job.artifact_id is not None:
             return Response({'detail': 'Only failed jobs without an artifact can be removed.'}, status=409)
@@ -164,7 +165,7 @@ def _delete_job_uploads(storage, paths):
 def remove_all_failed_generation_jobs(request):
     """Remove all failed jobs owned by this account; no dependency on a 30-job listing."""
     with transaction.atomic():
-        queryset = GenerationJob.objects.select_for_update().filter(
+        queryset = public_jobs(GenerationJob.objects.select_for_update()).filter(
             owner_sub=request.user.sub, status='failed', artifact_id__isnull=True
         )
         job_ids = list(queryset.values_list('id', flat=True))

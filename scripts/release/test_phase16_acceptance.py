@@ -189,6 +189,10 @@ class Phase16RegressionTests(unittest.TestCase):
             'enterprise_workflows.execution_contracts_test',
             'enterprise_workflows.schema_three_integration_test.SchemaThreeTests',
             'enterprise_workflows.schema_three_evidence_test.SchemaThreeEvidenceTests',
+            'enterprise_workflows.governed_tools_test',
+            'enterprise_workflows.schema_four_integration_test.SchemaFourTests',
+            'enterprise_workflows.artifact_workflow_test',
+            'enterprise_workflows.schema_five_integration_test.SchemaFiveTests',
         ]
 
         for public in (False, True):
@@ -203,7 +207,7 @@ class Phase16RegressionTests(unittest.TestCase):
 
         for module in modules:
             path = common.ROOT / 'backend' / (
-                module.split('.SchemaThree')[0].replace('.', '/') + '.py'
+                ('.'.join(module.split('.')[:-1]) if module.rsplit('.',1)[-1][0].isupper() else module).replace('.', '/') + '.py'
             )
             self.assertTrue(path.is_file())
 

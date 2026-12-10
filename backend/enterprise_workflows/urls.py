@@ -8,5 +8,6 @@ urlpatterns = [
     path('runs/', views.runs),
     path('runs/<uuid:run_id>/', views.detail),
     path('runs/<uuid:run_id>/cancel/', views.cancel_run),
+    path('runs/<uuid:run_id>/artifact/', views.artifact_download),
     path('runs/<uuid:run_id>/approvals/<uuid:approval_id>/', views.approval),
 ]

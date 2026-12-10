@@ -8,7 +8,7 @@ from hmac import compare_digest
 from django.db import transaction
 from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
-from .models import WorkflowRun
+from .models import WorkflowRun, WorkflowArtifact
 from .validation import digest
 from .execution_contracts import (
     canonical_definition as definition,
@@ -19,7 +19,7 @@ from .execution_contracts import (
     operations,
     resolve_current_step,
 )
-from . import runtime_contracts, tool_workflow, governed_tools
+from . import runtime_contracts, tool_workflow, governed_tools, artifact_workflow, artifact_execution
 from . import adapters, bindings, synthesis, provenance, publication
 
 ACTIVE = ('queued', 'running', 'awaiting_approval')
@@ -37,6 +37,8 @@ def finish(run, status, code=''):
     run.finished_at = timezone.now()
     run.approval = {}
     if status != 'completed':
+        if type(run.definition) is dict and run.definition.get('schema') == 5:
+            artifact_execution.cancel_or_withhold(run)
         run.answer = ''; run.evidence = []; run.evaluation = {}
         run.provenance = {}
         run.approval_binding = {}
@@ -78,9 +80,9 @@ def decide(run, ident, decision):
         return False
     a = run.approval
 
-    if type(run.definition) is dict and run.definition.get('schema') in (3, 4):
+    if type(run.definition) is dict and run.definition.get('schema') in (3, 4, 5):
         try:
-            (tool_workflow if run.definition['schema']==4 else runtime_contracts).validate_state(run)
+            {3:runtime_contracts,4:tool_workflow,5:artifact_workflow}[run.definition['schema']].validate_state(run)
         except (ValueError, TypeError):
             finish(run, 'failed', 'approval_invalid')
             return False
@@ -147,7 +149,8 @@ def claim():
     for run in WorkflowRun.objects.select_for_update().filter(status__in=('queued','awaiting_approval')):
         if run.created_at + RUN_TTL <= timezone.now() or (run.status == 'awaiting_approval' and expired(run)):
             finish(run, 'failed', 'deadline_expired')
-    run = WorkflowRun.objects.select_for_update().filter(status='queued').order_by('created_at', 'pk').first()
+    waiting = WorkflowArtifact.objects.filter(job__status__in=('queued','running'), job__cancel_requested=False).values('run_id')
+    run = WorkflowRun.objects.select_for_update().filter(status='queued').exclude(pk__in=waiting).order_by('created_at', 'pk').first()
     if run is None: return None
     if run.cancel_requested: finish(run, 'cancelled'); return None
     run.status = 'running'; run.save(update_fields=['status','updated_at']); return run.pk
@@ -166,8 +169,8 @@ def step(run_id):
     data = normalized_inputs(spec, run.inputs)
     selection = bindings.require_supported_execution(spec)
     schema_two = requires_binding(spec)
-    configurable = spec['schema'] in (3, 4)
-    tool_enabled = spec['schema'] == 4
+    configurable = spec['schema'] in (3, 4, 5)
+    tool_enabled = spec['schema'] in (4, 5)
 
     identity = step_at(spec, run.cursor)
     name = identity.operation
@@ -179,6 +182,31 @@ def step(run_id):
 
         if compiled.id != identity.id or compiled.operation != name:
             raise ValueError('Unexpected configurable step.')
+    if name == 'artifact':
+        if spec['schema'] != 5:
+            raise ValueError('Artifact workflow required.')
+        with transaction.atomic():
+            current = WorkflowRun.objects.select_for_update().get(pk=run_id)
+            if current.status != 'running' or any(getattr(current,k) != getattr(run,k) for k in ('owner_sub','version_id','definition','inputs','cursor','evidence','answer','approval','approval_binding','execution_binding','provenance','evaluation','tool_results')):
+                raise ValueError('Run changed.')
+            if current.cancel_requested:
+                finish(current,'cancelled'); return
+            if current.created_at + RUN_TTL <= timezone.now():
+                finish(current,'failed','deadline_expired'); return
+            outcome = artifact_execution.submit_or_collect(current)
+            if outcome in ('submitted','waiting'):
+                current.status = 'queued'
+                if outcome == 'submitted': event(current,'artifact_queued',step_id=identity.id)
+                current.save(); return
+            if outcome == 'failed':
+                finish(current,'failed','artifact_job_failed'); return
+            if outcome not in ('completed','skipped'):
+                raise ValueError('Invalid export outcome.')
+            event(current,'artifact_'+outcome,step_id=identity.id)
+            event(current,'step_completed',step='artifact',generation_calls=0)
+            current.cursor += 1; current.status = 'completed'
+            artifact_workflow.validate_state(current)
+            finish(current,'completed'); return
     started = monotonic(); result = {}; calls = 0
     if name == 'retrieve':
         result['evidence'] = adapters.retrieve(
@@ -386,7 +414,7 @@ def step(run_id):
                 if current.cursor == len(spec['steps'])
                 else 'queued'
             )
-            (tool_workflow if tool_enabled else runtime_contracts).validate_state(current)
+            {3:runtime_contracts,4:tool_workflow,5:artifact_workflow}[spec['schema']].validate_state(current)
             if tool_enabled:
                 governed_tools.verify_results(current)
 
