@@ -13,12 +13,50 @@ TEMPLATES = {
 
 
 def definition(value):
-    if type(value) is not dict or set(value) != {'schema', 'steps'} or type(value['schema']) is not int or value['schema'] != SCHEMA:
+    if type(value) is not dict or type(value.get('schema')) is not int:
         raise ValueError('Invalid workflow definition.')
+
+    schema = value['schema']
+
+    if schema == 1:
+        if set(value) != {'schema', 'steps'}:
+            raise ValueError('Invalid workflow definition.')
+
+    elif schema == 2:
+        if set(value) != {'schema', 'steps', 'engine', 'provider'}:
+            raise ValueError('Invalid workflow definition.')
+
+        from ai_frameworks.capabilities import ENGINES
+
+        if type(value['engine']) is not str or value['engine'] not in ENGINES:
+            raise ValueError('Unsupported workflow engine.')
+
+        if value['provider'] != 'ollama':
+            raise ValueError('Local workflow provider required.')
+
+    else:
+        raise ValueError('Unsupported workflow schema.')
+
     steps = value['steps']
+
     if type(steps) is not list or steps not in TEMPLATES.values():
         raise ValueError('Unsupported workflow sequence.')
-    return {'schema': SCHEMA, 'steps': list(steps)}
+
+    result = {'schema': schema, 'steps': list(steps)}
+
+    if schema == 2:
+        result.update(engine=value['engine'], provider='ollama')
+
+    return result
+
+
+def execution_selection(value):
+    spec = definition(value)
+
+    return {
+        'engine': spec.get('engine', 'custom'),
+        'provider': spec.get('provider', 'ollama'),
+    }
 
 
 def inputs(value):

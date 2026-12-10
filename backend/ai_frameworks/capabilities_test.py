@@ -98,12 +98,25 @@ class CapabilityTests(unittest.TestCase):
                     supports(operation, engine, "openai")
                 )
 
-    def test_existing_enterprise_adapter_only(self):
+    def test_enterprise_synthesis_native_frameworks(self):
+
+        supported = {
+            "custom", "langchain", "llamaindex", "langgraph"
+        }
+
         for engine in ENGINES:
-            self.assertEqual(
-                supports("enterprise_synthesis", engine, "ollama"),
-                engine == "custom",
-            )
+
+            with self.subTest(engine=engine):
+
+                self.assertEqual(
+                    supports("enterprise_synthesis", engine, "ollama"),
+                    engine in supported,
+                )
+
+                self.assertFalse(
+                    supports("enterprise_synthesis", engine, "openai")
+                )
+
 
     def test_enterprise_paid_provider_rejected(self):
         self.assertFalse(

@@ -33,4 +33,12 @@ def load(public=False, phase15=False, phase16=False):
         plan['django']['phase16-unified-execution'] = [
             'ai_frameworks.unified_execution_test',
             'ai_frameworks.unified_database_test']
+    if phase16:
+        plan['django']['phase16-enterprise-workflows'] = [
+            'enterprise_workflows.bindings_test',
+            'enterprise_workflows.synthesis_test',
+            'enterprise_workflows.langflow_integrity_test',
+            'enterprise_workflows.schema_two_integration_test',
+            'enterprise_workflows.real_evidence_integration_test',
+        ]
     return plan

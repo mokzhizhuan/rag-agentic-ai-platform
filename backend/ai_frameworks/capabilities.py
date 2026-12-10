@@ -96,9 +96,11 @@ def _build_registry():
                 "benchmark_capture",
                 conditional=engine == "langflow")
 
-    # Existing Phase 14 synthesis adapter only.
-    add("enterprise_synthesis", "custom", "ollama",
-        "enterprise_workflow")
+    # Phase 16 schema 2 approved-evidence synthesis.
+    # Langflow remains disabled for enterprise execution.
+    for engine in ("custom", "langchain", "llamaindex", "langgraph"):
+        add("enterprise_synthesis", engine, "ollama",
+            "enterprise_workflow")
 
     return MappingProxyType(rows)
 

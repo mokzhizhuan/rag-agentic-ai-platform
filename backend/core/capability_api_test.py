@@ -84,7 +84,7 @@ class CapabilityApiTests(SimpleTestCase):
 
         self.assertEqual(len(data["frameworks"]), 5)
         self.assertEqual(len(data["operations"]), 8)
-        self.assertEqual(len(data["capabilities"]), 28)
+        self.assertEqual(len(data["capabilities"]), 31)
 
     def test_response_matches_static_catalog(self):
         self.authenticate()

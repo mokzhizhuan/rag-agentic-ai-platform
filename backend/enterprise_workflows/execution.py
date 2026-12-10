@@ -10,7 +10,7 @@ from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
 from .models import WorkflowRun
 from .validation import definition, inputs, digest
-from . import adapters
+from . import adapters, bindings, synthesis, provenance, publication
 
 ACTIVE = ('queued', 'running', 'awaiting_approval')
 TTL = timedelta(minutes=15)
@@ -28,12 +28,24 @@ def finish(run, status, code=''):
     run.approval = {}
     if status != 'completed':
         run.answer = ''; run.evidence = []; run.evaluation = {}
+        run.provenance = {}
+        run.approval_binding = {}
+        run.execution_binding = {}
     event(run, status)
     run.save()
 
 
 def approval_digest(run, ident, expires):
-    return digest([str(run.pk), run.owner_sub, run.definition, run.inputs, run.cursor, run.evidence, 'synthesize', ident, expires])
+    payload = [
+        str(run.pk), run.owner_sub, run.definition,
+        run.inputs, run.cursor, run.evidence,
+        'synthesize', ident, expires,
+    ]
+
+    if definition(run.definition)['schema'] == 2:
+        payload.append(run.execution_binding)
+
+    return digest(payload)
 
 
 def pause(run):
@@ -61,7 +73,39 @@ def decide(run, ident, decision):
     if decision == 'reject':
         finish(run, 'cancelled', 'approval_rejected'); return True
     try:
-        adapters.registry(run.owner_sub, run.evidence, run.inputs['document_ids'], run.inputs['question'])
+
+        if definition(run.definition)['schema'] == 2:
+
+            publication.lock_workflow_identity(run)
+
+            publication.lock_evidence(
+                run.owner_sub,
+                run.evidence,
+                run.inputs['document_ids'],
+            )
+
+            if run.created_at + RUN_TTL <= timezone.now() or expired(run):
+                finish(run, 'failed', 'approval_invalid')
+                return False
+
+        evidence = adapters.registry(
+            run.owner_sub, run.evidence,
+            run.inputs['document_ids'],
+            run.inputs['question'],
+        )
+
+        if definition(run.definition)['schema'] == 2:
+
+            bindings.verify_runtime_binding(
+                run, evidence, run.execution_binding
+            )
+
+            run.approval_binding = (
+                bindings.create_approval_binding(
+                    run, evidence, a
+                )
+            )
+
     except Exception:
         finish(run, 'failed', 'evidence_changed'); return False
     # Consume once under row lock; the next tick rechecks evidence before use.
@@ -100,28 +144,154 @@ def step(run_id):
     if run.owner_sub != run.version.workflow.owner_sub or not run.version.published or run.definition != run.version.definition:
         raise ValueError('Invalid run identity.')
     spec = definition(run.definition); data = inputs(run.inputs)
+    selection = bindings.require_supported_execution(spec)
+    schema_two = spec['schema'] == 2
     name = spec['steps'][run.cursor]
     started = monotonic(); result = {}; calls = 0
     if name == 'retrieve':
         result['evidence'] = adapters.retrieve(run.owner_sub, data)
     elif name == 'approve':
-        adapters.registry(run.owner_sub, run.evidence, data['document_ids'], data['question'])
+
+        registry = adapters.registry(
+            run.owner_sub, run.evidence,
+            data['document_ids'], data['question']
+        )
+
+        if schema_two:
+            bindings.verify_runtime_binding(
+                run, registry, run.execution_binding
+            )
+
     elif name == 'synthesize':
-        registry = adapters.registry(run.owner_sub, run.evidence, data['document_ids'], data['question'])
-        result['answer'], called = adapters.synthesize(data['question'], registry)
-        calls = int(called)
+
+        registry = adapters.registry(
+            run.owner_sub, run.evidence,
+            data['document_ids'], data['question']
+        )
+
+        if schema_two:
+
+            bindings.verify_bound_run(run, registry)
+
+            outcome = synthesis.synthesize(
+                selection['engine'],
+                data['question'],
+                registry,
+            )
+
+            if (
+                outcome.engine != selection['engine']
+                or outcome.provider != selection['provider']
+            ):
+                raise ValueError('Unexpected synthesis identity.')
+
+            result['answer'] = outcome.answer
+
+            result['provenance'] = {
+                'engine': outcome.engine,
+                'provider': outcome.provider,
+                'model': outcome.model,
+                'grounding_status': outcome.grounding_status,
+                'generation_performed':
+                    outcome.generation_performed,
+                'policy': 'extractive-grounding-v1',
+            }
+
+            result['provenance'] = provenance.validate(
+                run,
+                result['provenance'],
+                result['answer'],
+            )
+
+            calls = int(outcome.generation_performed)
+
+        else:
+
+            result['answer'], called = adapters.synthesize(
+                data['question'], registry
+            )
+
+            calls = int(called)
     elif name == 'evaluate':
         registry = adapters.registry(run.owner_sub, run.evidence, data['document_ids'], data['question'])
         result['evaluation'] = adapters.evaluate(run.answer, registry)
     else: raise ValueError('Unknown step.')
     with transaction.atomic():
         current = WorkflowRun.objects.select_for_update().get(pk=run_id)
-        if current.status != 'running' or any(getattr(current, k) != getattr(run, k) for k in ('owner_sub','version_id','definition','inputs','cursor','evidence','answer','approval')):
+        if current.status != 'running' or any(getattr(current, k) != getattr(run, k) for k in ('owner_sub','version_id','definition','inputs','cursor','evidence','answer','approval','approval_binding','execution_binding','provenance','evaluation')):
             raise ValueError('Run changed.')
         if current.cancel_requested: finish(current, 'cancelled'); return
         if current.created_at + RUN_TTL <= timezone.now(): finish(current, 'failed', 'deadline_expired'); return
+
+        if schema_two:
+
+            publication.lock_workflow_identity(current)
+
+            publication.lock_evidence(
+                current.owner_sub,
+                result.get('evidence', current.evidence),
+                data['document_ids'],
+            )
+
+            if name == 'approve':
+
+                approved_evidence = adapters.registry(
+                    current.owner_sub,
+                    current.evidence,
+                    data['document_ids'],
+                    data['question'],
+                )
+
+                bindings.verify_runtime_binding(
+                    current,
+                    approved_evidence,
+                    current.execution_binding,
+                )
+
+            if current.created_at + RUN_TTL <= timezone.now():
+                finish(current, 'failed', 'deadline_expired')
+                return
+
         if name == 'approve': pause(current); return
-        for key, value in result.items(): setattr(current, key, value)
+        if schema_two and name in ('synthesize', 'evaluate'):
+
+            verified = adapters.registry(
+                current.owner_sub, current.evidence,
+                data['document_ids'], data['question']
+            )
+
+            bindings.verify_bound_run(current, verified)
+
+            answer = result.get('answer', current.answer)
+
+            provenance.validate(
+                current,
+                result.get('provenance', current.provenance),
+                answer,
+            )
+
+            if adapters.evaluate(answer, verified)['status'] not in (
+                'literal_match', 'abstained'
+            ):
+                finish(current, 'failed', 'grounding_invalid')
+                return
+
+        for key, value in result.items():
+            setattr(current, key, value)
+
+        if schema_two and name == 'retrieve':
+
+            verified = adapters.registry(
+                current.owner_sub, current.evidence,
+                data['document_ids'], data['question']
+            )
+
+            current.execution_binding = (
+                bindings.create_runtime_binding(
+                    current, verified
+                )
+            )
+
         event(current, 'step_completed', step=name, duration_ms=round((monotonic()-started)*1000, 3), generation_calls=calls)
         current.cursor += 1
         if current.cursor == len(spec['steps']):

@@ -11,6 +11,7 @@ from .models import Workflow, WorkflowVersion, WorkflowRun
 from .validation import definition, inputs, TEMPLATES
 from .execution import ACTIVE, cancel, decide
 from .adapters import registry
+from . import bindings, provenance, publication
 
 
 def owner(request):
@@ -44,20 +45,81 @@ def workflow_data(w):
 def run_data(run, detail=False):
     result = dict(id=str(run.pk), workflow_id=str(run.version.workflow_id), version=run.version.number,
         status=run.status, cursor=run.cursor, steps=run.definition['steps'], created_at=run.created_at.isoformat(), error_code=run.error_code, cancel_requested=run.cancel_requested)
+    spec = definition(run.definition)
+
+    if spec['schema'] == 2:
+
+        result.update(
+            engine=spec['engine'],
+            provider=spec['provider'],
+        )
+
     if detail:
         result.update(events=run.events, approval=None, answer='', sources=[], evaluation={}, question=run.inputs['question'])
+
+        if spec['schema'] == 2:
+            result['provenance'] = {}
         if run.status == 'awaiting_approval':
             result['approval'] = {k: run.approval[k] for k in ('id','expires_at')}
         if run.status == 'completed':
             try:
+
+                if spec['schema'] == 2:
+
+                    publication.lock_workflow_identity(run)
+
+                    publication.lock_evidence(
+                        run.owner_sub,
+                        run.evidence,
+                        run.inputs['document_ids'],
+                    )
+
                 evidence = registry(run.owner_sub, run.evidence, run.inputs['document_ids'], run.inputs['question'])
                 from .adapters import evaluate
+
+                if spec['schema'] == 2:
+
+                    bindings.verify_binding(
+                        run, evidence,
+                        run.execution_binding['evidence']
+                    )
+
+                    if 'approve' in spec['steps']:
+
+                        bindings.verify_approval_binding(
+                            run, evidence,
+                            run.approval_binding,
+                        )
+
+                if spec['schema'] == 2:
+
+                    provenance.validate(
+                        run,
+                        run.provenance,
+                        run.answer,
+                    )
+
                 if evaluate(run.answer, evidence)['status'] not in ('literal_match','abstained'):
                     raise ValueError('Grounding invalid.')
             except Exception:
                 result['output_unavailable'] = True
             else:
                 result.update(answer=run.answer, sources=[{k:r[k] for k in ('citation_id','document_id','chunk_index','filename','page')} for r in evidence], evaluation=run.evaluation)
+
+                if spec['schema'] == 2:
+
+                    result['provenance'] = {
+                        key: run.provenance[key]
+                        for key in (
+                            'engine',
+                            'provider',
+                            'model',
+                            'grounding_status',
+                            'generation_performed',
+                            'policy',
+                        )
+                        if key in run.provenance
+                    }
     return result
 
 
@@ -139,12 +201,23 @@ def runs(request, sub):
         lock_admission()
         v = WorkflowVersion.objects.filter(workflow_id=workflow_id, workflow__owner_sub=sub, number=body['version'], published=True).first()
         if v is None: return error('Not found.',404)
-        existing = WorkflowRun.objects.filter(owner_sub=sub, request_id=key).first()
+        existing = WorkflowRun.objects.select_for_update().filter(owner_sub=sub, request_id=key).first()
         if existing:
             if existing.version_id != v.pk or existing.inputs != data: return error('Idempotency conflict.',409)
             return Response(run_data(existing,True))
         try:
-            definition(v.definition)
+            spec = definition(v.definition)
+
+            selection = bindings.require_supported_execution(
+                spec
+            )
+
+            if spec['schema'] == 2:
+
+                from .synthesis import configuration
+
+                configuration(selection['engine'])
+
             registry(sub, [], data['document_ids'])
         except Exception: return error('Invalid or unavailable document scope.')
         active = WorkflowRun.objects.filter(status__in=ACTIVE)

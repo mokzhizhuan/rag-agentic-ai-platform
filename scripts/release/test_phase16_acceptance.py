@@ -18,7 +18,7 @@ class Phase16RegressionTests(unittest.TestCase):
 
         self.assertEqual(
             set(new['django']) - set(old['django']),
-            {'phase16-capabilities', 'phase16-unified-execution'},
+            {'phase16-capabilities', 'phase16-unified-execution', 'phase16-enterprise-workflows'},
         )
 
         for label, modules in old['django'].items():
@@ -174,6 +174,61 @@ class Phase16RegressionTests(unittest.TestCase):
 
         for module in modules:
             self.assertIn(module, source)
+
+    def test_enterprise_workflows_suite_registered(self):
+        label = 'phase16-enterprise-workflows'
+
+        modules = [
+            'enterprise_workflows.bindings_test',
+            'enterprise_workflows.synthesis_test',
+            'enterprise_workflows.langflow_integrity_test',
+            'enterprise_workflows.schema_two_integration_test',
+            'enterprise_workflows.real_evidence_integration_test',
+        ]
+
+        for public in (False, True):
+            plan = phase13_plan.load(
+                public=public,
+                phase16=True,
+            )
+            self.assertEqual(
+                plan['django'][label],
+                modules,
+            )
+
+        for module in modules:
+            path = common.ROOT / 'backend' / (
+                module.replace('.', '/') + '.py'
+            )
+            self.assertTrue(path.is_file())
+
+        for earlier in (
+            phase13_plan.load(),
+            phase13_plan.load(phase15=True),
+        ):
+            self.assertNotIn(label, earlier['django'])
+
+        helper_plan = helper.plan(phase16=True)
+
+        suites = {
+            row['label']: row['modules']
+            for row in helper_plan['django']
+        }
+
+        self.assertEqual(suites[label], modules)
+
+        source = (
+            common.ROOT / 'scripts/phase13/ci.py'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn(
+            "suite('phase16-enterprise-workflows'",
+            source,
+        )
+
+        for module in modules:
+            self.assertIn(module, source)
+
 
 if __name__ == '__main__':
     unittest.main()

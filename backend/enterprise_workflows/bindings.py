@@ -1,0 +1,258 @@
+"""Persistent identity binding for versioned enterprise workflows."""
+
+from hmac import compare_digest
+
+from .validation import definition, inputs, digest, execution_selection
+
+
+BINDING_SCHEMA = 'enterprise-execution-binding-v1'
+
+SUPPORTED_ENGINES = frozenset({
+    'custom',
+    'langchain',
+    'llamaindex',
+    'langgraph',
+})
+
+
+def require_supported_execution(value):
+
+    selection = execution_selection(value)
+
+    if selection['provider'] != 'ollama':
+        raise ValueError('Local execution required.')
+
+    if selection['engine'] not in SUPPORTED_ENGINES:
+        raise ValueError('Enterprise framework unavailable.')
+
+    from ai_frameworks.capabilities import require_capability
+
+    require_capability(
+        'enterprise_synthesis',
+        selection['engine'],
+        selection['provider'],
+    )
+
+    return selection
+
+
+def evidence_digest(registry):
+
+    if type(registry) is not list:
+        raise ValueError('Invalid evidence registry.')
+
+    records = []
+
+    for number, row in enumerate(registry, 1):
+
+        if type(row) is not dict:
+            raise ValueError('Invalid evidence record.')
+
+        if row.get('citation_id') != number:
+            raise ValueError('Invalid citation identity.')
+
+        excerpts = row.get('excerpts')
+
+        if (
+            type(excerpts) is not list
+            or not excerpts
+            or any(type(part) is not str for part in excerpts)
+        ):
+            raise ValueError('Invalid evidence excerpts.')
+
+        records.append({
+            'citation_id': number,
+            'excerpts': list(excerpts),
+        })
+
+    return digest(records)
+
+
+def run_identity(run):
+
+    spec = definition(run.definition)
+
+    return {
+        'run_id': str(run.pk),
+        'owner_sub': run.owner_sub,
+        'version_id': str(run.version_id),
+        'definition': spec,
+        'inputs': inputs(run.inputs),
+        'selection': require_supported_execution(spec),
+        'references': run.evidence,
+    }
+
+
+def create_binding(run, registry):
+
+    identity = run_identity(run)
+
+    return {
+        'schema': BINDING_SCHEMA,
+        'identity_digest': digest(identity),
+        'evidence_digest': evidence_digest(registry),
+    }
+
+
+def verify_binding(run, registry, binding):
+
+    if type(binding) is not dict:
+        raise ValueError('Invalid execution binding.')
+
+    expected = create_binding(run, registry)
+
+    if set(binding) != set(expected):
+        raise ValueError('Invalid execution binding fields.')
+
+    for key, value in expected.items():
+
+        actual = binding.get(key)
+
+        if type(actual) is not str:
+            raise ValueError('Invalid execution binding value.')
+
+        if not compare_digest(actual, value):
+            raise ValueError('Execution binding mismatch.')
+
+    return True
+
+
+def create_approval_binding(run, registry, approval):
+
+    binding = create_binding(run, registry)
+
+    if (
+        type(approval) is not dict
+        or type(approval.get('id')) is not str
+        or type(approval.get('digest')) is not str
+    ):
+        raise ValueError('Invalid approval identity.')
+
+    result = {
+        'approval_id': approval['id'],
+        'approval_digest': approval['digest'],
+        'execution': binding,
+    }
+
+    result['binding_digest'] = digest(result)
+
+    return result
+
+
+def verify_approval_binding(run, registry, binding):
+
+    required = {
+        'approval_id',
+        'approval_digest',
+        'execution',
+        'binding_digest',
+    }
+
+    if type(binding) is not dict or set(binding) != required:
+        raise ValueError('Missing persistent approval binding.')
+
+    if any(
+        type(binding[key]) is not str
+        for key in (
+            'approval_id',
+            'approval_digest',
+            'binding_digest',
+        )
+    ):
+        raise ValueError('Invalid approval binding.')
+
+    payload = {
+        key: value
+        for key, value in binding.items()
+        if key != 'binding_digest'
+    }
+
+    if not compare_digest(
+        binding['binding_digest'],
+        digest(payload),
+    ):
+        raise ValueError('Approval binding changed.')
+
+    return verify_binding(
+        run,
+        registry,
+        binding['execution'],
+    )
+
+def create_runtime_binding(run, registry):
+
+    from .synthesis import configuration
+
+    selection = require_supported_execution(run.definition)
+
+    config = configuration(selection['engine'])
+
+    return {
+        'evidence': create_binding(run, registry),
+        'configuration_digest': digest(config),
+        'generation_model': config['generation_model'],
+    }
+
+
+def verify_runtime_binding(run, registry, binding):
+
+    if (
+        type(binding) is not dict
+        or set(binding) != {
+            'evidence',
+            'configuration_digest',
+            'generation_model',
+        }
+    ):
+        raise ValueError('Missing runtime binding.')
+
+    verify_binding(
+        run,
+        registry,
+        binding['evidence'],
+    )
+
+    expected = create_runtime_binding(run, registry)
+
+    if (
+        type(binding['generation_model']) is not str
+        or binding['generation_model'] != expected['generation_model']
+    ):
+        raise ValueError('Execution model changed.')
+
+    actual = binding['configuration_digest']
+
+    if (
+        type(actual) is not str
+        or not compare_digest(
+            actual,
+            expected['configuration_digest'],
+        )
+    ):
+        raise ValueError('Execution configuration changed.')
+
+    return True
+
+
+def verify_bound_run(run, registry):
+
+    spec = definition(run.definition)
+
+    if spec['schema'] == 1:
+        return True
+
+    verify_runtime_binding(
+        run,
+        registry,
+        run.execution_binding,
+    )
+
+    if 'approve' in spec['steps']:
+
+        verify_approval_binding(
+            run,
+            registry,
+            run.approval_binding,
+        )
+
+    return True
