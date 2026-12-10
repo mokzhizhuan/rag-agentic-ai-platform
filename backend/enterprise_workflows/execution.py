@@ -19,7 +19,7 @@ from .execution_contracts import (
     operations,
     resolve_current_step,
 )
-from . import runtime_contracts
+from . import runtime_contracts, tool_workflow, governed_tools
 from . import adapters, bindings, synthesis, provenance, publication
 
 ACTIVE = ('queued', 'running', 'awaiting_approval')
@@ -41,6 +41,7 @@ def finish(run, status, code=''):
         run.provenance = {}
         run.approval_binding = {}
         run.execution_binding = {}
+        run.tool_results = []
     event(run, status)
     run.save()
 
@@ -77,9 +78,9 @@ def decide(run, ident, decision):
         return False
     a = run.approval
 
-    if type(run.definition) is dict and run.definition.get('schema') == 3:
+    if type(run.definition) is dict and run.definition.get('schema') in (3, 4):
         try:
-            runtime_contracts.validate_state(run)
+            (tool_workflow if run.definition['schema']==4 else runtime_contracts).validate_state(run)
         except (ValueError, TypeError):
             finish(run, 'failed', 'approval_invalid')
             return False
@@ -165,7 +166,8 @@ def step(run_id):
     data = normalized_inputs(spec, run.inputs)
     selection = bindings.require_supported_execution(spec)
     schema_two = requires_binding(spec)
-    configurable = spec['schema'] == 3
+    configurable = spec['schema'] in (3, 4)
+    tool_enabled = spec['schema'] == 4
 
     identity = step_at(spec, run.cursor)
     name = identity.operation
@@ -198,6 +200,27 @@ def step(run_id):
                 run, registry, run.execution_binding
             )
 
+    elif name == 'tool':
+        if not tool_enabled:
+            raise ValueError('Tool workflow required.')
+        registry = adapters.registry(run.owner_sub, run.evidence, data['document_ids'], data['question'])
+        bindings.verify_bound_run(run, registry)
+        governed_tools.verify_results(run)
+        from django.utils.dateparse import parse_datetime
+        approval_expiry = parse_datetime(run.approval_binding['expires_at'])
+        def cancelled():
+            return (min(run.created_at + RUN_TTL, approval_expiry) <= timezone.now() or not WorkflowRun.objects.filter(pk=run.pk, owner_sub=run.owner_sub, status='running', cancel_requested=False).exists())
+        try:
+            output = governed_tools.execute(resolved['step'], run.owner_sub, data, cancelled=cancelled)
+        except Exception:
+            if cancelled():
+                with transaction.atomic():
+                    current = WorkflowRun.objects.select_for_update().get(pk=run_id)
+                    if current.status=='running':
+                        finish(current, 'cancelled' if current.cancel_requested else 'failed', '' if current.cancel_requested else 'deadline_expired')
+                return
+            raise
+        result['tool_results'] = [*run.tool_results, governed_tools.record(run, resolved['step'], output)]
     elif name == 'synthesize':
 
         registry = adapters.registry(
@@ -208,6 +231,8 @@ def step(run_id):
         if schema_two:
 
             bindings.verify_bound_run(run, registry)
+            if tool_enabled:
+                governed_tools.verify_results(run)
 
             if configurable:
                 if resolved['evidence'] != run.evidence:
@@ -265,7 +290,7 @@ def step(run_id):
     else: raise ValueError('Unknown step.')
     with transaction.atomic():
         current = WorkflowRun.objects.select_for_update().get(pk=run_id)
-        if current.status != 'running' or any(getattr(current, k) != getattr(run, k) for k in ('owner_sub','version_id','definition','inputs','cursor','evidence','answer','approval','approval_binding','execution_binding','provenance','evaluation')):
+        if current.status != 'running' or any(getattr(current, k) != getattr(run, k) for k in ('owner_sub','version_id','definition','inputs','cursor','evidence','answer','approval','approval_binding','execution_binding','provenance','evaluation','tool_results')):
             raise ValueError('Run changed.')
         if current.cancel_requested: finish(current, 'cancelled'); return
         if current.created_at + RUN_TTL <= timezone.now(): finish(current, 'failed', 'deadline_expired'); return
@@ -299,6 +324,16 @@ def step(run_id):
                 finish(current, 'failed', 'deadline_expired')
                 return
 
+        if tool_enabled and name in ('tool', 'synthesize', 'evaluate'):
+            verified = adapters.registry(current.owner_sub, current.evidence, data['document_ids'], data['question'])
+            bindings.verify_bound_run(current, verified)
+            extra = result['tool_results'][-1] if name=='tool' else None
+            governed_tools.lock_results(current, extra)
+            governed_tools.verify_results(current)
+            if extra is not None:
+                if approval_expiry <= timezone.now():
+                    finish(current, 'failed', 'approval_invalid'); return
+                governed_tools.check_output(resolved['step'], extra['output'], current.owner_sub, data)
         if name == 'approve': pause(current); return
         if schema_two and name in ('synthesize', 'evaluate'):
 
@@ -323,6 +358,7 @@ def step(run_id):
                 finish(current, 'failed', 'grounding_invalid')
                 return
 
+        if current.created_at + RUN_TTL <= timezone.now(): finish(current, 'failed', 'deadline_expired'); return
         for key, value in result.items():
             setattr(current, key, value)
 
@@ -339,6 +375,8 @@ def step(run_id):
                 )
             )
 
+        if tool_enabled and name == 'tool':
+            event(current, 'tool_completed', step_id=identity.id, tool=resolved['step']['tool'], transport=resolved['step']['transport'])
         event(current, 'step_completed', step=name, duration_ms=round((monotonic()-started)*1000, 3), generation_calls=calls)
         current.cursor += 1
 
@@ -348,7 +386,9 @@ def step(run_id):
                 if current.cursor == len(spec['steps'])
                 else 'queued'
             )
-            runtime_contracts.validate_state(current)
+            (tool_workflow if tool_enabled else runtime_contracts).validate_state(current)
+            if tool_enabled:
+                governed_tools.verify_results(current)
 
         if current.cursor == len(spec['steps']):
             evidence = adapters.registry(current.owner_sub, current.evidence, data['document_ids'], data['question'])

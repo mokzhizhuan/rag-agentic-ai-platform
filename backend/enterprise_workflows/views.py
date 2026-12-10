@@ -17,7 +17,7 @@ from .execution_contracts import (
     operations,
     execution_selection,
 )
-from . import runtime_contracts
+from . import runtime_contracts, tool_workflow, governed_tools
 from .execution import ACTIVE, cancel, decide
 from .adapters import registry
 from . import bindings, provenance, publication
@@ -60,9 +60,9 @@ def run_data(run, detail=False):
 
         result.update(execution_selection(spec))
 
-    if spec['schema'] == 3:
+    if spec['schema'] in (3, 4):
         result.update(
-            schema=3,
+            schema=spec['schema'],
             steps=list(operations(spec)),
             configurable_steps=spec['steps'],
         )
@@ -72,12 +72,16 @@ def run_data(run, detail=False):
 
         if requires_binding(spec):
             result['provenance'] = {}
+        if spec['schema'] == 4:
+            result['tool_results'] = []
         if run.status == 'awaiting_approval':
             result['approval'] = {k: run.approval[k] for k in ('id','expires_at')}
+            if spec['schema'] == 4:
+                result['approval']['target'] = tool_workflow.approval_target(spec)
         if run.status == 'completed':
             try:
-                if spec['schema'] == 3:
-                    runtime_contracts.validate_state(run)
+                if spec['schema'] in (3, 4):
+                    (tool_workflow if spec['schema']==4 else runtime_contracts).validate_state(run)
 
                 if requires_binding(spec):
 
@@ -114,11 +118,17 @@ def run_data(run, detail=False):
                         run.answer,
                     )
 
+                if spec['schema'] == 4:
+                    governed_tools.lock_results(run)
+                    governed_tools.verify_results(run)
+
                 if evaluate(run.answer, evidence)['status'] not in ('literal_match','abstained'):
                     raise ValueError('Grounding invalid.')
             except Exception:
                 result['output_unavailable'] = True
             else:
+                if spec['schema'] == 4:
+                    result['tool_results'] = [{k: row[k] for k in ('step_id','tool','transport','output','policy')} for row in run.tool_results]
                 result.update(answer=run.answer, sources=[{k:r[k] for k in ('citation_id','document_id','chunk_index','filename','page')} for r in evidence], evaluation=run.evaluation)
 
                 if requires_binding(spec):
@@ -158,7 +168,7 @@ def endpoint(methods):
 @endpoint(['GET','POST'])
 def definitions(request, sub):
     if request.method == 'GET':
-        return Response({'workflows': [workflow_data(w) for w in Workflow.objects.filter(owner_sub=sub).order_by('-created_at')[:50]], 'templates': TEMPLATES})
+        return Response({'workflows': [workflow_data(w) for w in Workflow.objects.filter(owner_sub=sub).order_by('-created_at')[:50]], 'templates': TEMPLATES, 'governed_tools': governed_tools.catalog()})
     try:
         if type(request.data) is not dict or set(request.data) != {'name','definition'}: raise ValueError()
         name = safe_text(request.data['name'], 100, multiline=False)

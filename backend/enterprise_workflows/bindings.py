@@ -142,14 +142,16 @@ def create_approval_binding(run, registry, approval):
         'execution': binding,
     }
 
-    if definition(run.definition)['schema'] == 3:
+    if definition(run.definition)['schema'] in (3, 4):
 
         result.update(
-            schema='enterprise-approval-binding-v2',
+            schema=('enterprise-approval-binding-v3' if definition(run.definition)['schema'] == 4 else 'enterprise-approval-binding-v2'),
             runtime_digest=digest(run.execution_binding),
             target=approval_target(run.definition, run.cursor),
         )
 
+    if definition(run.definition)['schema'] == 4:
+        result['expires_at'] = approval['expires_at']
     result['binding_digest'] = digest(result)
 
     return result
@@ -164,11 +166,13 @@ def verify_approval_binding(run, registry, binding):
         'binding_digest',
     }
 
-    configurable = definition(run.definition)['schema'] == 3
+    configurable = definition(run.definition)['schema'] in (3, 4)
 
     if configurable:
         required.update({'schema', 'runtime_digest', 'target'})
 
+    if definition(run.definition)['schema'] == 4:
+        required.add('expires_at')
     if type(binding) is not dict or set(binding) != required:
         raise ValueError('Missing persistent approval binding.')
 
@@ -184,7 +188,7 @@ def verify_approval_binding(run, registry, binding):
 
     if configurable:
 
-        if binding['schema'] != 'enterprise-approval-binding-v2':
+        if binding['schema'] != ('enterprise-approval-binding-v3' if definition(run.definition)['schema'] == 4 else 'enterprise-approval-binding-v2'):
             raise ValueError('Invalid approval binding version.')
 
         if type(binding['runtime_digest']) is not str:
@@ -203,6 +207,12 @@ def verify_approval_binding(run, registry, binding):
         ):
             raise ValueError('Approved synthesis target changed.')
 
+    if definition(run.definition)['schema'] == 4:
+        from django.utils.dateparse import parse_datetime
+        from django.utils import timezone
+        expiry = parse_datetime(binding['expires_at']) if type(binding['expires_at']) is str else None
+        if expiry is None or timezone.is_naive(expiry):
+            raise ValueError('Invalid tool approval expiry.')
     payload = {
         key: value
         for key, value in binding.items()

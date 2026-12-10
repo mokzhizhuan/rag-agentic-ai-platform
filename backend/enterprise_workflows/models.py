@@ -38,6 +38,7 @@ class WorkflowRun(models.Model):
     approval_binding = models.JSONField(default=dict)
     execution_binding = models.JSONField(default=dict)
     provenance = models.JSONField(default=dict)
+    tool_results = models.JSONField(default=list)
     error_code = models.CharField(max_length=40, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
