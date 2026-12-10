@@ -8,7 +8,16 @@ from ai_frameworks.langgraph_agent.security import safe_text
 from ai_frameworks.langgraph_agent.advanced.owner_context import resolve_owner_context, OwnerAccessDenied
 from chat.durable_models import AgentRun
 from .models import Workflow, WorkflowVersion, WorkflowRun
-from .validation import definition, inputs, TEMPLATES
+from .validation import inputs, TEMPLATES
+from .execution_contracts import (
+    canonical_definition as definition,
+    normalized_inputs,
+    requires_binding,
+    requires_approval,
+    operations,
+    execution_selection,
+)
+from . import runtime_contracts
 from .execution import ACTIVE, cancel, decide
 from .adapters import registry
 from . import bindings, provenance, publication
@@ -47,24 +56,30 @@ def run_data(run, detail=False):
         status=run.status, cursor=run.cursor, steps=run.definition['steps'], created_at=run.created_at.isoformat(), error_code=run.error_code, cancel_requested=run.cancel_requested)
     spec = definition(run.definition)
 
-    if spec['schema'] == 2:
+    if requires_binding(spec):
 
+        result.update(execution_selection(spec))
+
+    if spec['schema'] == 3:
         result.update(
-            engine=spec['engine'],
-            provider=spec['provider'],
+            schema=3,
+            steps=list(operations(spec)),
+            configurable_steps=spec['steps'],
         )
 
     if detail:
         result.update(events=run.events, approval=None, answer='', sources=[], evaluation={}, question=run.inputs['question'])
 
-        if spec['schema'] == 2:
+        if requires_binding(spec):
             result['provenance'] = {}
         if run.status == 'awaiting_approval':
             result['approval'] = {k: run.approval[k] for k in ('id','expires_at')}
         if run.status == 'completed':
             try:
+                if spec['schema'] == 3:
+                    runtime_contracts.validate_state(run)
 
-                if spec['schema'] == 2:
+                if requires_binding(spec):
 
                     publication.lock_workflow_identity(run)
 
@@ -77,21 +92,21 @@ def run_data(run, detail=False):
                 evidence = registry(run.owner_sub, run.evidence, run.inputs['document_ids'], run.inputs['question'])
                 from .adapters import evaluate
 
-                if spec['schema'] == 2:
+                if requires_binding(spec):
 
                     bindings.verify_binding(
                         run, evidence,
                         run.execution_binding['evidence']
                     )
 
-                    if 'approve' in spec['steps']:
+                    if requires_approval(spec):
 
                         bindings.verify_approval_binding(
                             run, evidence,
                             run.approval_binding,
                         )
 
-                if spec['schema'] == 2:
+                if requires_binding(spec):
 
                     provenance.validate(
                         run,
@@ -106,7 +121,7 @@ def run_data(run, detail=False):
             else:
                 result.update(answer=run.answer, sources=[{k:r[k] for k in ('citation_id','document_id','chunk_index','filename','page')} for r in evidence], evaluation=run.evaluation)
 
-                if spec['schema'] == 2:
+                if requires_binding(spec):
 
                     result['provenance'] = {
                         key: run.provenance[key]
@@ -201,6 +216,11 @@ def runs(request, sub):
         lock_admission()
         v = WorkflowVersion.objects.filter(workflow_id=workflow_id, workflow__owner_sub=sub, number=body['version'], published=True).first()
         if v is None: return error('Not found.',404)
+        try:
+            data = normalized_inputs(v.definition, body['inputs'])
+        except (ValueError, TypeError):
+            return error()
+
         existing = WorkflowRun.objects.select_for_update().filter(owner_sub=sub, request_id=key).first()
         if existing:
             if existing.version_id != v.pk or existing.inputs != data: return error('Idempotency conflict.',409)
@@ -212,7 +232,7 @@ def runs(request, sub):
                 spec
             )
 
-            if spec['schema'] == 2:
+            if requires_binding(spec):
 
                 from .synthesis import configuration
 

@@ -40,5 +40,10 @@ def load(public=False, phase15=False, phase16=False):
             'enterprise_workflows.langflow_integrity_test',
             'enterprise_workflows.schema_two_integration_test',
             'enterprise_workflows.real_evidence_integration_test',
+            'enterprise_workflows.configurable_test',
+            'enterprise_workflows.runtime_contracts_test',
+            'enterprise_workflows.execution_contracts_test',
+            'enterprise_workflows.schema_three_integration_test.SchemaThreeTests',
+            'enterprise_workflows.schema_three_evidence_test.SchemaThreeEvidenceTests',
         ]
     return plan

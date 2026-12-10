@@ -9,7 +9,17 @@ from django.db import transaction
 from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
 from .models import WorkflowRun
-from .validation import definition, inputs, digest
+from .validation import digest
+from .execution_contracts import (
+    canonical_definition as definition,
+    normalized_inputs,
+    requires_binding,
+    approval_target,
+    step_at,
+    operations,
+    resolve_current_step,
+)
+from . import runtime_contracts
 from . import adapters, bindings, synthesis, provenance, publication
 
 ACTIVE = ('queued', 'running', 'awaiting_approval')
@@ -39,10 +49,10 @@ def approval_digest(run, ident, expires):
     payload = [
         str(run.pk), run.owner_sub, run.definition,
         run.inputs, run.cursor, run.evidence,
-        'synthesize', ident, expires,
+        approval_target(run.definition, run.cursor), ident, expires,
     ]
 
-    if definition(run.definition)['schema'] == 2:
+    if requires_binding(run.definition):
         payload.append(run.execution_binding)
 
     return digest(payload)
@@ -66,6 +76,14 @@ def decide(run, ident, decision):
     if run.status != 'awaiting_approval' or run.cancel_requested or run.approval.get('id') != str(ident):
         return False
     a = run.approval
+
+    if type(run.definition) is dict and run.definition.get('schema') == 3:
+        try:
+            runtime_contracts.validate_state(run)
+        except (ValueError, TypeError):
+            finish(run, 'failed', 'approval_invalid')
+            return False
+
     if decision not in ('approve','reject'):
         return False
     if run.created_at + RUN_TTL <= timezone.now() or expired(run) or not compare_digest(a['digest'], approval_digest(run, a['id'], a['expires_at'])):
@@ -74,7 +92,7 @@ def decide(run, ident, decision):
         finish(run, 'cancelled', 'approval_rejected'); return True
     try:
 
-        if definition(run.definition)['schema'] == 2:
+        if requires_binding(run.definition):
 
             publication.lock_workflow_identity(run)
 
@@ -94,7 +112,7 @@ def decide(run, ident, decision):
             run.inputs['question'],
         )
 
-        if definition(run.definition)['schema'] == 2:
+        if requires_binding(run.definition):
 
             bindings.verify_runtime_binding(
                 run, evidence, run.execution_binding
@@ -143,13 +161,31 @@ def step(run_id):
         return
     if run.owner_sub != run.version.workflow.owner_sub or not run.version.published or run.definition != run.version.definition:
         raise ValueError('Invalid run identity.')
-    spec = definition(run.definition); data = inputs(run.inputs)
+    spec = definition(run.definition)
+    data = normalized_inputs(spec, run.inputs)
     selection = bindings.require_supported_execution(spec)
-    schema_two = spec['schema'] == 2
-    name = spec['steps'][run.cursor]
+    schema_two = requires_binding(spec)
+    configurable = spec['schema'] == 3
+
+    identity = step_at(spec, run.cursor)
+    name = identity.operation
+
+    resolved = None
+
+    if configurable:
+        compiled, resolved = resolve_current_step(run)
+
+        if compiled.id != identity.id or compiled.operation != name:
+            raise ValueError('Unexpected configurable step.')
     started = monotonic(); result = {}; calls = 0
     if name == 'retrieve':
-        result['evidence'] = adapters.retrieve(run.owner_sub, data)
+        result['evidence'] = adapters.retrieve(
+            run.owner_sub, resolved if configurable else data
+        )
+        if configurable:
+            runtime_contracts.validate_references(
+                result['evidence'], data['document_ids']
+            )
     elif name == 'approve':
 
         registry = adapters.registry(
@@ -173,9 +209,15 @@ def step(run_id):
 
             bindings.verify_bound_run(run, registry)
 
+            if configurable:
+                if resolved['evidence'] != run.evidence:
+                    raise ValueError('Resolved evidence changed.')
+                if resolved.get('approval', {}) != run.approval_binding:
+                    raise ValueError('Resolved approval changed.')
+
             outcome = synthesis.synthesize(
                 selection['engine'],
-                data['question'],
+                resolved['question'] if configurable else data['question'],
                 registry,
             )
 
@@ -214,7 +256,12 @@ def step(run_id):
             calls = int(called)
     elif name == 'evaluate':
         registry = adapters.registry(run.owner_sub, run.evidence, data['document_ids'], data['question'])
-        result['evaluation'] = adapters.evaluate(run.answer, registry)
+        if configurable and resolved['evidence'] != run.evidence:
+            raise ValueError('Resolved evaluation evidence changed.')
+        result['evaluation'] = adapters.evaluate(
+            resolved['answer'] if configurable else run.answer,
+            registry,
+        )
     else: raise ValueError('Unknown step.')
     with transaction.atomic():
         current = WorkflowRun.objects.select_for_update().get(pk=run_id)
@@ -294,6 +341,15 @@ def step(run_id):
 
         event(current, 'step_completed', step=name, duration_ms=round((monotonic()-started)*1000, 3), generation_calls=calls)
         current.cursor += 1
+
+        if configurable:
+            current.status = (
+                'completed'
+                if current.cursor == len(spec['steps'])
+                else 'queued'
+            )
+            runtime_contracts.validate_state(current)
+
         if current.cursor == len(spec['steps']):
             evidence = adapters.registry(current.owner_sub, current.evidence, data['document_ids'], data['question'])
             if adapters.evaluate(current.answer, evidence)['status'] not in ('literal_match','abstained'):

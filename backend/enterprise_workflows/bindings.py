@@ -2,7 +2,15 @@
 
 from hmac import compare_digest
 
-from .validation import definition, inputs, digest, execution_selection
+from .validation import digest
+from .execution_contracts import (
+    canonical_definition as definition,
+    normalized_inputs,
+    execution_selection,
+    requires_approval,
+    approval_target,
+    operations,
+)
 
 
 BINDING_SCHEMA = 'enterprise-execution-binding-v1'
@@ -48,7 +56,7 @@ def evidence_digest(registry):
         if type(row) is not dict:
             raise ValueError('Invalid evidence record.')
 
-        if row.get('citation_id') != number:
+        if type(row.get('citation_id')) is not int or row['citation_id'] != number:
             raise ValueError('Invalid citation identity.')
 
         excerpts = row.get('excerpts')
@@ -77,7 +85,7 @@ def run_identity(run):
         'owner_sub': run.owner_sub,
         'version_id': str(run.version_id),
         'definition': spec,
-        'inputs': inputs(run.inputs),
+        'inputs': normalized_inputs(spec, run.inputs),
         'selection': require_supported_execution(spec),
         'references': run.evidence,
     }
@@ -134,6 +142,14 @@ def create_approval_binding(run, registry, approval):
         'execution': binding,
     }
 
+    if definition(run.definition)['schema'] == 3:
+
+        result.update(
+            schema='enterprise-approval-binding-v2',
+            runtime_digest=digest(run.execution_binding),
+            target=approval_target(run.definition, run.cursor),
+        )
+
     result['binding_digest'] = digest(result)
 
     return result
@@ -148,6 +164,11 @@ def verify_approval_binding(run, registry, binding):
         'binding_digest',
     }
 
+    configurable = definition(run.definition)['schema'] == 3
+
+    if configurable:
+        required.update({'schema', 'runtime_digest', 'target'})
+
     if type(binding) is not dict or set(binding) != required:
         raise ValueError('Missing persistent approval binding.')
 
@@ -160,6 +181,27 @@ def verify_approval_binding(run, registry, binding):
         )
     ):
         raise ValueError('Invalid approval binding.')
+
+    if configurable:
+
+        if binding['schema'] != 'enterprise-approval-binding-v2':
+            raise ValueError('Invalid approval binding version.')
+
+        if type(binding['runtime_digest']) is not str:
+            raise ValueError('Invalid approval runtime binding.')
+
+        if not compare_digest(
+            binding['runtime_digest'],
+            digest(run.execution_binding),
+        ):
+            raise ValueError('Approved runtime configuration changed.')
+
+        position = operations(run.definition).index('approve')
+
+        if binding['target'] != approval_target(
+            run.definition, position
+        ):
+            raise ValueError('Approved synthesis target changed.')
 
     payload = {
         key: value
@@ -247,7 +289,7 @@ def verify_bound_run(run, registry):
         run.execution_binding,
     )
 
-    if 'approve' in spec['steps']:
+    if requires_approval(spec):
 
         verify_approval_binding(
             run,
