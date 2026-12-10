@@ -1,8 +1,24 @@
+import { useEffect, useState } from 'react';
 import type { Workspace } from '../../hooks/useWorkspace';
 export function GenerationJobs({ workspace }: {
     workspace: Workspace;
 }) {
-    const { cancelGenerationJob, displayElapsed, generationJobs } = workspace;
+    const { cancelGenerationJob, generationJobs } = workspace;
+    const active = generationJobs.some(j => j.status === 'queued' || j.status === 'running');
+    const [clockNow,setClockNow] = useState(Date.now());
+    useEffect(() => {
+        let timer: ReturnType<typeof setInterval> | undefined;
+        const sync = () => { clearInterval(timer); if (active && !document.hidden) { setClockNow(Date.now()); timer = setInterval(() => setClockNow(Date.now()),1000); } };
+        sync(); document.addEventListener('visibilitychange',sync);
+        return () => { clearInterval(timer); document.removeEventListener('visibilitychange',sync); };
+    }, [active]);
+    const displayElapsed = (start: string | null, end: string | null): string => {
+        if (!start) return '00:00';
+        const seconds = Math.max(0, Math.floor(((end ? Date.parse(end) : clockNow) - Date.parse(start))/1000));
+        if (!Number.isFinite(seconds)) return '00:00';
+        const parts = [Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60];
+        return (parts[0] ? parts : parts.slice(1)).map(n=>String(n).padStart(2,'0')).join(':');
+    };
     return (<div style={{ marginTop: 12 }} aria-live="polite">
             <strong>Generation progress &amp; recent jobs</strong>
             {generationJobs.length === 0 && <p className="muted">No generation jobs yet.</p>}

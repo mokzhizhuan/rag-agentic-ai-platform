@@ -1,6 +1,7 @@
 
 import type Keycloak from 'keycloak-js';
 import { agentHttpError, quotaHttpError } from './integration';
+import { safeApiError, retryDelay } from './phase1610';
 
 import type {
     LangflowRagRequest,
@@ -16,10 +17,15 @@ export function createApi(keycloak: Keycloak) {
         options: RequestInit = {}
     ) {
 
-        await keycloak.updateToken(30);
+        const url = new URL(API + path);
+        if (!path.startsWith('/api/') || path.includes('\\') || url.origin !== API || !url.pathname.startsWith('/api/')) throw new Error('Invalid API path.');
+        options.signal?.throwIfAborted();
+        try { await keycloak.updateToken(30); } catch { throw new Error(safeApiError(401)); }
+        options.signal?.throwIfAborted();
 
         const headers = new Headers(options.headers);
 
+        if (!keycloak.token) throw new Error(safeApiError(401));
         headers.set(
             'Authorization',
             `Bearer ${keycloak.token}`
@@ -34,26 +40,22 @@ export function createApi(keycloak: Keycloak) {
         );
 
         if (!response.ok) {
-            if (response.status === 429) throw new Error(quotaHttpError(response.headers.get('Retry-After')));
-
-            const body = await response.json()
-                .catch(() => ({}));
+            if (response.status === 429) {
+                const retry = response.headers.get('Retry-After');
+                throw Object.assign(new Error(quotaHttpError(retry)), {retryAfterMs: retryDelay(retry)});
+            }
+            if (response.status >= 500) throw new Error(safeApiError(response.status));
 
             if (path.startsWith('/api/chat/agent-runs/')) {
+                const body = await response.json().catch(() => ({}));
                 throw new Error(agentHttpError(response.status, body));
             }
-            throw new Error(
-                `${response.status}: ${
-                    typeof body.detail === 'string'
-                        ? body.detail
-                        : JSON.stringify(body.detail ?? body)
-                }`
-            );
+            throw new Error(safeApiError(response.status));
         }
 
         return response.status === 204
             ? null
-            : response.json();
+            : response.json().catch(() => { throw new Error('Invalid API response.'); });
     }
 
     return api;

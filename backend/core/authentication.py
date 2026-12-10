@@ -20,7 +20,8 @@ _jwks_client = jwt.PyJWKClient(
 def validate_identity_claims(payload):
     subject = payload.get('sub')
     if (not isinstance(subject, str) or not subject.strip()
-            or len(subject) > 120 or subject != subject.strip()):
+            or len(subject) > 120 or subject != subject.strip()
+            or any(ord(c) < 32 or ord(c) == 127 for c in subject)):
         raise ValueError('Invalid subject')
 
     for name in ('preferred_username', 'email'):
@@ -70,6 +71,8 @@ class KeycloakJWTAuthentication(BaseAuthentication):
         if not header:
             return None
 
+        if len(header) > 16384:
+            raise AuthenticationFailed('Invalid or expired access token')
         parts = header.split()
 
         if len(parts) != 2 or parts[0].lower() != 'bearer':

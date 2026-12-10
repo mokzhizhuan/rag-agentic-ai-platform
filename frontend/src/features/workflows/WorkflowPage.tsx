@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type Keycloak from 'keycloak-js';
 import { createApi } from '../../services/api';
 import './workflows.css';
+import { startVisiblePoll } from '../../services/phase1610';
 
 type Step = 'retrieve' | 'approve' | 'synthesize' | 'evaluate';
 type Definition = {schema: 1; steps: Step[]};
@@ -22,21 +23,18 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
     const [question,setQuestion] = useState(''), [ids,setIds] = useState('');
     const [busy,setBusy] = useState(false), [error,setError] = useState('');
     const revision = useRef(0), working = useRef(false), pending = useRef<{fingerprint:string; id:string}|null>(null);
+    const pollingActive=useRef(false);
     const refresh = useCallback(async (id: string, signal?: AbortSignal) => {
         const rev = ++revision.current;
         const [defs, history, item] = await Promise.all([api(root+'definitions/',{signal}),api(root+'runs/',{signal}),id ? api(root+'runs/'+id+'/',{signal}) : Promise.resolve(null)]);
         if (rev !== revision.current || signal?.aborted) return;
+        pollingActive.current=history.runs.some(active)||!!(item&&active(item));
         setWorkflows(defs.workflows); setTemplates(defs.templates); setRuns(history.runs); setDetail(item);
     },[api]);
     useEffect(() => {
-        const controller = new AbortController(); let timer: ReturnType<typeof setTimeout>;
-        const poll = async () => {
-            if (!working.current) {
-                try { await refresh(runId,controller.signal); } catch { if (!controller.signal.aborted) setError('Could not refresh workflows. Check the connection and refresh.'); }
-            }
-            if (!controller.signal.aborted) timer = setTimeout(poll,5000);
-        };
-        void poll(); return () => { controller.abort(); clearTimeout(timer); revision.current++; };
+        const controller = new AbortController();
+        const stop=startVisiblePoll({read:()=>refresh(runId,controller.signal),active:()=>pollingActive.current,busy:()=>working.current,activeMs:5000,onError:()=>{if(!controller.signal.aborted)setError('Could not refresh workflows. Check the connection and refresh.');}});
+        return () => { stop(); controller.abort(); revision.current++; };
     },[refresh,runId]);
     const mutate = async (fn:()=>Promise<void>) => {
         if (working.current) return;

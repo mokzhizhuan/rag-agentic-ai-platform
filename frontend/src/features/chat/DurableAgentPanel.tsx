@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
 import { PollRevision, agentCounterText, agentRetrievalText } from '../../services/integration';
 import './durableAgent.css';
+import { startVisiblePoll } from '../../services/phase1610';
 
 type Approval = {id:string;tool:string;arguments:Record<string,string>;transport:string;status:string;expires_at:string};
 type Run = {approval_policy?:'automatic'|'manual';approval?:Approval|null;id:string; mode?:'single'|'multi'; objective:string; status:string; cancel_requested:boolean; error_code:string; answer?:string; sources?:{filename:string;document_id:number;chunk_index:number;page:number|null}[]; events?:{node?:string;status:string;error_code?:string;tool?:string;tool_status?:string;tool_transport?:'mcp';tool_error_code?:string;task_count?:number;iteration_count?:number;tool_call_count?:number;model_call_count?:number;retrieval_round?:number;retrieval_requested?:number;retrieval_covered?:number;retrieval_conflicts?:number}[]};
@@ -21,7 +22,7 @@ export function DurableAgentPanel({api}:{api:Api}) {
     const apiRef=useRef(api); apiRef.current=api;
     const [revision,setRevision]=useState(0);
     useEffect(()=>{
-        let disposed=false, pending=false;
+        let disposed=false, pending=false, running=false;
         const abort=new AbortController();
         async function refresh(){
             if(pending||disposed||locked.current)return;
@@ -30,12 +31,12 @@ export function DurableAgentPanel({api}:{api:Api}) {
             try {
                 const list=await apiRef.current('/api/chat/agent-runs/',{signal:abort.signal});
                 const item=selected?await apiRef.current(`/api/chat/agent-runs/${selected}/`,{signal:abort.signal}):null;
-                if(!disposed&&pollRevision.current.isCurrent(version)&&!locked.current){setRuns(list.runs);setDetail(item);}
-            }catch(e){if(!disposed&&pollRevision.current.isCurrent(version)&&!locked.current)setError(String(e));}
+                if(!disposed&&pollRevision.current.isCurrent(version)&&!locked.current){running=list.runs.some(active)||!!(item&&active(item));setRuns(list.runs);setDetail(item);}
+            }catch(e){if(!disposed&&pollRevision.current.isCurrent(version)&&!locked.current)throw e;}
             finally{pending=false;}
         }
-        void refresh(); const timer=window.setInterval(()=>void refresh(),3000);
-        return ()=>{disposed=true;abort.abort();window.clearInterval(timer);};
+        const stop=startVisiblePoll({read:refresh,active:()=>running,busy:()=>locked.current,activeMs:3000,onError:e=>setError(String(e))});
+        return ()=>{disposed=true;stop();abort.abort();};
     },[selected,revision]);
     async function submit(){
         if(locked.current||objective.trim().length<2)return;

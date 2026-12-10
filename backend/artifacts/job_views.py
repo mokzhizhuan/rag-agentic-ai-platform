@@ -28,7 +28,9 @@ def _job_record(job):
 def generation_jobs(request):
     owner = request.user.sub
     if request.method == 'GET':
-        return Response({'jobs': [_job_record(x) for x in public_jobs(GenerationJob.objects.filter(owner_sub=owner))[:30]]})
+        jobs = public_jobs(GenerationJob.objects.filter(owner_sub=owner))
+        return Response({'jobs': [_job_record(x) for x in jobs[:30]],
+                         'has_active_jobs': jobs.filter(status__in=('queued', 'running')).exists()})
     prompt = str(request.data.get('prompt','')).strip()
     provider = request.data.get('provider','')
     output_format = request.data.get('format','auto')

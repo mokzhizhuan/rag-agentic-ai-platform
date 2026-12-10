@@ -61,6 +61,23 @@ class QuotaTests(TransactionTestCase):
         finally:
             connections.close_all()
 
+    def test_generation_activity_includes_older_active_job(self):
+        old = GenerationJob.objects.create(owner_sub='owner-a', prompt='synthetic', provider='ollama', output_format='word', status='queued')
+        GenerationJob.objects.bulk_create([GenerationJob(owner_sub='owner-a', prompt='synthetic', provider='ollama', output_format='word', status='completed') for _ in range(31)])
+        response = self.request(generation_jobs, '/api/artifacts/jobs/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data['jobs']), 30)
+        self.assertNotIn(old.pk, [row['id'] for row in response.data['jobs']])
+        self.assertIs(response.data['has_active_jobs'], True)
+
+    def test_generation_activity_excludes_other_owner_and_internal_exports(self):
+        GenerationJob.objects.create(owner_sub='owner-b', prompt='synthetic', provider='ollama', output_format='word', status='queued')
+        GenerationJob.objects.create(owner_sub='owner-a', prompt='synthetic', provider='workflow_export', output_format='word', status='queued')
+        response = self.request(generation_jobs, '/api/artifacts/jobs/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['jobs'], [])
+        self.assertIs(response.data['has_active_jobs'], False)
+
     def test_disabled_keeps_existing_behavior(self):
         with patch.dict(os.environ, {'RAG_PHASE13_QUOTAS': '0'}):
             for _ in range(3):

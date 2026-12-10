@@ -85,7 +85,7 @@ def main():
         raise common.ReleaseError('Checkout does not match hosted run SHA.')
     prepare(project)
     plan = phase13_plan.load(public=True)
-    plan['frontend_groups'].append(phase13_plan.PHASE169_FRONTEND)
+    plan['frontend_groups'].extend([phase13_plan.PHASE169_FRONTEND, phase13_plan.PHASE1610_FRONTEND])
     backend, front = plan['backend'], regression.FRONT
     rows = []
     failed = False

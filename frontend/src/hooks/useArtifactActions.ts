@@ -2,10 +2,22 @@ import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
 import { API } from '../services/api';
 import type Keycloak from 'keycloak-js';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { ReadGate, pollDelay, completionChanged } from '../services/phase1610';
 import type { GenerationJob, ZipValidationReport, Artifact } from '../types';
 export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Keycloak) {
-    const { activeId, artifactBusy, artifactFiles, artifactFormat, artifactPrompt, characterLock, clockNow, newCharacterDescription, newCharacterImage, newCharacterName, presetWeights, previewArtifactId, previewSrc, provider, referenceHandling, referencePreset, referenceWeights, selectedCharacter, setArtifactBusy, setArtifactStatus, setArtifacts, setCharacterBusy, setCharacters, setClockNow, setError, setGenerationJobs, setNewCharacterDescription, setNewCharacterImage, setNewCharacterName, setNotice, setPreviewArtifactId, setPreviewLoading, setPreviewNote, setPreviewSrc, setPreviewText, setPreviewType, setSelectedCharacter, setZipReports, setZipValidating, setZipValidationErrors, videoDuration, zipValidating } = state;
+    const { activeId, artifactBusy, artifactFiles, artifactFormat, artifactPrompt, characterLock, newCharacterDescription, newCharacterImage, newCharacterName, presetWeights, previewArtifactId, previewSrc, provider, referenceHandling, referencePreset, referenceWeights, selectedCharacter, setArtifactBusy, setArtifactStatus, setArtifacts, setCharacterBusy, setCharacters, setError, setGenerationJobs, setNewCharacterDescription, setNewCharacterImage, setNewCharacterName, setNotice, setPreviewArtifactId, setPreviewLoading, setPreviewNote, setPreviewSrc, setPreviewText, setPreviewType, setSelectedCharacter, setZipReports, setZipValidating, setZipValidationErrors, videoDuration, zipValidating } = state;
+    const jobsGate = useRef(new ReadGate()).current;
+    const artifactsGate = useRef(new ReadGate()).current;
+    const activeJobs = useRef(false);
+    const mutation = useRef(false);
+    const completed = useRef<Set<number> | null>(null);
+    const artifactsDirty = useRef(false);
+    const retryUntil = useRef(0);
+    const mounted = useRef(false);
+    const reschedule = useRef<() => void>(() => {});
+    const page = useRef(state.tab); page.current = state.tab;
+    const relevant = () => page.current === 'create' || page.current === 'diagnostics';
     async function refreshCharacters() {
         const response = await api('/api/artifacts/characters/');
         setCharacters(response.profiles || []);
@@ -47,52 +59,83 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
         }
     }
     async function refreshArtifacts() {
-        const response = await api('/api/artifacts/');
-        setArtifacts(response.artifacts || []);
+        await artifactsGate.run(async (signal, current) => {
+            const response = await api('/api/artifacts/', {signal});
+            if (current()) setArtifacts(response.artifacts || []);
+        });
     }
     async function refreshGenerationJobs() {
-        const result = await api('/api/artifacts/jobs/');
-        const jobs: GenerationJob[] = result.jobs || [];
-        setGenerationJobs(jobs);
-        const active = jobs.some(j => j.status === 'queued' || j.status === 'running');
-        setArtifactBusy(active);
-        const latest = jobs[0];
-        if (latest?.status === 'completed')
-            setArtifactStatus('Completed — artifact available below.');
-        if (latest?.status === 'failed')
-            setArtifactStatus('Generation failed: ' + latest.error);
-        if (latest?.status === 'running' || latest?.status === 'queued')
-            setArtifactStatus(latest.stage);
-        if (latest?.status === 'completed')
-            await refreshArtifacts();
+        await jobsGate.run(async (signal, current) => {
+            const result = await api('/api/artifacts/jobs/', {signal});
+            if (!current() || mutation.current) return;
+            const jobs: GenerationJob[] = result.jobs || [];
+            const wasActive = activeJobs.current;
+            const active = result.has_active_jobs === true || jobs.some(j => j.status === 'queued' || j.status === 'running');
+            activeJobs.current = active;
+            setGenerationJobs(jobs);
+            setArtifactBusy(active);
+            const latest = jobs.find(j => j.status === 'queued' || j.status === 'running') || jobs[0];
+            if (latest?.status === 'completed') setArtifactStatus('Completed — artifact available below.');
+            else if (latest?.status === 'failed') setArtifactStatus('Generation failed: ' + latest.error);
+            else if (latest?.status === 'running' || latest?.status === 'queued') setArtifactStatus(latest.stage);
+            else setArtifactStatus('');
+            const next = new Set(jobs.filter(j => j.status === 'completed').map(j => j.id));
+            if ((completed.current && completionChanged(completed.current, next)) || (wasActive && !active)) artifactsDirty.current = true;
+            completed.current = next;
+            if (artifactsDirty.current) {
+                await refreshArtifacts();
+                if (current()) artifactsDirty.current = false;
+            }
+        });
+    }
+    function beginMutation(): boolean {
+        if (mutation.current) return false;
+        mutation.current = true;
+        jobsGate.invalidate();
+        return true;
+    }
+    async function finishMutation() {
+        jobsGate.invalidate(); mutation.current = false;
+        try { if (mounted.current) await refreshGenerationJobs(); }
+        catch (e) {
+            const retry = (e as {retryAfterMs?: number})?.retryAfterMs;
+            if (typeof retry === 'number') retryUntil.current = Date.now() + retry;
+            throw e;
+        } finally { reschedule.current(); }
     }
     async function removeFailedGenerationJob(id: number, origin: 'create' | 'diagnostics' = 'create') {
         const {setError} = state.messageSetters[origin];
         if (!window.confirm(`Remove failed generation job #${id}? This removes its failed-job history and uploaded inputs, not generated files.`))
             return;
+        if (!beginMutation()) return;
         try {
             await api(`/api/artifacts/jobs/${id}/remove-failed/`, { method: 'DELETE' });
-            await refreshGenerationJobs();
         }
         catch (e) {
             setError(String(e));
+        }
+        finally {
+            await finishMutation().catch(e => setError(String(e)));
         }
     }
     async function removeAllFailedGenerationJobs(origin: 'create' | 'diagnostics' = 'create') {
         const {setError, setNotice} = state.messageSetters[origin];
         if (!window.confirm('Remove ALL failed generation jobs belonging to your account, including older jobs not displayed here? Generated files and completed jobs will be kept.'))
             return;
+        if (!beginMutation()) return;
         try {
             const result = await api('/api/artifacts/jobs/failed/', { method: 'DELETE' });
-            await refreshGenerationJobs();
             setNotice(`Removed ${result.deleted} failed generation job(s).`);
         }
         catch (e) {
             setError(String(e));
         }
+        finally {
+            await finishMutation().catch(e => setError(String(e)));
+        }
     }
     async function generateArtifact() {
-        if (artifactBusy || artifactPrompt.trim().length < 5)
+        if (artifactBusy || artifactPrompt.trim().length < 5 || !beginMutation())
             return;
         setArtifactBusy(true);
         setArtifactStatus('Queuing generation...');
@@ -115,40 +158,29 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
                 body.append('files', file);
             await api('/api/artifacts/jobs/', { method: 'POST', body });
             setArtifactStatus('Queued — waiting for the generation worker.');
-            await refreshGenerationJobs();
+            activeJobs.current = true;
         }
         catch (e) {
             setArtifactStatus('');
             setError(String(e));
             setArtifactBusy(false);
         }
+        finally {
+            await finishMutation().catch(e => setError(String(e)));
+        }
     }
     async function cancelGenerationJob(id: number) {
+        if (!beginMutation()) return;
         try {
             await api(`/api/artifacts/jobs/${id}/`, { method: 'DELETE' });
-            await refreshGenerationJobs();
         }
         catch (e) {
             setError(String(e));
         }
+        finally {
+            await finishMutation().catch(e => setError(String(e)));
+        }
     }
-    const displayElapsed = (start: string | null, end: string | null): string => {
-        if (!start)
-            return '00:00';
-        const startMs = Date.parse(start);
-        const endMs = end ? Date.parse(end) : clockNow;
-        if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
-            return '00:00';
-        }
-        const totalSeconds = Math.max(0, Math.floor((endMs - startMs) / 1000));
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-        if (hours > 0) {
-            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-        }
-        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    };
     async function validateZipProject(a: Artifact) {
         if (zipValidating !== null)
             return;
@@ -271,31 +303,56 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
     async function deleteArtifact(id: number) {
         if (!window.confirm('Delete this generated file?'))
             return;
+        artifactsGate.invalidate();
         try {
             if (previewArtifactId === id)
                 await closePreview();
             await api(`/api/artifacts/${id}/`, { method: 'DELETE' });
+            artifactsGate.invalidate();
             await refreshArtifacts();
         }
         catch (e) {
             setError(String(e));
         }
     }
-    useEffect(() => { void refreshArtifacts().catch(e => setError(String(e))); void refreshCharacters().catch(e => setError(String(e))); }, []);
-    useEffect(() => { void refreshGenerationJobs().catch(e => setError(String(e))); }, []);
-    // Update the visible elapsed timer every second.
+    // Root lifecycle: invalidate reads on logout/unmount. No global clock updates.
     useEffect(() => {
-        const timer = window.setInterval(() => {
-            setClockNow(Date.now());
-        }, 1000);
-        return () => window.clearInterval(timer);
-    }, []);
-    // Fetch actual generation status separately.
+        mounted.current = true;
+        return () => { mounted.current = false; jobsGate.invalidate(); artifactsGate.invalidate(); };
+    }, [api, jobsGate, artifactsGate]);
     useEffect(() => {
-        const timer = window.setInterval(() => {
-            void refreshGenerationJobs().catch(console.error);
-        }, 2500);
-        return () => window.clearInterval(timer);
-    }, []);
-    return { refreshCharacters, saveCharacter, deleteCharacter, refreshArtifacts, refreshGenerationJobs, removeFailedGenerationJob, removeAllFailedGenerationJobs, generateArtifact, cancelGenerationJob, displayElapsed, validateZipProject, downloadZipReport, downloadArtifact, closePreview, openPreview, deleteArtifact };
+        if (state.tab === 'create' || state.tab === 'diagnostics') {
+            void refreshArtifacts().catch(e => setError(String(e)));
+            if (state.tab === 'create') void refreshCharacters().catch(e => setError(String(e)));
+        }
+    }, [api, state.tab]);
+    useEffect(() => {
+        let disposed = false, pending = false, failures = 0;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const schedule = () => {
+            clearTimeout(timer);
+            if (pending) return;
+            const delay = pollDelay(!document.hidden, relevant(), activeJobs.current, failures, Math.max(0, retryUntil.current - Date.now()));
+            if (!disposed && delay !== null) timer = setTimeout(poll, delay);
+        };
+        const poll = async () => {
+            if (disposed || document.hidden || pending) return;
+            if (mutation.current || Date.now() < retryUntil.current) { schedule(); return; }
+            pending = true;
+            try { await refreshGenerationJobs(); failures = 0; }
+            catch (e) {
+                failures++;
+                const retry = (e as {retryAfterMs?: number})?.retryAfterMs;
+                if (typeof retry === 'number') retryUntil.current = Date.now() + retry;
+                if (!disposed && relevant()) setError(String(e));
+            } finally { pending = false; schedule(); }
+        };
+        const wake = () => { clearTimeout(timer); if (!document.hidden) void poll(); };
+        document.addEventListener('visibilitychange', wake);
+        window.addEventListener('focus', wake);
+        reschedule.current = schedule;
+        void poll();
+        return () => { disposed = true; reschedule.current = () => {}; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
+    }, [api, state.tab]);
+    return { refreshCharacters, saveCharacter, deleteCharacter, refreshArtifacts, refreshGenerationJobs, removeFailedGenerationJob, removeAllFailedGenerationJobs, generateArtifact, cancelGenerationJob, validateZipProject, downloadZipReport, downloadArtifact, closePreview, openPreview, deleteArtifact };
 }

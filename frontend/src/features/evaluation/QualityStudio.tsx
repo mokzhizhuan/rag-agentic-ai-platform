@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
 import './qualityStudio.css';
+import { startVisiblePoll } from '../../services/phase1610';
 
 type Dataset = {id:string;series_id:string;number:number;name:string;cases:unknown[];digest:string};
 type Metric = {name:string;status:string;score:number|null;profile:string};
@@ -26,19 +27,18 @@ export function QualityStudio({api}:{api:Api}) {
     const [reviewKind,setReviewKind]=useState<'workflow'|'agent'>('workflow'),[reviewId,setReviewId]=useState('');
     const [reviewRuns,setReviewRuns]=useState<ReviewRun[]>([]),[review,setReview]=useState<Record<string,unknown>|null>(null);
     const revision=useRef(0),working=useRef(false),pending=useRef<{fingerprint:string;id:string}|null>(null);
+    const pollingActive=useRef(false);
     const refresh=useCallback(async (id:string,signal?:AbortSignal,includeDatasets=true)=>{
         const rev=++revision.current;
         const [d,h,item]=await Promise.all([includeDatasets?api(root+'datasets/',{signal}):Promise.resolve(null),api(root+'jobs/',{signal}),id?api(root+'jobs/'+id+'/',{signal}):Promise.resolve(null)]);
         if(signal?.aborted||rev!==revision.current)return;
+        pollingActive.current=h.jobs.some(active)||!!(item&&active(item));
         if(d)setDatasets(d.datasets);setJobs(h.jobs);setDetail(item);
     },[api]);
     useEffect(()=>{
-        const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;let first=true;
-        const poll=async()=>{
-            if(!working.current){try{await refresh(jobId,controller.signal,first);first=false;}catch{if(!controller.signal.aborted)setError('Could not refresh quality jobs. Check connectivity and refresh.');}}
-            if(!controller.signal.aborted)timer=setTimeout(poll,6000);
-        };
-        void poll();return()=>{controller.abort();clearTimeout(timer);revision.current++;};
+        const controller=new AbortController();let first=true;
+        const stop=startVisiblePoll({read:async()=>{await refresh(jobId,controller.signal,first);first=false;},active:()=>pollingActive.current,busy:()=>working.current,activeMs:6000,onError:()=>{if(!controller.signal.aborted)setError('Could not refresh quality jobs. Check connectivity and refresh.');}});
+        return()=>{stop();controller.abort();revision.current++;};
     },[refresh,jobId]);
     const mutate=async(fn:()=>Promise<void>)=>{
         if(working.current)return;working.current=true;revision.current++;setBusy(true);setError('');

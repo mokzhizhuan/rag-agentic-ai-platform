@@ -70,6 +70,15 @@ class JWTAuthenticationTests(SimpleTestCase):
                 self.auth.authenticate(self.factory.get('/', HTTP_AUTHORIZATION=header))
         self.lookup.assert_not_called()
 
+    def test_oversized_header_rejected_before_lookup(self):
+        self.reject('x' * 16384)
+        self.lookup.assert_not_called()
+
+    def test_control_characters_in_subject_rejected(self):
+        for subject in ('owner\nname', 'owner\x00name', 'owner\x7fname'):
+            with self.subTest(subject=repr(subject)):
+                self.reject(self.token({'sub': subject}))
+
     def test_wrong_signature(self):
         self.reject(self.token(key=self.other_key))
 
