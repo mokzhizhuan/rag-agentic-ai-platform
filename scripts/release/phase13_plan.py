@@ -9,6 +9,7 @@ PHASE16_BRANCH = 'phase16-unified-ai-platform'
 PRIVATE_MODULE = 'ai_frameworks.evaluation.import_evaluation_v2_test'
 PHASE169_FRONTEND = ['phase169', '/tmp/phase169-contracts', ['phase169.test.cjs']]
 PHASE1610_FRONTEND = ['phase1610', '/tmp/phase1610-contracts', ['phase1610.test.cjs']]
+PHASE1611Q_FRONTEND = ['phase1611q', '/tmp/phase1611q-contracts', ['phase1611q.test.cjs']]
 FIXTURE = '/tmp/phase10-9-7E-8I-integrated-bundle-v2.json'
 
 
@@ -56,5 +57,8 @@ def load(public=False, phase15=False, phase16=False):
             'core.quality_provenance_test.QualityProvenanceExportTests',
         ]
     if phase16:
-        plan['frontend_groups'].extend([PHASE169_FRONTEND, PHASE1610_FRONTEND])
+        plan['django']['phase16-cross-surface'] = ['core.phase1611_integration_test']
+        plan['django']['phase16-document-completion'] = ['artifacts.phase1611m_test']
+    if phase16:
+        plan['frontend_groups'].extend([PHASE169_FRONTEND, PHASE1610_FRONTEND, PHASE1611Q_FRONTEND])
     return plan

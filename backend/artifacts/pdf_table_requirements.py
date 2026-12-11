@@ -52,19 +52,29 @@ def _target_section(sections, prompt):
     return max(range(len(scores)), key=lambda i: (scores[i], -i))
 
 
-def ensure_pdf_tables(prompt, sections, provider, *, ask):
+def ensure_pdf_tables(prompt, sections, provider, *, ask, constraint_prompt=None,
+                      report_title='', max_report_words=None):
     """Preserve existing tables or restore a missing explicitly requested one.
 
     `ask` is the caller's existing bounded model adapter. At most two extra
     requests are made, and no generated artifact is saved on recovery failure.
     """
-    if not table_requested(prompt) or any(count_tables(s.get('body', '')) for s in sections):
+    constraints = prompt if constraint_prompt is None else constraint_prompt
+    if not table_requested(constraints) or any(count_tables(s.get('body', '')) for s in sections):
         return sections
-    idx = _target_section(sections, prompt)
+    idx = _target_section(sections, constraints)
     original = str(sections[idx].get('body', '')).strip()
     heading = str(sections[idx].get('heading', '')).strip()
     if not original or not heading:
         raise ValueError('Cannot restore a table without a substantive section.')
+    remaining_word_budget = None
+    if max_report_words is not None:
+        retained = [str(report_title)]
+        for index, section in enumerate(sections):
+            retained.append(str(section.get('heading', '')))
+            if index != idx:
+                retained.append(str(section.get('body', '')))
+        remaining_word_budget = max_report_words - len(' '.join(retained).split())
     prompt_text = (
         'Revise only this report section to satisfy the user\'s explicitly requested table.\n'
         'Keep its existing factual content and qualifications. Turn relevant listed items '
@@ -78,25 +88,42 @@ def ensure_pdf_tables(prompt, sections, provider, *, ask):
         f'SECTION HEADING: {heading}\n'
         f'EXISTING SECTION BODY:\n{original[:9500]}'
     )
+    if remaining_word_budget is not None:
+        prompt_text += (
+            f'\nThe replacement section body must fit the remaining word budget of '
+            f'{max(0, remaining_word_budget)} words. Do not exceed it.'
+        )
     for _attempt in range(2):
-        candidate = str(ask(prompt_text, provider,
-                            system=('You write safe, document-grounded report sections. '
-                                    'Return ONLY a complete Markdown section body with a '
-                                    'properly formatted Markdown table.'),
-                            limit=12000)).strip()
+        try:
+            candidate = str(ask(prompt_text, provider,
+                                system=('You write safe, document-grounded report sections. '
+                                        'Return ONLY a complete Markdown section body with a '
+                                        'properly formatted Markdown table.'),
+                                limit=12000)).strip()
+        except ValueError:
+            prompt_text = (
+                'Your previous response was incomplete. Return the COMPLETE section body '
+                'again with the requested valid Markdown table.\n' + prompt_text
+            )[:15000]
+            continue
         candidate = re.sub(r'^```(?:markdown|md)?\s*\n|\n```\s*$', '', candidate,
                            flags=re.I).strip()
-        if len(candidate) >= 100 and count_tables(candidate):
+        within_budget = (remaining_word_budget is None or
+                         len(candidate.split()) <= remaining_word_budget)
+        sufficient_body = (remaining_word_budget is not None or len(candidate) >= 100)
+        if sufficient_body and count_tables(candidate) and within_budget:
             result = list(sections)
             result[idx] = {**sections[idx], 'body': candidate}
             return result
         prompt_text = (
-            'Your prior response omitted a valid Markdown table. '
+            'Your prior response omitted a valid Markdown table or exceeded the remaining word budget. '
             'Return the COMPLETE section body again, including the literal '
             'Markdown header separator, for example:\n'
             '| Field | Description |\n|---|---|\n| Item A | Explanation |\n'
             '| Item B | Explanation |\n'
-            'Use the requested subject and preserve all relevant existing facts.\n' +
+            'Use the requested subject and preserve all relevant existing facts. '
+            + (f'The body must be no more than {remaining_word_budget} words to fit the remaining word budget.\n'
+               if remaining_word_budget is not None else '\n') +
             prompt_text
         )[:15000]
     raise ValueError('The PDF request requires a table, but the model did not '

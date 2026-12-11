@@ -6,7 +6,7 @@ invalid Python/JSON, or empty sections. Provider may still produce semantic bugs
 import ast
 import json
 import re
-from chat.providers import stream_generate
+from chat.providers import stream_generate, ChatCompletionError
 from artifacts.progress import report_progress  # PHASE77_SECTION_PROGRESS_V1
 
 class LongformError(ValueError):
@@ -16,14 +16,18 @@ END = '<<<ARTIFACT_END>>>'
 MORE = '<<<ARTIFACT_CONTINUE>>>'
 
 
-def _ask(prompt, provider, *, system, limit=36000):
+def _ask(prompt, provider, *, system, limit=36000, output_tokens=None):
     chunks = []
     size = 0
-    for item in stream_generate(prompt, [], [], provider, system_override=system):
-        size += len(item)
-        if size > limit:
-            raise LongformError('Model response exceeded a safe per-step limit. Try a smaller target.')
-        chunks.append(item)
+    options = {} if output_tokens is None else {'output_tokens': output_tokens, 'require_complete': True}
+    try:
+        for item in stream_generate(prompt, [], [], provider, system_override=system, **options):
+            size += len(item)
+            if size > limit:
+                raise LongformError('Model response exceeded a safe per-step limit. Try a smaller target.')
+            chunks.append(item)
+    except ChatCompletionError as exc:
+        raise LongformError('Model response was incomplete.') from exc
     result = ''.join(chunks).rstrip()
     if not result:
         raise LongformError('The model returned an empty response.')
@@ -376,7 +380,170 @@ def validate_source(source, extension):
 
 
 
-def generate_report_sections(prompt, provider, *, max_sections=16, require_table=False):
+def _report_word_bounds(prompt):
+    """Explicit whitespace-delimited word limits, including numeric ranges."""
+    maxima = [int(number) - (kind.lower() == 'under')
+              for kind, number in re.findall(
+                  r'\b(maximum(?: of)?|at most|no more than|under|up to|limit(?: to)?|within|exactly)\s+(\d{1,4})\s+words?\b', prompt, re.I)]
+    minima = [int(x) for x in re.findall(r'\b(?:exactly|at least|minimum(?: of)?)\s+(\d{1,4})\s+words?\b', prompt, re.I)]
+    ranges = re.findall(r'\b(\d{1,4})\s*[-\u2013\u2014]\s*(\d{1,4})\s+words?\b', prompt, re.I)
+    ranges += re.findall(r'\bbetween\s+(\d{1,4})\s+and\s+(\d{1,4})\s+words?\b', prompt, re.I)
+    for low, high in ranges:
+        minima.append(int(low))
+        maxima.append(int(high))
+    minimum, maximum = max(minima, default=0), min(maxima, default=None)
+    if maximum is not None and (maximum < 1 or minimum > maximum):
+        raise LongformError('Invalid or conflicting document word limits.')
+    return minimum, maximum
+
+
+def report_word_limit(prompt):
+    return _report_word_bounds(prompt)[1]
+
+
+def _check_report_length(prompt, value, *, reserved_words=0):
+    count = len(value.split())
+    minimum, maximum = _report_word_bounds(prompt)
+    minimum = max(0, minimum - reserved_words)
+    maximum = None if maximum is None else maximum - reserved_words
+    if maximum is not None and maximum < 0:
+        raise LongformError('Word budget is too small for the document template.')
+    if count < minimum or (maximum is not None and count > maximum):
+        raise LongformError('Requested document word count was not satisfied.')
+
+
+_SECTION_COUNTS = dict(zip(
+    'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen'.split(),
+    range(1, 17)))
+
+
+def _requested_section_count(prompt):
+    match = re.search(r'\bexactly\s+(\d{1,3}|' + '|'.join(_SECTION_COUNTS) +
+                      r')\s+(?:numbered\s+)?sections?\b', prompt, re.I)
+    if not match:
+        return None
+    value = match.group(1).lower()
+    return int(value) if value.isdigit() else _SECTION_COUNTS[value]
+
+
+def _explicit_section_names(prompt, count):
+    """Use an explicit consecutive numbered outline when the request supplies one."""
+    if count is None:
+        return None
+    match = re.search(r'\bexactly\s+(?:\d{1,3}|' + '|'.join(_SECTION_COUNTS) +
+                      r')\s+(?:numbered\s+)?sections?\s*:\s*\n', prompt, re.I)
+    if not match:
+        return None
+    headings = []
+    for line in prompt[match.end():].splitlines():
+        item = re.fullmatch(r'\s*(\d+)[.)]\s+(.+?)\s*', line)
+        if not item:
+            break
+        if int(item.group(1)) != len(headings) + 1:
+            raise LongformError('Explicit report outline must be consecutively numbered.')
+        headings.append(f'{item.group(1)}. {item.group(2)}')
+    if len(headings) != count:
+        raise LongformError('Explicit report outline does not match requested section count.')
+    return headings
+
+
+def is_short_report(prompt):
+    if _requested_section_count(prompt) is not None:
+        return False
+    minimum, maximum = _report_word_bounds(prompt)
+    if minimum > 200 or (maximum is not None and maximum > 200):
+        return False
+    limit = report_word_limit(prompt)
+    return (limit is not None and limit <= 200) or bool(re.search(r'\b(?:short|brief|concise|one[- ]paragraph)\s+(?:technical\s+)?(?:report|document|summary|overview)\b', prompt, re.I))
+
+
+def _complete_prose(value):
+    # Completion metadata is the primary check. Punctuation is a conservative
+    # additional heuristic for prose; structured tables and fenced code differ.
+    text = value.strip()
+    if not text or '\x00' in text or text.count('```') % 2:
+        return False
+    last = text.splitlines()[-1].strip()
+    return bool(re.search(r'[.!?]["\'’”)*\]]*$', last) or last.endswith('|') or last == '```')
+
+
+def generate_short_report(prompt, provider, *, constraint_prompt=None, reserved_words=0):
+    constraints = prompt if constraint_prompt is None else constraint_prompt
+    minimum, maximum = _report_word_bounds(constraints)
+    minimum = max(0, minimum - reserved_words)
+    maximum = None if maximum is None else maximum - reserved_words
+    limit = maximum if maximum is not None else max(120, minimum)
+    if limit < 1:
+        raise LongformError('Word budget is too small for the document template.')
+    if limit > 200:
+        raise LongformError('Word target exceeds the bounded short-document generation budget.')
+    report_progress("Generating short document", 15)
+    feedback = ''
+    from .naming import wants_generated_title, record_generated_title
+    named = wants_generated_title()
+    title_instruction = ('Optionally start with one metadata line ARTIFACT_TITLE: followed by a short descriptive title (3–6 words, no extension), then a newline and the document. The metadata line is not part of the document or its word count. Do not include instruction words in the title. ' if named else '')
+    # No outline or extra sections. Validate the whole returned body.
+    length = (f'exactly {limit} words' if minimum == limit else
+              f'between {minimum} and {limit} words' if minimum else f'at most {limit} words')
+    for attempt in range(2):
+        try:
+            value = _ask(
+                f'Write one complete concise document, {length} total. '
+                'Use only facts supplied in the request when it asks for facts only. '
+                'Do not add speculative configuration, measurements or citations. '
+                'Finish every sentence. ' + title_instruction + 'Return the requested document body with no other commentary.\n' + feedback + 'REQUEST:\n' + prompt,
+                provider, system='Write concise complete documents. Preserve supplied facts.',
+                limit=8000, output_tokens=(256 if limit <= 120 else 512) + (32 if named else 0))
+            title = ''
+            if named:
+                match = re.match(r'^ARTIFACT_TITLE:[ \t]*([^\r\n]{1,200})\r?\n', value)
+                if match:
+                    title = match.group(1)
+                    value = value[match.end():].lstrip('\r\n')
+                if re.search(r'(?m)^ARTIFACT_TITLE:', value):
+                    raise LongformError('Invalid document title metadata.')
+            feedback = f'Previous draft had {len(value.split())} words. Correct the length and finish the prose.\n'
+            _check_report_length(constraints, value, reserved_words=reserved_words)
+            if len(value.split()) > limit or not _complete_prose(value):
+                raise LongformError('Short document length or completion validation failed.')
+            record_generated_title(title)
+            report_progress("Short document validated — assembling file", 90)
+            return value.strip() + '\n'
+        except LongformError:
+            if attempt == 1:
+                raise
+            if not feedback:
+                feedback = 'Previous response was incomplete. Return a complete, concise draft.\n'
+    raise AssertionError('unreachable')
+
+
+def _section_word_budget(remaining_min, remaining_max, slots):
+    """Flexible section bounds, with a hard reservation for later sections.
+
+    The final section absorbs the remaining document constraint. The complete
+    document is still checked against the original minimum/maximum; no padding
+    or truncation is used to manufacture a passing result.
+    """
+    average_min = (remaining_min + slots - 1) // slots
+    if remaining_max is None:
+        return max(1, average_min), None, max(1, average_min)
+    reserve = 2
+    if remaining_max < reserve * slots:
+        raise LongformError('Word budget is too small for the remaining report sections.')
+    if slots == 1:
+        low = max(reserve, remaining_min)
+        high = remaining_max
+        return low, high, (low + high) // 2
+    average_max = remaining_max // slots
+    low = max(reserve, min(8, average_min // 2))
+    high = min(remaining_max - reserve * (slots - 1), average_max + max(3, average_max // 2))
+    low = min(low, high)
+    target = min(high, max(low, (average_min + average_max) // 2))
+    return low, high, target
+
+
+def generate_report_sections(prompt, provider, *, max_sections=16, require_table=False,
+                             constraint_prompt=None):
     """
     Generate long Word/PDF reports in bounded sections.
 
@@ -390,64 +557,123 @@ def generate_report_sections(prompt, provider, *, max_sections=16, require_table
         "Never invent measurements, citations, or external facts."
     )
 
-    report_progress("Planning report outline", 12)
-    raw = _ask(
-        "Create an outline for the requested report. "
-        'Return one JSON object with "title" and "sections". '
-        '"sections" must be an array of descriptive headings. '
-        f"Use 3 to {max_sections} sections, depending on scope. "
-        "Do not include section bodies or Markdown fences.\n"
-        "REQUEST:\n" + prompt,
-        provider,
-        system=sys,
-        limit=8000,
+    from .document_quality import (
+        DocumentQualityError, markdown_heading_levels, normalize_sections,
+        plain_heading, section_heading_key,
     )
+    constraints = prompt if constraint_prompt is None else constraint_prompt
+    minimum, maximum = _report_word_bounds(constraints)
+    count = _requested_section_count(constraints)
+    if count is not None and not 1 <= count <= max_sections:
+        raise LongformError('Requested section count exceeds the supported range.')
+    explicit = _explicit_section_names(constraints, count)
 
-    try:
-        plan = json.loads(_remove_fences(raw))
-        title = str(plan["title"]).strip()[:130]
-        names = plan["sections"]
+    def validate_names(names):
+        if not isinstance(names, list) or not 1 <= len(names) <= max_sections:
+            raise ValueError('Invalid outline')
+        if count is not None and len(names) != count:
+            raise ValueError('Incorrect section count')
+        if any(not isinstance(name, str) or len(name) > 150 or
+               '\n' in name or '\r' in name for name in names):
+            raise ValueError('Invalid section heading type or length')
+        names = [plain_heading(name) for name in names]
+        keys = [section_heading_key(name) for name in names]
+        if any(not key for key in keys) or len(set(keys)) != len(keys):
+            raise ValueError('Empty, numeric-only or duplicate section heading')
+        return names
 
-        if (
-            not title
-            or not isinstance(names, list)
-            or not 1 <= len(names) <= max_sections
-        ):
-            raise ValueError("Invalid outline")
+    if explicit is not None:
+        try:
+            explicit = validate_names(explicit)
+        except ValueError as exc:
+            raise LongformError('Invalid explicit report outline.') from exc
 
-        names = [str(name).strip()[:150] for name in names]
+    report_progress("Planning report outline", 12)
+    retry_feedback = ''
+    for attempt in range(3):
+        budget_too_small = False
+        try:
+            if explicit is not None:
+                request = ('Return ONLY one JSON object with a descriptive string "title" '
+                           'for the report. The user supplied the section headings; do not '
+                           'generate or change them.\nREQUEST:\n' + prompt)
+            else:
+                requirement = (f"Use exactly {count} sections. " if count is not None else
+                               f"Use 1 to {max_sections} sections, proportional to requested length. ")
+                request = ('Create an outline for the requested report. '
+                           'Return one JSON object with "title" and "sections". '
+                           '"sections" must be an array of unique descriptive string headings, '
+                           'not numbers, objects or repeated names. ' + requirement +
+                           'Do not include section bodies or Markdown fences.\nREQUEST:\n' + prompt)
+            if attempt:
+                request = ('Correct the invalid previous outline. Return valid JSON only. ' +
+                           retry_feedback + '\n' + request)
+            raw = _ask(request, provider, system=sys, limit=8000, output_tokens=512)
+            plan = json.loads(_remove_fences(raw))
+            if not isinstance(plan, dict) or not isinstance(plan.get('title'), str):
+                raise ValueError('Invalid title')
+            title = plain_heading(plan['title'])
+            if not title or len(title) > 130 or '\n' in title or '\r' in title:
+                raise ValueError('Invalid title')
+            names = explicit if explicit is not None else validate_names(plan['sections'])
+            overhead = len(' '.join([title] + names).split())
+            remaining_max = None if maximum is None else maximum - overhead
+            remaining_min = max(0, minimum - overhead)
+            if remaining_max is not None and remaining_max < 2 * len(names):
+                budget_too_small = True
+                raise ValueError('Outline leaves too little room for section bodies.')
+            break
+        except (LongformError, ValueError, KeyError, TypeError) as exc:
+            if attempt == 2:
+                raise LongformError('Model returned an invalid report outline after 3 attempts.') from exc
+            retry_feedback = (
+                'Shorten the report title or generated headings to leave enough words '
+                'for every section body; keep all user-supplied headings unchanged.'
+                if budget_too_small else ''
+            )
 
-        if any(not name for name in names):
-            raise ValueError("Empty section heading")
-
-    except (ValueError, KeyError, TypeError) as exc:
-        raise LongformError(
-            "Model returned an invalid report outline."
-        ) from exc
-
-    report_progress(f"Outline ready — {len(names)} sections", 18)
+    report_progress(f"Outline ready — {len(names)} sections", 15)
     sections = []
 
     for index, heading in enumerate(names, start=1):
-        report_progress(f"Generating section {index} of {len(names)}: {str(heading)[:75]}", 18 + ((index-1) * 67 // len(names)))
+        report_progress(f"Generating section {index} of {len(names)}: {str(heading)[:75]}", 15 + ((index-1) * 75 // len(names)))
         last_error = None
         body = None
 
-        # Retry the current section, not the whole report.
+        # Use a flexible range rather than enforcing equal-length sections.
+        slots = len(names) - index + 1
+        section_min, section_max, target = _section_word_budget(remaining_min, remaining_max, slots)
+        previous_words = None
+        output_tokens = 768
+        # Retry the current section, not the whole report. Tell the model what
+        # was wrong with its previous attempt, including the measured count.
         for attempt in range(3):
-            word_target = [400, 280, 180][attempt]
+            reduce_tokens = False
+            if section_max is None:
+                word_target = max(section_min, [300, 200, 120][attempt])
+                length_instruction = f"Approximately {word_target} words; do not exceed the target by more than 20%."
+            else:
+                word_target = target
+                length_instruction = (f"Between {section_min} and {section_max} words "
+                                      f"in the section body, aiming for {word_target}. "
+                                      "Do not exceed the maximum.")
+            feedback = ''
+            if last_error is not None:
+                measured = f' The previous draft had {previous_words} words.' if previous_words is not None else ''
+                feedback = (f"Previous attempt failed validation: {last_error}.{measured} "
+                            "Correct only this section using supplied facts; do not pad or invent details.\n")
 
             section_prompt = (
                 f"Write section {index} of {len(names)}.\n"
                 f"SECTION TITLE: {heading}\n"
-                f"TARGET LENGTH: Approximately {word_target} words.\n"
+                f"TARGET LENGTH: {length_instruction}\n"
+                + feedback +
                 "Use substantive, relevant paragraphs. "
-                "Be concise, avoid repetition, and do not exceed "
-                "the target by more than 20%. "
-                "Do not write other sections. "
+                "Be concise and avoid repetition. "
+                "Do not write other sections or repeat the section title. "
                 "Do not include Markdown fences. "
                 "Never fabricate measurements, test results "
-                "or source citations.\n"
+                "or source citations. For facts-only requests do not add unsupported project details.\n"
                 f"REPORT OUTLINE: {json.dumps(names)}\n"
                 f"ORIGINAL REQUEST:\n{prompt}"
             )
@@ -461,18 +687,37 @@ def generate_report_sections(prompt, provider, *, max_sections=16, require_table
                         "Write only the requested section body."
                     ),
                     limit=9000,
+                    output_tokens=output_tokens,
                 )
 
-                if len(candidate.strip()) < 100:
-                    raise LongformError(
-                        "Generated section was too short."
-                    )
-
-                body = candidate.strip()
+                previous_words = len(candidate.split())
+                if maximum is None and len(candidate.strip()) < 100:
+                    raise LongformError("Generated section was too short.")
+                if not _complete_prose(candidate):
+                    raise LongformError("Generated section appears incomplete.")
+                _, checked = normalize_sections(title, [{'heading': heading, 'body': candidate}],
+                                                allow_compact=maximum is not None)
+                candidate = checked[0]['body']
+                if (maximum is None and len(candidate) < 60) or not _complete_prose(candidate):
+                    raise LongformError("Normalized section is too short or incomplete.")
+                if section_heading_key(candidate.splitlines()[0]) == section_heading_key(heading):
+                    raise LongformError("Section body repeats its heading.")
+                if count is not None and any(level <= 2 for level in markdown_heading_levels(candidate)):
+                    raise LongformError("Section body contains an unexpected top-level heading.")
+                words = len(candidate.split())
+                previous_words = words
+                if words < max(1, section_min):
+                    raise LongformError("Generated section did not satisfy its word budget.")
+                if section_max is not None and words > section_max:
+                    reduce_tokens = True
+                    raise LongformError("Generated section did not satisfy its word budget.")
+                body = candidate
                 break
 
-            except LongformError as exc:
+            except (LongformError, DocumentQualityError) as exc:
                 last_error = exc
+                if reduce_tokens:
+                    output_tokens = max(384, output_tokens - 256)
 
         if body is None:
             raise LongformError(
@@ -485,14 +730,31 @@ def generate_report_sections(prompt, provider, *, max_sections=16, require_table
             "heading": heading,
             "body": body,
         })
-        report_progress(f"Completed section {index} of {len(names)}", 18 + (index * 67 // len(names)))
+        used = len(body.split())
+        remaining_min = max(0, remaining_min - used)
+        if remaining_max is not None:
+            remaining_max -= used
+        report_progress(f"Completed section {index} of {len(names)}", 15 + (index * 75 // len(names)))
 
     if require_table:
         from .pdf_table_requirements import ensure_pdf_tables
         try:
-            sections = ensure_pdf_tables(prompt, sections, provider, ask=_ask)
+            sections = ensure_pdf_tables(
+                prompt, sections, provider, constraint_prompt=constraints,
+                ask=lambda *args, **kwargs: _ask(*args, **kwargs, output_tokens=768),
+                report_title=title, max_report_words=maximum)
         except ValueError as exc:
             raise LongformError(str(exc)) from exc
 
-    report_progress("All sections generated — assembling document", 87)
+    try:
+        title, sections = normalize_sections(title, sections, allow_compact=maximum is not None)
+    except DocumentQualityError as exc:
+        raise LongformError(str(exc)) from exc
+    if count is not None and (len(sections) != count or any(
+            any(level <= 2 for level in markdown_heading_levels(section['body'])) for section in sections)):
+        raise LongformError('Report does not satisfy its requested section structure.')
+    if any(not _complete_prose(section['body']) for section in sections):
+        raise LongformError('Report includes an incomplete section.')
+    _check_report_length(constraints, ' '.join([title] + [s['heading'] + ' ' + s['body'] for s in sections]))
+    report_progress("All sections generated — assembling document", 92)
     return title, sections

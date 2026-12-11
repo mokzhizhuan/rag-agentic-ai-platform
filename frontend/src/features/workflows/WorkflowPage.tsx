@@ -4,13 +4,12 @@ import { createApi } from '../../services/api';
 import './workflows.css';
 import { startVisiblePoll } from '../../services/phase1610';
 
-type Step = 'retrieve' | 'approve' | 'synthesize' | 'evaluate';
-type Definition = {schema: 1; steps: Step[]};
+import { buildDefinition, describe, documentScope, artifactPath, verifyBlob, engines, formats, labels } from './workflowContracts';
+import type { Step, Definition, Row, Engine, Format, ToolConfig, Artifact } from './workflowContracts';
 type Version = {number: number; definition: Definition; published: boolean};
 type Workflow = {id: string; name: string; versions: Version[]};
-type Run = {id: string; workflow_id: string; version: number; status: string; cursor: number; steps: Step[]; error_code: string; cancel_requested: boolean; created_at: string; answer?: string; question?: string; output_unavailable?: boolean; sources?: {citation_id: number; document_id: number; chunk_index: number; filename: string; page: number|null}[]; events?: {status: string; at: string; step?: Step; duration_ms?: number; generation_calls?: number}[]; evaluation?: Record<string, string|number>; approval?: {id: string; expires_at: string}|null};
+type Run = {id: string; workflow_id: string; version: number; status: string; cursor: number; steps: Step[]; error_code: string; cancel_requested: boolean; created_at: string; answer?: string; question?: string; output_unavailable?: boolean; sources?: {citation_id: number; document_id: number; chunk_index: number; filename: string; page: number|null}[]; events?: {status: string; at: string; step?: Step; duration_ms?: number; generation_calls?: number}[]; evaluation?: Record<string, string|number>; schema?:number; engine?:string; provider?:string; configurable_steps?:Row[]; provenance?:Record<string,unknown>; tool_results?:unknown[]; artifact?:Artifact|null; approval?: {id: string; expires_at: string; target?:unknown}|null};
 const active = (r: Run) => ['queued','running','awaiting_approval'].includes(r.status);
-const labels: Record<Step,string> = {retrieve:'Retrieve evidence',approve:'Human approval',synthesize:'Grounded answer',evaluate:'Literal citation evaluation'};
 const root = '/api/workflows/';
 const post = (body: unknown): RequestInit => ({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 
@@ -20,6 +19,10 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
     const [runs,setRuns] = useState<Run[]>([]), [detail,setDetail] = useState<Run|null>(null);
     const [selected,setSelected] = useState(''), [version,setVersion] = useState(0), [runId,setRunId] = useState('');
     const [name,setName] = useState(''), [template,setTemplate] = useState('knowledge-research');
+    const [schema,setSchema] = useState(1), [engine,setEngine] = useState<Engine>('langchain');
+    const [approval,setApproval] = useState(true), [evaluate,setEvaluate] = useState(true), [format,setFormat] = useState<Format>('json');
+    const [tools,setTools] = useState<ToolConfig[]>([]);
+    const [downloadNote,setDownloadNote] = useState('');
     const [question,setQuestion] = useState(''), [ids,setIds] = useState('');
     const [busy,setBusy] = useState(false), [error,setError] = useState('');
     const revision = useRef(0), working = useRef(false), pending = useRef<{fingerprint:string; id:string}|null>(null);
@@ -43,7 +46,23 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
         finally {working.current=false;setBusy(false);}
     };
     const w = workflows.find(x=>x.id===selected), v = w?.versions.find(x=>x.number===version);
-    const spec = (): Definition => ({schema:1,steps:templates[template]});
+    const spec = (): Definition => {
+        if(schema<=2) {const steps=templates[template];if(!steps) throw new Error('Select a template.');return buildDefinition(schema,engine,steps.includes('approve'),steps.includes('evaluate'),[],format);}
+        return buildDefinition(schema,engine,schema>=4||approval,evaluate,schema>=4?tools:[],format);
+    };
+    let preview:Definition|null=null;try {preview=spec();} catch { /* incomplete draft */ }
+    const updateTool=(i:number,patch:Partial<ToolConfig>)=>setTools(old=>old.map((t,j)=>i===j?{...t,...patch}:t));
+    const download=()=>mutate(async()=>{
+        setDownloadNote('');
+        if(!detail||detail.id!==runId||detail.status!=='completed'||detail.output_unavailable||!detail.artifact) throw new Error('Artifact unavailable.');
+        const artifact=detail.artifact;
+        const path=artifactPath(runId,artifact);
+        const blob:Blob=await api(path,{signal:AbortSignal.timeout(30000)},'blob');
+        await verifyBlob(blob,artifact);
+        const url=URL.createObjectURL(blob);
+        try {const link=document.createElement('a');link.href=url;link.download=artifact.filename;document.body.appendChild(link);try{link.click();}finally{link.remove();}} finally {setTimeout(()=>URL.revokeObjectURL(url),30000);}
+        setDownloadNote('Downloaded bytes match the published SHA-256 and size.');
+    });
     const create = () => mutate(async()=>{
         const item: Workflow = await api(root+'definitions/',post({name:name.trim(),definition:spec()}));
         setSelected(item.id);setVersion(1);setName('');await refresh(runId);
@@ -53,8 +72,8 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
     });
     const publish = () => mutate(async()=>{await api(root+'definitions/'+selected+'/versions/'+version+'/publish/',post({}));await refresh(runId);});
     const start = () => mutate(async()=>{
-        const document_ids=ids.trim()?ids.split(',').map(x=>{const s=x.trim();if(!/^[1-9][0-9]*$/.test(s)||!Number.isSafeInteger(Number(s))||Number(s)>2147483647)throw new Error('Enter positive integer document IDs.');return Number(s);}):null;
-        if(document_ids && (document_ids.length>20||new Set(document_ids).size!==document_ids.length)) throw new Error('Select 1–20 distinct documents.');
+        setDownloadNote('');
+        const document_ids=documentScope(ids,v?.definition.schema??1);
         const body={workflow_id:selected,version,inputs:{question:question.trim(),document_ids}};
         const fingerprint=JSON.stringify(body);
         if(pending.current?.fingerprint!==fingerprint) pending.current={fingerprint,id:crypto.randomUUID()};
@@ -67,31 +86,41 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
         {error&&<p className="error" role="alert">{error}</p>}
         <div className="workflow-panels">
           <article><h3>Workflow definitions</h3>
-            <label>Template<select value={template} onChange={e=>setTemplate(e.target.value)} disabled={busy}>{Object.keys(templates).map(t=><option key={t}>{t}</option>)}</select></label>
-            <ol>{templates[template]?.map(s=><li key={s}>{labels[s]}</li>)}</ol>
+            <label>Workflow schema<select value={schema} disabled={busy} onChange={e=>{const n=Number(e.target.value);setSchema(n);setTools(n===4?[{name:'calculator',transport:'native',expression:''}]:[]);}}>{[1,2,3,4,5].map((n,i)=><option key={n} value={n}>{n} — {['Basic','Framework binding','Configurable','Governed tools','Grounded export'][i]}</option>)}</select></label>
+            {schema>1&&<><label>Framework<select value={engine} disabled={busy} onChange={e=>setEngine(e.target.value as Engine)}>{engines.map(e=><option key={e}>{e}</option>)}</select></label><p>Provider: Local Ollama. Langflow is not an enterprise synthesis engine.</p></>}
+            {schema<=2?<label>Template<select value={template} onChange={e=>setTemplate(e.target.value)} disabled={busy}>{Object.keys(templates).map(t=><option key={t}>{t}</option>)}</select></label>:<>
+                <label className="workflow-check"><input type="checkbox" checked={schema>=4||approval} disabled={busy||schema>=4} onChange={e=>setApproval(e.target.checked)}/>Human approval {schema>=4?'(required)':''}</label>
+                <label className="workflow-check"><input type="checkbox" checked={evaluate} disabled={busy} onChange={e=>setEvaluate(e.target.checked)}/>Literal citation evaluation</label>
+                {schema>=4&&<fieldset disabled={busy}><legend>Governed read-only tools (max 3)</legend>{tools.map((t,i)=><div className="workflow-tool" key={i}><label>Tool {i+1}<select value={t.name} onChange={e=>updateTool(i,{name:e.target.value as ToolConfig['name'],transport:'native'})}>{['calculator','knowledge_search','document_metadata'].map(n=><option key={n}>{n}</option>)}</select></label>{t.name==='calculator'&&<><label>Transport<select value={t.transport} onChange={e=>updateTool(i,{transport:e.target.value as ToolConfig['transport']})}><option>native</option><option>mcp</option></select></label><label>Arithmetic expression<input maxLength={200} value={t.expression} onChange={e=>updateTool(i,{expression:e.target.value})}/></label></>}<button onClick={()=>setTools(old=>old.filter((_,j)=>j!==i))} disabled={schema===4&&tools.length===1}>Remove tool</button></div>)}<button disabled={tools.length>=3} onClick={()=>setTools(old=>[...old,{name:'calculator',transport:'native',expression:''}])}>Add tool</button></fieldset>}
+                {schema===5&&<label>Export format<select value={format} disabled={busy} onChange={e=>setFormat(e.target.value as Format)}>{Object.entries(formats).map(([f,ext])=><option key={f} value={f}>{f} (.{ext})</option>)}</select></label>}
+            </>}
+            <h4>Draft execution preview</h4>{preview?<ol>{preview.steps.map((s,i)=><li key={i}>{describe(s)}</li>)}</ol>:<p>Complete the required draft configuration.</p>}
             <label>New workflow name<input maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
-            <button disabled={busy||!name.trim()||!templates[template]} onClick={create}>Create draft</button>
+            <button disabled={busy||!name.trim()||!preview} onClick={create}>Create draft</button>
             <label>Workflow<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setVersion(workflows.find(x=>x.id===e.target.value)?.versions[0]?.number??0);}}><option value="">Select a workflow</option>{workflows.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label>Version<select value={version} disabled={busy||!w} onChange={e=>setVersion(Number(e.target.value))}><option value={0}>Select version</option>{w?.versions.map(x=><option key={x.number} value={x.number}>v{x.number} — {x.published?'Published':'Draft'}</option>)}</select></label>
-            {v&&<ol>{v.definition.steps.map(s=><li key={s}>{labels[s]}</li>)}</ol>}
-            <div className="workflow-actions"><button disabled={busy||!w||!templates[template]} onClick={revise}>Create new version</button><button disabled={busy||!v||v.published} onClick={publish}>Publish selected</button></div>
+            {v&&<><h4>Selected version · schema {v.definition.schema}</h4><ol>{v.definition.steps.map((s,i)=><li key={i}>{describe(s)}</li>)}</ol>{v.definition.schema===2&&<p>{v.definition.engine} / {v.definition.provider}</p>}</>}
+            <div className="workflow-actions"><button disabled={busy||!w||!preview} onClick={revise}>Create new version</button><button disabled={busy||!v||v.published} onClick={publish}>Publish selected</button></div>
           </article>
           <article><h3>Start a run</h3><label>Question<textarea rows={4} maxLength={1000} value={question} onChange={e=>setQuestion(e.target.value)}/></label>
-            <label>Optional document IDs (comma-separated)<input value={ids} onChange={e=>setIds(e.target.value)} placeholder="Blank = all my ready documents"/></label>
-            <button disabled={busy||!v?.published||question.trim().length<2} onClick={start}>Start local workflow</button>
+            <label>{(v?.definition.schema??1)>=3?'Required document IDs':'Optional document IDs'} (comma-separated)<input value={ids} onChange={e=>setIds(e.target.value)} placeholder={(v?.definition.schema??1)>=3?'1–20 authorized document IDs':'Blank = all my ready documents'}/></label>
+            <button disabled={busy||!v?.published||question.trim().length<2||((v?.definition.schema??1)>=3&&!ids.trim())} onClick={start}>Start local workflow</button>
             <h3>Run history</h3><button disabled={busy} onClick={()=>mutate(()=>refresh(runId))}>Refresh</button>
-            <label>Run<select value={runId} disabled={busy} onChange={e=>{revision.current++;setDetail(null);setRunId(e.target.value);}}><option value="">Select run</option>{runs.map(r=><option key={r.id} value={r.id}>{r.created_at.slice(0,19)} · {r.status} · {r.id.slice(0,8)}</option>)}</select></label>
+            <label>Run<select value={runId} disabled={busy} onChange={e=>{revision.current++;setDetail(null);setDownloadNote('');setRunId(e.target.value);}}><option value="">Select run</option>{runs.map(r=><option key={r.id} value={r.id}>{r.created_at.slice(0,19)} · {r.status} · {r.id.slice(0,8)}</option>)}</select></label>
           </article>
         </div>
         {detail&&detail.id===runId&&<article className="workflow-detail"><h3>Run detail</h3><p>{detail.status} · {detail.cursor}/{detail.steps.length} steps · v{detail.version}</p><p>{detail.question}</p>
-            <ol>{detail.steps.map((s,i)=><li key={s}>{i<detail.cursor?'Done: ':i===detail.cursor?'Current: ':''}{labels[s]}</li>)}</ol>
+            <ol>{(detail.configurable_steps??detail.steps).map((s,i)=><li key={i}>{i<detail.cursor?'Done: ':i===detail.cursor?'Current: ':''}{describe(s)}</li>)}</ol>
             {detail.error_code&&<p role="status">{detail.error_code}</p>}
-            {detail.approval&&<div><p>Approve local grounded synthesis using the retrieved evidence. This is not approval for external actions. Expires {detail.approval.expires_at}.</p><button disabled={busy} onClick={()=>action('approvals/'+detail.approval!.id+'/',{decision:'approve'})}>Approve</button> <button disabled={busy} onClick={()=>action('approvals/'+detail.approval!.id+'/',{decision:'reject'})}>Reject</button></div>}
+            {detail.approval&&<div><p>Review the local synthesis, tools and export target shown below when applicable. No external actions are authorized. Expires {detail.approval.expires_at}.</p>{detail.approval.target!==undefined&&<pre>{JSON.stringify(detail.approval.target,null,2)}</pre>}<button disabled={busy||((detail.schema??1)>=4&&!detail.approval.target)} onClick={()=>action('approvals/'+detail.approval!.id+'/',{decision:'approve'})}>Approve</button> <button disabled={busy} onClick={()=>action('approvals/'+detail.approval!.id+'/',{decision:'reject'})}>Reject</button></div>}
             {active(detail)&&<button disabled={busy||detail.cancel_requested} onClick={()=>action('cancel/',{})}>{detail.cancel_requested?'Cancellation requested':'Cancel run'}</button>}
             {!active(detail)&&<button disabled={busy} onClick={()=>mutate(async()=>{await api(root+'runs/'+runId+'/',{method:'DELETE'});setRunId('');setDetail(null);await refresh('');})}>Delete run</button>}
             {detail.output_unavailable&&<p>Output withheld because source authorization or evidence changed.</p>}
-            {detail.answer&&<><h4>Grounded output</h4><pre>{detail.answer}</pre><h4>Sources</h4><ul>{detail.sources?.map(s=><li key={s.citation_id}>[{s.citation_id}] {s.filename} · document {s.document_id}, chunk {s.chunk_index}{s.page!==null?`, page ${s.page}`:''}</li>)}</ul></>}
-            {detail.evaluation&&Object.keys(detail.evaluation).length>0&&<><h4>Literal evaluation (not semantic correctness)</h4><pre>{JSON.stringify(detail.evaluation,null,2)}</pre></>}
+            {!detail.output_unavailable&&detail.answer&&<><h4>Grounded output</h4><pre>{detail.answer}</pre><h4>Sources</h4><ul>{detail.sources?.map(s=><li key={s.citation_id}>[{s.citation_id}] {s.filename} · document {s.document_id}, chunk {s.chunk_index}{s.page!==null?`, page ${s.page}`:''}</li>)}</ul></>}
+            {!detail.output_unavailable&&detail.evaluation&&Object.keys(detail.evaluation).length>0&&<><h4>Literal evaluation (not semantic correctness)</h4><pre>{JSON.stringify(detail.evaluation,null,2)}</pre></>}
+            {!detail.output_unavailable&&detail.provenance&&Object.keys(detail.provenance).length>0&&<><h4>Grounding provenance</h4><pre>{JSON.stringify(detail.provenance,null,2)}</pre></>}
+            {!detail.output_unavailable&&!!detail.tool_results?.length&&<><h4>Governed tool results (not document citations)</h4><pre>{JSON.stringify(detail.tool_results,null,2)}</pre></>}
+            {detail.status==='completed'&&!detail.output_unavailable&&detail.artifact&&<div className="workflow-export"><h4>Published artifact</h4><p>{detail.artifact.filename} · {detail.artifact.byte_size} bytes</p><p>SHA-256: <code>{detail.artifact.sha256}</code></p><button disabled={busy} onClick={download}>Verify and download</button><p role="status">{downloadNote}</p></div>}
             <h4>Execution events</h4><ul>{detail.events?.map((e,i)=><li key={i}>{e.status}{e.step?` · ${labels[e.step]}`:''}{e.duration_ms!==undefined?` · ${e.duration_ms} ms`:''}{e.generation_calls!==undefined?` · generation calls ${e.generation_calls}`:''}</li>)}</ul>
         </article>}
     </section>;

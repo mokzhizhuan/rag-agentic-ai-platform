@@ -1,6 +1,6 @@
 export type Row = Record<string, unknown>;
 export type Catalog = {schema:string; frameworks:{id:string;label:string}[]; providers:string[]; operations:string[]; capabilities:{operation:string;engine:string;provider:string;pipeline:string;streaming:boolean;conditional:boolean}[];runtime_verified:false};
-export type Activity = {kind:string;id:string;status:string;created_at:string;elapsed_ms:number|null;failure_category:string|null};
+export type Activity = {kind:string;id:string;name?:string|null;status:string;created_at:string;elapsed_ms:number|null;failure_category:string|null};
 export const kinds=['workflow','generation','agent','quality','approval','ingestion'] as const;
 export const states=['queued','running','awaiting_approval','approved','completed','failed','cancelled','interrupted','expired','rejected','unknown'];
 export const schemas={catalog:'ai-capabilities-v1',lifecycle:'ai-lifecycle-v1',quality:'ai-quality-provenance-v1'} as const;

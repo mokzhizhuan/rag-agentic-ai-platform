@@ -52,6 +52,7 @@ export type CharacterProfile = {
 };
 export type GenerationJob = {
     id: number;
+    title?: string;
     status: string;
     stage: string;
     percent: number | null;

@@ -11,6 +11,23 @@ SYSTEM_PROMPT = """You are a document-grounded knowledge assistant. Answer the u
 class ChatProviderError(Exception):
     pass
 
+
+class ChatCompletionError(ChatProviderError):
+    """Provider reported an incomplete generation; safe bounded regeneration may follow."""
+
+
+def _response_lines(response, require_complete):
+    try:
+        for line in response.iter_lines():
+            yield line
+    except (requests.exceptions.ChunkedEncodingError,
+            requests.exceptions.ConnectionError,
+            requests.exceptions.ContentDecodingError) as exc:
+        if require_complete:
+            raise ChatCompletionError('Provider response body was interrupted') from exc
+        raise
+
+
 def chat_settings(override=None):
     provider = (override or os.getenv('AI_PROVIDER', 'ollama')).lower().strip()
     if provider == 'ollama':
@@ -31,8 +48,10 @@ def build_messages(question, passages, history):
     messages.append({'role': 'user', 'content': question})
     return messages
 
-def stream_generate(question, passages, history, provider_override=None, system_override=None, memory_context=""):
+def stream_generate(question, passages, history, provider_override=None, system_override=None, memory_context="", *, output_tokens=None, require_complete=False):
     """Yield text fragments from Ollama or OpenAI. No tokens/keys in logs."""
+    if output_tokens is not None and (type(output_tokens) is not int or not 1 <= output_tokens <= 2048):
+        raise ChatProviderError('Invalid bounded artifact output budget')
     provider, model = chat_settings(provider_override)
     messages = build_messages(question, passages, history)
     if system_override is not None:
@@ -49,13 +68,13 @@ def stream_generate(question, passages, history, provider_override=None, system_
                 'messages': messages,
                 'stream': True,
                 'keep_alive': os.getenv('OLLAMA_KEEP_ALIVE', '15m'),
-                'options': {'temperature': 0.2, 'num_predict': int(os.getenv('OLLAMA_MAX_TOKENS', '180'))},
+                'options': {'temperature': 0.2, 'num_predict': output_tokens if output_tokens is not None else int(os.getenv('OLLAMA_MAX_TOKENS', '180'))},
             }
             with local_call():
                 with local_post(requests.post, base + '/api/chat', json=payload, stream=True, timeout=(15, 240)) as response:
                     response.raise_for_status()
                     done = False
-                    for raw in response.iter_lines():
+                    for raw in _response_lines(response, require_complete):
                         if not raw:
                             continue
                         item = json.loads(raw)
@@ -65,10 +84,12 @@ def stream_generate(question, passages, history, provider_override=None, system_
                         if token:
                             yield token
                         if item.get('done'):
+                            if require_complete and item.get('done_reason') != 'stop':
+                                raise ChatCompletionError('Ollama did not finish normally')
                             done = True
                             break
-                    if resources_enabled() and not done:
-                        raise ChatProviderError('Ollama stream ended before completion')
+                    if (resources_enabled() or require_complete) and not done:
+                        raise ChatCompletionError('Ollama stream ended before completion') if require_complete else ChatProviderError('Ollama stream ended before completion')
         else:
             key = get_openai_api_key()
             if not key:
@@ -79,7 +100,7 @@ def stream_generate(question, passages, history, provider_override=None, system_
             payload = {
                 'model': model,
                 'messages': messages,
-                'max_completion_tokens': int(os.getenv('OPENAI_MAX_TOKENS', '800' if is_reasoning else '180')),
+                'max_completion_tokens': output_tokens if output_tokens is not None else int(os.getenv('OPENAI_MAX_TOKENS', '800' if is_reasoning else '180')),
                 'stream': True,
             }
             if is_reasoning:
@@ -100,19 +121,30 @@ def stream_generate(question, passages, history, provider_override=None, system_
                     # Avoid exposing secrets or entire upstream payloads to the UI.
                     log.error('OpenAI returned HTTP %s (model=%s)', response.status_code, model)
                     raise ChatProviderError(f'OpenAI request failed (HTTP {response.status_code}); check API access, model ID, and backend logs')
-                for raw in response.iter_lines():
+                finished = False
+                terminal = False
+                for raw in _response_lines(response, require_complete):
                     if not raw or not raw.startswith(b'data: '):
                         continue
                     data = raw[6:].decode('utf-8')
                     if data == '[DONE]':
+                        terminal = True
                         break
                     item = json.loads(data)
                     if item.get('error'):
                         raise ChatProviderError('OpenAI stream reported an error')
                     choice = (item.get('choices') or [{}])[0]
-                    token = (choice.get('delta') or {}).get('content') or ''
+                    delta = choice.get('delta') or {}
+                    reason = choice.get('finish_reason')
+                    if require_complete and (delta.get('refusal') or reason not in (None, 'stop')):
+                        raise ChatCompletionError('OpenAI did not finish normally')
+                    if reason == 'stop':
+                        finished = True
+                    token = delta.get('content') or ''
                     if token:
                         yield token
+                if require_complete and not (finished and terminal):
+                    raise ChatCompletionError('OpenAI stream ended before completion')
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         log.exception('Chat stream provider error')
         raise ChatProviderError('AI provider unavailable or returned an invalid stream') from exc

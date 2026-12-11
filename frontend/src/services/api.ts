@@ -1,4 +1,3 @@
-
 import type Keycloak from 'keycloak-js';
 import { agentHttpError, quotaHttpError } from './integration';
 import { safeApiError, retryDelay } from './phase1610';
@@ -14,7 +13,8 @@ export function createApi(keycloak: Keycloak) {
 
     async function api(
         path: string,
-        options: RequestInit = {}
+        options: RequestInit = {},
+        responseKind: 'json' | 'blob' = 'json'
     ) {
 
         const url = new URL(API + path);
@@ -35,6 +35,7 @@ export function createApi(keycloak: Keycloak) {
             API + path,
             {
                 ...options,
+                ...(responseKind === 'blob' ? {redirect: 'error' as const} : {}),
                 headers,
             }
         );
@@ -53,6 +54,23 @@ export function createApi(keycloak: Keycloak) {
             throw new Error(safeApiError(response.status));
         }
 
+        if (responseKind === 'blob') {
+            if (response.status !== 200) throw new Error('Invalid artifact response.');
+            const reader = response.body?.getReader();
+            if (!reader) throw new Error('Invalid artifact response.');
+            const chunks: Uint8Array<ArrayBuffer>[] = [];
+            let total = 0;
+            try {
+                while (true) {
+                    const {done,value} = await reader.read();
+                    if (done) break;
+                    total += value.byteLength;
+                    if (total > 1048576) { await reader.cancel(); throw new Error('Artifact exceeds the allowed size.'); }
+                    chunks.push(new Uint8Array(value));
+                }
+            } finally { reader.releaseLock(); }
+            return new Blob(chunks, {type: response.headers.get('Content-Type') ?? 'application/octet-stream'});
+        }
         return response.status === 204
             ? null
             : response.json().catch(() => { throw new Error('Invalid API response.'); });

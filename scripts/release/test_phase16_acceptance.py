@@ -18,7 +18,8 @@ class Phase16RegressionTests(unittest.TestCase):
 
         self.assertEqual(
             set(new['django']) - set(old['django']),
-            {'phase16-capabilities', 'phase16-unified-execution', 'phase16-enterprise-workflows'},
+            {'phase16-capabilities', 'phase16-unified-execution', 'phase16-enterprise-workflows',
+             'phase16-cross-surface', 'phase16-document-completion'},
         )
 
         for label, modules in old['django'].items():
@@ -26,11 +27,14 @@ class Phase16RegressionTests(unittest.TestCase):
 
         for group in ('backend', 'unit'):
             self.assertEqual(old[group], new[group])
-        self.assertEqual(new['frontend_groups'], old['frontend_groups'] + [phase13_plan.PHASE169_FRONTEND, phase13_plan.PHASE1610_FRONTEND])
+        self.assertEqual(new['frontend_groups'], old['frontend_groups'] + [phase13_plan.PHASE169_FRONTEND, phase13_plan.PHASE1610_FRONTEND, phase13_plan.PHASE1611Q_FRONTEND])
         self.assertTrue((common.ROOT / 'frontend/tsconfig.phase169-test.json').is_file())
         self.assertTrue((common.ROOT / 'frontend/tests/phase169.test.cjs').is_file())
         self.assertTrue((common.ROOT / 'frontend/tsconfig.phase1610-test.json').is_file())
         self.assertTrue((common.ROOT / 'frontend/tests/phase1610.test.cjs').is_file())
+        self.assertTrue((common.ROOT / 'frontend/tsconfig.phase1611q-test.json').is_file())
+        self.assertTrue((common.ROOT / 'frontend/tests/phase1611q.test.cjs').is_file())
+        self.assertIn('phase13_plan.PHASE1611Q_FRONTEND', (common.ROOT / 'scripts/phase13/ci.py').read_text(encoding='utf-8'))
         self.assertIn('phase13_plan.PHASE1610_FRONTEND', (common.ROOT / 'scripts/phase13/ci.py').read_text(encoding='utf-8'))
         self.assertIn('phase13_plan.PHASE169_FRONTEND', (common.ROOT / 'scripts/phase13/ci.py').read_text(encoding='utf-8'))
 
@@ -247,6 +251,25 @@ class Phase16RegressionTests(unittest.TestCase):
 
         for module in modules:
             self.assertIn(module, source)
+
+
+    def test_phase1611_cross_surface_registered(self):
+        label='phase16-cross-surface'
+        for public in (False,True):
+            self.assertEqual(phase13_plan.load(public=public,phase16=True)['django'][label],['core.phase1611_integration_test'])
+        self.assertNotIn(label,phase13_plan.load()['django'])
+        source=(common.ROOT/'scripts/phase13/ci.py').read_text(encoding='utf-8')
+        self.assertIn("suite('phase16-cross-surface'",source)
+        self.assertTrue((common.ROOT/'backend/core/phase1611_integration_test.py').is_file())
+        label='phase16-document-completion'
+        for public in (False,True):
+            self.assertEqual(phase13_plan.load(public=public,phase16=True)['django'][label],['artifacts.phase1611m_test'])
+        self.assertNotIn(label,phase13_plan.load()['django'])
+        self.assertNotIn(label,phase13_plan.load(phase15=True)['django'])
+        self.assertIn("suite('phase16-document-completion'",source)
+        self.assertTrue((common.ROOT/'backend/artifacts/phase1611m_test.py').is_file())
+        suites={row['label']:row['modules'] for row in helper.plan(phase16=True)['django']}
+        self.assertEqual(suites[label], ['artifacts.phase1611m_test'])
 
 
 if __name__ == '__main__':

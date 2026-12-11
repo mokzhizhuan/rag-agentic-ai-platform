@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 import { ReadGate, pollDelay, completionChanged } from '../services/phase1610';
 import type { GenerationJob, ZipValidationReport, Artifact } from '../types';
 export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Keycloak) {
-    const { activeId, artifactBusy, artifactFiles, artifactFormat, artifactPrompt, characterLock, newCharacterDescription, newCharacterImage, newCharacterName, presetWeights, previewArtifactId, previewSrc, provider, referenceHandling, referencePreset, referenceWeights, selectedCharacter, setArtifactBusy, setArtifactStatus, setArtifacts, setCharacterBusy, setCharacters, setError, setGenerationJobs, setNewCharacterDescription, setNewCharacterImage, setNewCharacterName, setNotice, setPreviewArtifactId, setPreviewLoading, setPreviewNote, setPreviewSrc, setPreviewText, setPreviewType, setSelectedCharacter, setZipReports, setZipValidating, setZipValidationErrors, videoDuration, zipValidating } = state;
+    const { activeId, artifactBusy, artifactFiles, artifactFormat, artifactPrompt, artifactFilename, setArtifactFilename, characterLock, newCharacterDescription, newCharacterImage, newCharacterName, presetWeights, previewArtifactId, previewSrc, provider, referenceHandling, referencePreset, referenceWeights, selectedCharacter, setArtifactBusy, setArtifactStatus, setArtifacts, setCharacterBusy, setCharacters, setError, setGenerationJobs, setNewCharacterDescription, setNewCharacterImage, setNewCharacterName, setNotice, setPreviewArtifactId, setPreviewLoading, setPreviewNote, setPreviewSrc, setPreviewText, setPreviewType, setSelectedCharacter, setZipReports, setZipValidating, setZipValidationErrors, videoDuration, zipValidating } = state;
     const jobsGate = useRef(new ReadGate()).current;
     const artifactsGate = useRef(new ReadGate()).current;
     const activeJobs = useRef(false);
@@ -58,11 +58,16 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
             setError(String(e));
         }
     }
-    async function refreshArtifacts() {
+    async function refreshArtifacts(): Promise<boolean> {
+        let committed = false;
         await artifactsGate.run(async (signal, current) => {
             const response = await api('/api/artifacts/', {signal});
-            if (current()) setArtifacts(response.artifacts || []);
+            if (current()) {
+                setArtifacts(response.artifacts || []);
+                committed = true;
+            }
         });
+        return committed;
     }
     async function refreshGenerationJobs() {
         await jobsGate.run(async (signal, current) => {
@@ -83,8 +88,8 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
             if ((completed.current && completionChanged(completed.current, next)) || (wasActive && !active)) artifactsDirty.current = true;
             completed.current = next;
             if (artifactsDirty.current) {
-                await refreshArtifacts();
-                if (current()) artifactsDirty.current = false;
+                const committed = await refreshArtifacts();
+                if (committed && current()) artifactsDirty.current = false;
             }
         });
     }
@@ -145,6 +150,7 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
             body.append('prompt', artifactPrompt.trim());
             body.append('provider', provider);
             body.append('format', artifactFormat);
+            if (artifactFilename.trim()) body.append('filename', artifactFilename.trim());
             body.append('reference_handling', referenceHandling);
             body.append('reference_controls', JSON.stringify({ preset: referencePreset, references: artifactFiles.map((f, i) => ({ name: f.name, roles: referenceWeights[i] ?? presetWeights[referencePreset] })) }));
             body.append('character_lock', String(characterLock));
@@ -157,6 +163,7 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
             for (const file of artifactFiles)
                 body.append('files', file);
             await api('/api/artifacts/jobs/', { method: 'POST', body });
+            setArtifactFilename('');
             setArtifactStatus('Queued — waiting for the generation worker.');
             activeJobs.current = true;
         }
@@ -300,6 +307,28 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
             setPreviewLoading(false);
         }
     }
+    async function renameArtifact(id: number, filename: string): Promise<boolean> {
+        const value = filename.trim();
+        if (!value || value.length > 160) return false;
+        artifactsGate.invalidate();
+        setError('');
+        try {
+            const response = await api(`/api/artifacts/${id}/`, {
+                method: 'PATCH', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({filename: value}),
+            });
+            if (response?.artifact?.id !== id || typeof response.artifact.filename !== 'string') {
+                throw new Error('Invalid rename response.');
+            }
+            artifactsGate.invalidate();
+            setArtifacts(items => items.map(a => a.id === id ? {...a, filename: response.artifact.filename} : a));
+            setNotice('Filename updated.');
+            return true;
+        } catch (e) {
+            setError(String(e));
+            return false;
+        }
+    }
     async function deleteArtifact(id: number) {
         if (!window.confirm('Delete this generated file?'))
             return;
@@ -354,5 +383,5 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
         void poll();
         return () => { disposed = true; reschedule.current = () => {}; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
     }, [api, state.tab]);
-    return { refreshCharacters, saveCharacter, deleteCharacter, refreshArtifacts, refreshGenerationJobs, removeFailedGenerationJob, removeAllFailedGenerationJobs, generateArtifact, cancelGenerationJob, validateZipProject, downloadZipReport, downloadArtifact, closePreview, openPreview, deleteArtifact };
+    return { refreshCharacters, saveCharacter, deleteCharacter, refreshArtifacts, refreshGenerationJobs, removeFailedGenerationJob, removeAllFailedGenerationJobs, generateArtifact, cancelGenerationJob, validateZipProject, downloadZipReport, downloadArtifact, closePreview, openPreview, renameArtifact, deleteArtifact };
 }

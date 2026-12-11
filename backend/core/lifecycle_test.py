@@ -1,3 +1,5 @@
+import os
+from unittest.mock import patch
 from uuid import uuid4
 from datetime import timedelta
 from django.test import TestCase
@@ -19,7 +21,7 @@ class LifecycleTests(TestCase):
         cls.owner='phase167-owner-a'; cls.other='phase167-owner-b'
         cls.ids={}
         for owner in (cls.owner,cls.other):
-            w=Workflow.objects.create(owner_sub=owner,name='PRIVATE_MARKER')
+            w=Workflow.objects.create(owner_sub=owner,name=f'Workflow for {owner}')
             v=WorkflowVersion.objects.create(workflow=w,number=1,definition={},published=True)
             r=WorkflowRun.objects.create(owner_sub=owner,version=v,request_id=uuid4(),definition={},inputs={'question':'PRIVATE_MARKER'},status='completed',finished_at=timezone.now(),events=[{'status':'step_completed','at':timezone.now().isoformat(),'secret':'PRIVATE_MARKER'}])
             g=GenerationJob.objects.create(owner_sub=owner,prompt='PRIVATE_MARKER',provider='ollama',output_format='txt',status='completed',percent=100,started_at=timezone.now(),finished_at=timezone.now())
@@ -75,6 +77,20 @@ class LifecycleTests(TestCase):
     def test_diagnostics(self):
         data=self.get('diagnostics/'); self.assertFalse(data['resource_attribution']); self.assertEqual(sum(x['sampled'] for x in data['subsystems']),6)
     def test_read_only_and_query_budget(self):
-        with self.assertNumQueries(6): self.get('activities/')
+        # Measure lifecycle retrieval independently of quota counter SQL, even
+        # when the full regression inherits the optimized runtime environment.
+        with patch.dict(os.environ, {'RAG_PHASE13_QUOTAS': '0'}):
+            with self.assertNumQueries(6): self.get('activities/')
         self.assertEqual(self.client.post(ROOT+'activities/',{},format='json').status_code,405)
         self.assertEqual(AgentRun.objects.count(),2)
+
+    def test_workflow_name_and_version_owner_scoped(self):
+        pk=self.ids[self.owner]['workflow']
+        self.assertEqual(self.get(f'activities/workflow/{pk}/')['activity']['name'], f'Workflow for {self.owner} · v1')
+        self.assertEqual(self.get('activities/', {'kind':'workflow'})['items'][0]['name'], f'Workflow for {self.owner} · v1')
+
+    def test_foreign_workflow_metadata_never_projected(self):
+        pk=self.ids[self.owner]['workflow']
+        other=WorkflowRun.objects.get(pk=self.ids[self.other]['workflow'])
+        WorkflowRun.objects.filter(pk=pk).update(version=other.version)
+        self.assertIsNone(self.get(f'activities/workflow/{pk}/')['activity']['name'])

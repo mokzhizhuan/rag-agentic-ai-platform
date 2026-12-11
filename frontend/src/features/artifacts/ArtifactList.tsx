@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import type { Workspace } from '../../hooks/useWorkspace';
 export function ArtifactList({ workspace }: {
     workspace: Workspace;
 }) {
     const { 
         artifacts, 
-        deleteArtifact, 
+        deleteArtifact,
+        renameArtifact,
         downloadArtifact, 
         downloadZipReport, 
         openPreview, 
@@ -19,19 +21,40 @@ export function ArtifactList({ workspace }: {
         zipValidating, 
         zipValidationErrors 
     } = workspace;
+    const [editing, setEditing] = useState<{id: number; filename: string} | null>(null);
+    const [saving, setSaving] = useState(false);
+    async function saveRename() {
+        if (!editing || saving || !editing.filename.trim()) return;
+        setSaving(true);
+        try {
+            if (await renameArtifact(editing.id, editing.filename)) setEditing(null);
+        } finally {
+            setSaving(false);
+        }
+    }
     return (<article>
         <h3>My generated files ({artifacts.length})</h3>
         {artifacts.length === 0 && <p className="muted">No artifacts yet.</p>}
         {artifacts.map(a => <div className="doc" key={a.id}>
           <div>
-            <strong>{a.filename}</strong>
+            {editing?.id === a.id ? <form className="artifact-rename-form" onSubmit={e => {e.preventDefault(); void saveRename();}}>
+              <label htmlFor={`rename-artifact-${a.id}`}>New filename</label>
+              <input id={`rename-artifact-${a.id}`} value={editing.filename} maxLength={160} disabled={saving}
+                onChange={e => setEditing({id: a.id, filename: e.target.value})} required autoFocus/>
+              <small className="muted">Keep the same extension; file contents and storage stay unchanged.</small>
+              <div className="action">
+                <button type="submit" disabled={saving || !editing.filename.trim()}>{saving ? 'Saving…' : 'Save name'}</button>
+                <button type="button" disabled={saving} onClick={() => setEditing(null)}>Cancel</button>
+              </div>
+            </form> : <strong className="artifact-file-title">{a.filename}</strong>}
             <p className="muted">{a.format} · {(a.byte_size / 1024).toFixed(1)} KB · {new Date(a.created_at).toLocaleString()}</p>
           </div>
           <div className="action">
             <button type="button" onClick={() => void openPreview(a)}>{previewArtifactId === a.id ? 'Hide preview' : 'Preview'}</button>
             {(a.format === 'zip' || a.filename.toLowerCase().endsWith('.zip')) && <button type="button" disabled={zipValidating !== null} onClick={() => void validateZipProject(a)}>{zipValidating === a.id ? 'Validating...' : 'Validate Project'}</button>}
+            <button type="button" disabled={saving || editing?.id === a.id} onClick={() => setEditing({id: a.id, filename: a.filename})}>Rename</button>
             <button onClick={() => void downloadArtifact(a)}>Download</button>
-            <button onClick={() => void deleteArtifact(a.id)}>Delete</button>
+            <button disabled={saving || editing?.id === a.id} onClick={() => void deleteArtifact(a.id)}>Delete</button>
           </div>
           {zipValidationErrors[a.id] && <div role="alert" style={{ flexBasis: '100%', color: '#fca5a5', overflowWrap: 'anywhere' }}>{zipValidationErrors[a.id]}</div>}
             {zipReports[a.id] && <div style={{ flexBasis: '100%', padding: 12, marginTop: 8, background: '#172334', border: '1px solid #d7e0ea', borderRadius: 8 }}>

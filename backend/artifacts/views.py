@@ -1,25 +1,43 @@
 from core.quotas import limit_inflight
 import logging
+import hashlib
 import os
 import re
 import uuid
+from collections.abc import Mapping
 from django.core.files.base import ContentFile
+from django.db import connection, transaction
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from chat.models import Conversation
-from .generator import ArtifactGenerationError, create_artifact, FORMAT_EXT
+from .generator import (ArtifactGenerationError, create_artifact, FORMAT_EXT,
+                        validate_provider_format)
 from .models import GeneratedArtifact
 from .references import ReferenceError
 from .multimodal import prepare_references
-from .generator import choose_format
+from .generator import resolve_output_format
+from .naming import FilenameError, generated_filename, validate_filename, capture_generated_title, available_filename
 from .video_builder import build_video, VideoBuildError
 from .models import CharacterProfile
 from .characters import ROLE_PROMPTS, LOCK_PROMPT
 from config.secret_manager import get_openai_api_key , is_openai_configured
 logger = logging.getLogger(__name__)
+
+def _lock_owner_filenames(owner_sub):
+    # All generation and rename writes take the same transaction-scoped lock.
+    # Acquire only after inference; no provider calls while the lock is held.
+    # PostgreSQL is the platform database. Other backends retain best-effort
+    # display-name allocation; opaque storage keys always remain independent.
+    if connection.vendor == 'postgresql':
+        key = int.from_bytes(hashlib.sha256(
+            ('artifact-filenames:' + owner_sub).encode('utf-8')).digest()[:8],
+            'big', signed=True)
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_advisory_xact_lock(%s)', [key])
+
 
 def serialize(a):
     return {'id': a.pk, 'filename': a.filename, 'format': a.format, 'byte_size': a.byte_size,
@@ -68,11 +86,17 @@ def artifacts(request):
         return Response({'detail': 'Unknown artifact format.'}, status=400)
     if provider == 'openai' and not is_openai_configured() and not (output_format in {'video','video_clip','video_reel'} and (request.FILES.getlist('files') or profile)):
         return Response({'detail': 'OpenAI API key is not configured.'}, status=400)
+    try:
+        output_format, supplied_filename = resolve_output_format(prompt.strip(), output_format, request.data.get('filename', ''))
+        validate_provider_format(provider, output_format)
+    except (FilenameError, ArtifactGenerationError) as exc:
+        return Response({'detail': str(exc)}, status=400)
     conversation = None
     if cid not in (None, ''):
         if isinstance(cid, bool) or not str(cid).isdecimal():
             return Response({'detail': 'Invalid conversation_id.'}, status=400)
         conversation = get_object_or_404(Conversation, pk=int(cid), owner_sub=owner_sub)
+    captured_title = []
     try:
         if output_format in {'video', 'video_clip', 'video_reel'}:
             video_mode = 'video_reel' if output_format == 'video' else output_format
@@ -100,7 +124,7 @@ def artifacts(request):
                 stills = [generated_still]
             fmt, binary = 'video', build_video(stills, video_mode, duration)
         else:
-            effective_format = choose_format(prompt.strip(), output_format)
+            effective_format = output_format
             uploads = request.FILES.getlist('files')
             if profile and len(uploads)>2:
                 return Response({'detail':'Saved character anchor plus a maximum of two other references are allowed.'},status=400)
@@ -115,7 +139,10 @@ def artifacts(request):
                     image_references=[(profile.name,anchor_bytes)] + image_references[:2]
                 else:
                     generation_prompt += '\nSaved character profile: '+profile.name+' ('+profile.description+'). Image anchor cannot be interpreted by a text-only generator.'
-            fmt, binary = create_artifact(generation_prompt, provider, effective_format, image_references=image_references)
+            with capture_generated_title(enabled=not bool(supplied_filename)) as captured_title:
+                fmt, binary = create_artifact(
+                    generation_prompt, provider, effective_format, image_references=image_references,
+                    constraint_prompt=prompt.strip())
     except VideoBuildError as exc:
         return Response({'detail': str(exc)}, status=422)
     except ReferenceError as exc:
@@ -127,16 +154,48 @@ def artifacts(request):
         return Response({'detail': 'Generation failed. See backend logs for details.'}, status=503)
     if len(binary) > 15 * 1024 * 1024:
         return Response({'detail': 'Generated file exceeds the 15 MiB limit.'}, status=422)
-    filename = f'generated-{uuid.uuid4().hex[:10]}.{"mp4" if fmt=="video" else FORMAT_EXT[fmt]}'
-    item = GeneratedArtifact(owner_sub=owner_sub, conversation=conversation, prompt=prompt.strip(),
-                             filename=filename, format=fmt, provider=provider, byte_size=len(binary))
-    item.content.save(filename, ContentFile(binary), save=True)
+    extension = 'mp4' if fmt == 'video' else FORMAT_EXT[fmt]
+    storage_name = f'generated-{uuid.uuid4().hex}.{extension}'
+    try:
+        filename = generated_filename(prompt.strip(), extension, supplied=supplied_filename, binary=binary,
+                                      title=captured_title[0] if captured_title else '')
+    except FilenameError as exc:
+        return Response({'detail': str(exc)}, status=422)
+    # Allocate a readable owner-local name and save under an opaque key.
+    with transaction.atomic():
+        _lock_owner_filenames(owner_sub)
+        owned = GeneratedArtifact.objects.filter(owner_sub=owner_sub)
+        try:
+            filename = available_filename(filename, lambda name: owned.filter(filename__iexact=name).exists())
+        except FilenameError as exc:
+            return Response({'detail': str(exc)}, status=409)
+        item = GeneratedArtifact(owner_sub=owner_sub, conversation=conversation, prompt=prompt.strip(),
+                                 filename=filename, format=fmt, provider=provider, byte_size=len(binary))
+        item.content.save(storage_name, ContentFile(binary), save=True)
     return Response({'artifact': serialize(item)}, status=201)
 
-@api_view(['GET', 'DELETE'])
+@api_view(['GET', 'PATCH', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def artifact_detail(request, pk):
     a = get_object_or_404(GeneratedArtifact, pk=pk, owner_sub=request.user.sub)
+    if request.method == 'PATCH':
+        if not isinstance(request.data, Mapping) or set(request.data.keys()) != {'filename'}:
+            return Response({'detail': 'Only filename may be changed.'}, status=400)
+        extension = 'mp4' if a.format == 'video' else FORMAT_EXT.get(a.format)
+        if extension is None:
+            return Response({'detail': 'This legacy format cannot be renamed.'}, status=400)
+        try:
+            filename = validate_filename(request.data['filename'], extension)
+        except FilenameError as exc:
+            return Response({'detail': str(exc)}, status=400)
+        with transaction.atomic():
+            _lock_owner_filenames(request.user.sub)
+            if GeneratedArtifact.objects.filter(owner_sub=request.user.sub, filename__iexact=filename).exclude(pk=a.pk).exists():
+                return Response({'detail': 'An artifact with that filename already exists.'}, status=409)
+            if not GeneratedArtifact.objects.filter(pk=a.pk, owner_sub=request.user.sub).update(filename=filename):
+                return Response({'detail': 'Artifact no longer exists.'}, status=404)
+        a.filename = filename
+        return Response({'artifact': serialize(a)})
     if request.method == 'DELETE':
         a.content.delete(save=False)
         a.delete()

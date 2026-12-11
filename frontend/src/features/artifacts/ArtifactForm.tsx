@@ -7,7 +7,9 @@ export function ArtifactForm({ workspace }: {
 }) {
     const { 
         artifactBusy, 
-        artifactFormat, 
+        artifactFormat,
+        artifactFilename,
+        setArtifactFilename,
         artifactPrompt, 
         artifactStatus, 
         generateArtifact, 
@@ -26,9 +28,16 @@ export function ArtifactForm({ workspace }: {
               <option value="openai">OpenAI</option>
             </select>
           </label>
-          <label>File format <select value={artifactFormat} disabled={artifactBusy} onChange={e => setArtifactFormat(e.target.value)}>{[{ v: 'auto', t: 'Auto select' }, { v: 'python', t: 'Python .py' }, { v: 'typescript', t: 'React/TSX' }, { v: 'javascript', t: 'JavaScript' }, { v: 'html', t: 'HTML' }, { v: 'css', t: 'CSS' }, { v: 'sql', t: 'SQL' }, { v: 'json', t: 'JSON' }, { v: 'yaml', t: 'YAML' }, { v: 'markdown', t: 'Markdown' }, { v: 'excel', t: 'Excel .xlsx' }, { v: 'csv', t: 'CSV' }, { v: 'word', t: 'Word .docx' }, { v: 'pdf', t: 'PDF' }, { v: 'powerpoint', t: 'PowerPoint' }, { v: 'zip', t: 'ZIP Project .zip' }, { v: 'image', t: 'Image .png' }, { v: 'video_clip', t: 'Motion Clip .mp4' }, { v: 'video_reel', t: 'Auto Reel .mp4' }].map(x => <option key={x.v} value={x.v}>{x.t}</option>)}</select>
+          <label>File format <select value={artifactFormat} disabled={artifactBusy} onChange={e => setArtifactFormat(e.target.value)}>{[{ v: 'auto', t: 'Auto select' }, { v: 'python', t: 'Python .py' }, { v: 'typescript', t: 'React/TSX' }, { v: 'javascript', t: 'JavaScript' }, { v: 'html', t: 'HTML' }, { v: 'css', t: 'CSS' }, { v: 'sql', t: 'SQL' }, { v: 'json', t: 'JSON' }, { v: 'yaml', t: 'YAML' }, { v: 'markdown', t: 'Markdown' }, { v: 'text', t: 'Plain Text .txt' }, { v: 'excel', t: 'Excel .xlsx' }, { v: 'csv', t: 'CSV' }, { v: 'word', t: 'Word .docx' }, { v: 'pdf', t: 'PDF' }, { v: 'powerpoint', t: 'PowerPoint' }, { v: 'zip', t: 'ZIP Project .zip' }, { v: 'image', t: 'Image .png' }, { v: 'video_clip', t: 'Motion Clip .mp4' }, { v: 'video_reel', t: 'Auto Reel .mp4' }].map(x => <option key={x.v} value={x.v}>{x.t}</option>)}</select>
           </label>
         </div>
+          <div className="artifact-name-field">
+            <label htmlFor="artifact-filename">Filename (optional)</label>
+            <input id="artifact-filename" value={artifactFilename} maxLength={160}
+              disabled={artifactBusy} onChange={e => setArtifactFilename(e.target.value)}
+              aria-describedby="artifact-filename-help" placeholder="project-cedar-report.txt"/>
+            <small id="artifact-filename-help">Leave blank for a descriptive name. Auto select uses the filename extension when supplied; otherwise the extension must match the selected format.</small>
+          </div>
           {(artifactFormat === 'video_clip' || artifactFormat === 'video_reel') && <div style={{ marginTop: 12, padding: 10, background: '#172334', borderRadius: 8 }}>
             <label>Duration <select value={(artifactFormat === 'video_clip' ? ['5', '8', '10', '15'] : ['30', '60']).includes(videoDuration) ? videoDuration : (artifactFormat === 'video_clip' ? '8' : '30')} onChange={e => setVideoDuration(e.target.value)}>{(artifactFormat === 'video_clip' ? ['5', '8', '10', '15'] : ['30', '60']).map(n => <option key={n} value={n}>{n} seconds</option>)}</select>
           </label>

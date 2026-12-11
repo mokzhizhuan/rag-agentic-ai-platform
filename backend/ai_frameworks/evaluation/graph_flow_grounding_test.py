@@ -36,6 +36,13 @@ class GraphFlowGroundingTests(SimpleTestCase):
         self.assertIsNone(result['metrics']['first_token_ms'])
         self.assertIn(self.text, stream.call_args.kwargs['system_override'])
 
+    def test_graph_model_abstention_recovers_explicit_sentence(self):
+        result, stream = self.graph(self.question, ABSTENTION)
+        self.assertEqual(result['answer'], self.text+' [1]')
+        self.assertEqual(result['grounding_status'], 'extractive_fallback')
+        self.assertTrue(result['generation_performed'])
+        stream.assert_called_once()
+
     def test_graph_early_abstention(self):
         result, stream = self.graph('What is the office address?', 'unused')
         self.assertEqual(result['answer'], ABSTENTION)
@@ -79,3 +86,17 @@ class GraphFlowGroundingTests(SimpleTestCase):
     def test_flow_scope_required(self):
         with self.assertRaises(ValueError):
             answer_with_langflow(self.question,'owner-a',grounded=True)
+
+
+    def test_graph_flattened_ingestion_fixture_recovers(self):
+        self.question = 'Which authentication service does Project Cedar use?'
+        self.text = ('Project Cedar is a synthetic integration testing project. '
+                     'Authentication Service: Keycloak Database: PostgreSQL Equipment Unit Price: SGD 125')
+        self.passage['text'] = self.text
+        self.registry = build_registry(compress_passages(self.question, [dict(
+            self.passage, chunk_id=31, chunk_metadata={})]))
+        result, stream = self.graph(self.question, ABSTENTION)
+        self.assertIn('Authentication Service: Keycloak', result['answer'])
+        self.assertEqual(result['grounding_status'], 'extractive_fallback')
+        self.assertTrue(result['generation_performed'])
+        stream.assert_called_once()

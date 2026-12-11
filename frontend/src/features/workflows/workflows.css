@@ -115,3 +115,10 @@ main.rag-shell .workflow-studio button {
   main.rag-shell > section.workflow-studio { padding: 14px 12px; }
   main.rag-shell .workflow-studio article { padding: 16px; }
 }
+
+/* Phase 16.11Q: compact schema controls and readable integrity metadata. */
+.workflow-studio fieldset {min-width:0;border:1px solid var(--rag-border);border-radius:8px;padding:12px;display:grid;gap:10px;}
+.workflow-studio .workflow-tool,.workflow-studio .workflow-export {display:grid;gap:8px;padding:12px;border:1px solid var(--rag-border);border-radius:8px;background:var(--rag-panel);overflow-wrap:anywhere;}
+main.rag-shell .workflow-studio label.workflow-check {display:flex;align-items:center;gap:8px;}
+main.rag-shell .workflow-studio input[type=checkbox] {width:18px;min-height:18px;accent-color:#67e8f9;}
+.workflow-studio .workflow-export code {color:var(--rag-text);overflow-wrap:anywhere;}

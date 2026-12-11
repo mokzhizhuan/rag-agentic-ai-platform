@@ -5,7 +5,7 @@ from types import MappingProxyType
 from uuid import UUID
 import re
 from django.apps import apps
-from django.db.models import Count
+from django.db.models import Case, CharField, Count, F, IntegerField, Value, When
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -28,7 +28,7 @@ COMMON = ('pk','status','created_at')
 RUN = COMMON + ('updated_at','finished_at','cancel_requested','error_code')
 RUN_MAP = tuple((s,s) for s in ('queued','running','awaiting_approval','completed','failed','cancelled','interrupted'))
 REGISTRY = MappingProxyType({
-    'workflow': Adapter('enterprise_workflows.WorkflowRun','owner_sub',RUN_MAP,RUN+('cursor',)),
+    'workflow': Adapter('enterprise_workflows.WorkflowRun','owner_sub',RUN_MAP,RUN+('cursor','activity_name','activity_version')),
     'generation': Adapter('artifacts.GenerationJob','owner_sub',tuple((s,s) for s in ('queued','running','completed','failed','cancelled')),COMMON+('started_at','finished_at','cancel_requested','percent')),
     'agent': Adapter('chat.AgentRun','owner_sub',RUN_MAP,RUN),
     'quality': Adapter('evaluation.QualityJob','owner_sub',RUN_MAP,RUN+('cursor',)),
@@ -56,7 +56,20 @@ def owner_query(kind, owner):
     if type(owner) is not str or not owner or owner != owner.strip() or len(owner)>120:
         raise InvalidQuery('Invalid identity.')
     spec = REGISTRY[kind]
-    return apps.get_model(spec.model).objects.filter(**{spec.owner:owner})
+    q = apps.get_model(spec.model).objects.filter(**{spec.owner:owner})
+    if kind == 'workflow':
+        # Only reveal the owner-authored name/version of a same-owner related
+        # workflow. A corrupted cross-owner relation must not expose metadata.
+        # Join in the existing query rather than polling or querying per row.
+        q = q.annotate(
+            activity_name=Case(
+                When(version__workflow__owner_sub=F('owner_sub'), then=F('version__workflow__name')),
+                default=Value(''), output_field=CharField(max_length=100)),
+            activity_version=Case(
+                When(version__workflow__owner_sub=F('owner_sub'), then=F('version__number')),
+                default=Value(None), output_field=IntegerField()),
+        )
+    return q
 
 
 def parse_time(value):
@@ -113,7 +126,13 @@ def projection(kind,row,now):
     code=SAFE_ERRORS.get(row.get('error_code'))
     if code is None and state=='failed': code='execution_failed'
     if code is None and state=='interrupted': code='interrupted'
-    return dict(kind=kind,id=str(row['pk']),status=state,created_at=iso(created),started_at=iso(started),
+    name = None
+    if kind == 'workflow' and isinstance(row.get('activity_name'), str):
+        clean = ''.join(c for c in row['activity_name'][:100] if c.isprintable()).strip()
+        version = row.get('activity_version')
+        if clean and type(version) is int and version > 0:
+            name = f'{clean} · v{version}'
+    return dict(kind=kind,id=str(row['pk']),name=name,status=state,created_at=iso(created),started_at=iso(started),
                 updated_at=iso(row.get('updated_at')),finished_at=iso(finished),
                 elapsed_ms=duration(created,finished),execution_ms=duration(started,finished),queue_ms=duration(created,started),
                 age_ms=duration(created,now) if state in ACTIVE else None,

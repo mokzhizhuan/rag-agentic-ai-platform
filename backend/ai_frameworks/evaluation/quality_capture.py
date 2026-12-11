@@ -50,7 +50,7 @@ def configuration(engines, semantic):
         metric_profile=SEMANTIC_PROFILE if semantic else None, judge_model=JUDGE_MODEL if semantic else None,
         judge_embedding=EMBEDDING_MODEL if semantic else None,
         ragas_version=importlib.metadata.version('ragas') if semantic else None,
-        langflow=None, prompt_profile='phase15-per-engine-v3', engine_prompt_profiles=profiles(engines),
+        langflow=None, prompt_profile='phase15-per-engine-v5', engine_prompt_profiles=profiles(engines),
         question_intent_policy=QUESTION_INTENT_POLICY)
     if 'langflow' in engines:
         if not is_langflow_benchmark_enabled():

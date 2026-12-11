@@ -85,7 +85,7 @@ def main():
         raise common.ReleaseError('Checkout does not match hosted run SHA.')
     prepare(project)
     plan = phase13_plan.load(public=True)
-    plan['frontend_groups'].extend([phase13_plan.PHASE169_FRONTEND, phase13_plan.PHASE1610_FRONTEND])
+    plan['frontend_groups'].extend([phase13_plan.PHASE169_FRONTEND, phase13_plan.PHASE1610_FRONTEND, phase13_plan.PHASE1611Q_FRONTEND])
     backend, front = plan['backend'], regression.FRONT
     rows = []
     failed = False
@@ -164,6 +164,9 @@ def main():
                 'core.quality_provenance_test.QualityProvenanceTests',
                 'core.quality_provenance_test.QualityProvenanceExportTests',
                 '--verbosity','1'],'python')
+            db_guard()
+            suite('phase16-cross-surface',backend+['manage.py','test','core.phase1611_integration_test','--verbosity','1'],'python')
+            suite('phase16-document-completion',backend+['manage.py','test','artifacts.phase1611m_test','--verbosity','1'],'python')
             db_guard()
             suite('django-check',backend+['manage.py','check'],timeout=120)
             suite('migration-check',backend+['manage.py','makemigrations','--check','--dry-run'],timeout=120)

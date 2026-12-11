@@ -6,7 +6,11 @@ from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from .generator import FORMAT_EXT
+from .generator import (FORMAT_EXT, resolve_output_format, ArtifactGenerationError,
+                        validate_provider_format)
+from .naming import FilenameError, prompt_title, requested_filename, display_title
+from django.db.models import OuterRef, Subquery
+from .models import GeneratedArtifact
 # Phase 7.7 queued generation (separate worker; existing synchronous API kept intact)
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -14,9 +18,22 @@ from .jobs import GenerationJob, GenerationJobInput
 from core.quotas import check_generation
 from enterprise_workflows.artifact_execution import public_jobs
 
+def _with_artifact_name(jobs):
+    # Artifact IDs are plain integers, not foreign keys. Match BOTH ID and owner.
+    # A correlated scalar subquery avoids per-job reads and outer-join locks.
+    return jobs.annotate(completed_filename=Subquery(GeneratedArtifact.objects.filter(
+        pk=OuterRef('artifact_id'), owner_sub=OuterRef('owner_sub')
+    ).order_by().values('filename')[:1]))
+
+
 def _job_record(job):
-    return {'id': job.id, 'status': job.status, 'stage': job.stage,
-            'percent': job.percent if job.status in ('queued','completed','failed','cancelled') else None,
+    params = getattr(job, 'parameters', {}) or {}
+    prompt = getattr(job, 'prompt', '')
+    filename = params.get('filename') if isinstance(params, dict) else None
+    completed = getattr(job, 'completed_filename', None) if job.status == 'completed' else None
+    title = completed or (filename if isinstance(filename, str) and filename else None) or requested_filename(prompt) or display_title(prompt_title(prompt))
+    return {'id': job.id, 'title': title, 'status': job.status, 'stage': job.stage,
+            'percent': max(0, min(100 if job.status == 'completed' else 99, job.percent)),
             'artifact_id': job.artifact_id, 'error': job.error,
             'cancel_requested': job.cancel_requested,
             'created_at': job.created_at.isoformat(),
@@ -29,17 +46,22 @@ def generation_jobs(request):
     owner = request.user.sub
     if request.method == 'GET':
         jobs = public_jobs(GenerationJob.objects.filter(owner_sub=owner))
-        return Response({'jobs': [_job_record(x) for x in jobs[:30]],
+        return Response({'jobs': [_job_record(x) for x in _with_artifact_name(jobs)[:30]],
                          'has_active_jobs': jobs.filter(status__in=('queued', 'running')).exists()})
     prompt = str(request.data.get('prompt','')).strip()
     provider = request.data.get('provider','')
     output_format = request.data.get('format','auto')
-    if not 5 <= len(prompt) <= 2500 or provider not in ('openai','ollama') or output_format not in set(FORMAT_EXT)|{'auto','video','video_clip','video_reel'}:
+    if not 5 <= len(prompt) <= 2500 or provider not in ('openai','ollama') or not isinstance(output_format, str) or output_format not in set(FORMAT_EXT)|{'auto','video','video_clip','video_reel'}:
         return Response({'detail':'Invalid prompt, provider or format.'},status=400)
     uploaded = request.FILES.getlist('files')
     if len(uploaded)>3 or any(f.size>20*1024*1024 for f in uploaded) or sum(f.size for f in uploaded)>45*1024*1024:
         return Response({'detail':'Attachments exceed the 3-file / 20 MiB each / 45 MiB total limit.'},status=413)
-    params = {}
+    try:
+        output_format, filename = resolve_output_format(prompt, output_format, request.data.get('filename', ''))
+        validate_provider_format(provider, output_format)
+    except (FilenameError, ArtifactGenerationError) as exc:
+        return Response({'detail': str(exc)}, status=400)
+    params = {'filename': filename} if filename else {}
     for field in ('reference_handling','reference_controls','character_lock','character_id','duration','conversation_id'):
         value = request.data.get(field)
         if value is not None:
@@ -63,7 +85,7 @@ def generation_job_detail(request, pk):
 
     if request.method == 'GET':
         job = get_object_or_404(
-            public_jobs(GenerationJob.objects.all()),
+            _with_artifact_name(public_jobs(GenerationJob.objects.all())),
             pk=pk,
             owner_sub=owner,
         )
@@ -75,7 +97,7 @@ def generation_job_detail(request, pk):
     with transaction.atomic():
         # Lock the same database row used by the worker.
         job = get_object_or_404(
-            public_jobs(GenerationJob.objects.select_for_update()),
+            _with_artifact_name(public_jobs(GenerationJob.objects.select_for_update())),
             pk=pk,
             owner_sub=owner,
         )

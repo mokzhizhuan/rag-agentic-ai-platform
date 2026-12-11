@@ -9,7 +9,14 @@ _sink: ContextVar[Optional[Callable[[str, int], None]]] = ContextVar('artifact_p
 
 
 def bind_progress(callback):
-    return _sink.set(callback)
+    last = 0
+
+    def monotonic(stage, percent):
+        nonlocal last
+        last = max(last, percent)
+        callback(stage, last)
+
+    return _sink.set(monotonic)
 
 
 def reset_progress(token):
@@ -19,4 +26,4 @@ def reset_progress(token):
 def report_progress(stage: str, percent: int):
     callback = _sink.get()
     if callback is not None:
-        callback(str(stage)[:240], max(0, min(99, int(percent))))
+        callback(str(stage)[:140], max(0, min(99, int(percent))))

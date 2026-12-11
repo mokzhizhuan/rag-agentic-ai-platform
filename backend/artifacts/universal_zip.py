@@ -356,4 +356,6 @@ def generate_universal_zip(prompt: str, provider: str, progress: Callable[[str,i
     status('Packaging ZIP and checking integrity',96)
     blob=package_zip(generated,manifest)
     status('ZIP project complete',100)
+    from .naming import record_generated_title
+    record_generated_title(plan['name'])
     return blob

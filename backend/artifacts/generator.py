@@ -6,8 +6,10 @@ import re
 from pathlib import Path
 
 from chat.providers import stream_generate
-from .longform import generate_long_code, generate_report_sections, LongformError
+from .longform import (generate_long_code, generate_report_sections, LongformError,
+                       generate_short_report, is_short_report, _requested_section_count, report_word_limit)
 from .progress import report_progress  # PHASE77_SECTION_PROGRESS_V1
+from .naming import record_generated_title
 from config.secret_manager import get_openai_api_key , is_openai_configured
 FORMAT_EXT = {
     'zip': 'zip',
@@ -29,28 +31,109 @@ def choose_format(prompt, requested):
         if requested not in FORMAT_EXT:
             raise ArtifactGenerationError('Unsupported output format.')
         return requested
-    q = prompt.lower()
-    for keywords, fmt in [
-        (('image', 'illustration', 'poster', 'picture'), 'image'),
-        (('video', 'animation', 'mp4'), 'video'),
-        (('powerpoint', 'slides', 'presentation', 'slide deck'), 'powerpoint'),
-        (('spreadsheet', 'excel', 'workbook', 'tracker', 'budget'), 'excel'),
-        (('pdf', 'printable report'), 'pdf'),
-        (('word document', 'docx', 'proposal', 'specification'), 'word'),
-        (('csv', 'comma separated'), 'csv'),
-        (('react', 'tsx', 'typescript component'), 'typescript'),
-        (('python', 'django', '.py'), 'python'),
-        (('javascript', '.js'), 'javascript'),
-        (('html', 'webpage', 'website'), 'html'),
-        (('sql', 'database query'), 'sql'),
-        (('json',), 'json'),
-        (('yaml', 'yml'), 'yaml'),
+    from .naming import requested_filename
+    explicit = requested_filename(prompt)
+    if explicit:
+        ext = explicit.rsplit('.', 1)[-1].lower()
+        if ext == 'mp4':
+            raise ArtifactGenerationError('Select Motion Clip or Auto Reel for video generation.')
+        return next(fmt for fmt, suffix in FORMAT_EXT.items() if suffix == ext)
+    # Read only the initial output directive, not the technical subject or
+    # supplied reference data. Whole words prevent PostgreSQL -> SQL.
+    first = prompt.lower().splitlines()[0][:500] if prompt else ''
+    first = re.split(r'[.!?;]\s+', first, maxsplit=1)[0]
+    first = re.sub(r'\b(?:not|rather than|instead of)\s+[^,;]+', '', first)
+    q = re.split(r'\b(?:about|explaining|regarding|discussing|describing|using|that|which|including|containing)\b|[;:]\s', first, maxsplit=1)[0]
+    suffixes = '|'.join(FORMAT_EXT.values()) + '|mp4'
+    # An output suffix in the directive or a later explicit "as .ext" wins.
+    extensions = re.findall(r'(?<![\w.])\.(' + suffixes + r')\b', q)
+    if not extensions:
+        extensions = re.findall(r'\b(?:as|in|format|extension|output)\s*[:=]?\s*(?:a[n]?\s+)?\.(' + suffixes + r')\b', first)
+    if extensions:
+        if extensions[0] == 'mp4':
+            raise ArtifactGenerationError('Select Motion Clip or Auto Reel for video generation.')
+        return next(fmt for fmt, suffix in FORMAT_EXT.items() if suffix == extensions[0])
+    # Explicit output-language phrases can follow the topic, e.g. "as a PDF".
+    named_formats = {'plain text':'text', 'text':'text', 'txt':'text', 'markdown':'markdown',
+                     'pdf':'pdf', 'word':'word', 'word document':'word', 'docx':'word',
+                     'excel':'excel', 'xlsx':'excel', 'csv':'csv', 'powerpoint':'powerpoint',
+                     'pptx':'powerpoint', 'json':'json', 'yaml':'yaml', 'zip':'zip',
+                     'python':'python', 'javascript':'javascript', 'typescript':'typescript',
+                     'html':'html', 'css':'css', 'sql':'sql'}
+    explicit_formats = '|'.join(sorted(named_formats, key=len, reverse=True))
+    for explicit_output in re.finditer(r'\b(?:as|in|output format|file format|format)\s*[:=]?\s*(?:a[n]?\s+)?(' + explicit_formats + r')\b', first):
+        language = named_formats[explicit_output.group(1)]
+        subject_language = (language in {'python','javascript','typescript','html','css','sql'}
+                            and explicit_output.start() >= len(q)
+                            and explicit_output.group(0).startswith('in ')
+                            and re.search(r'\b(?:report|document|summary|overview|guide|explanation)\b', q))
+        if not subject_language:
+            return language
+    code_deliverables = (
+        (r'\bpython\s+(?:(?:source|code)\s+)?(?:script|program|module|application|app|component|function|file|code)\b', 'python'),
+        (r'\bjavascript\s+(?:script|program|module|application|app|file)\b', 'javascript'),
+        (r'\btypescript\s+(?:component|script|program|module|application|app|file)\b', 'typescript'),
+        (r'\breact\s+(?:component|application|app)\b', 'typescript'),
+        (r'\b(html|css|sql)\s+(?:file|document|source)\b', None),
+        (r'\b(?:script|program|module|application|app|component)\s+(?:written|implemented|coded)\s+in\s+(python|javascript|typescript|react)\b', None),
+    )
+    for pattern, fmt in code_deliverables:
+        match = re.search(pattern, q)
+        if match:
+            if fmt:
+                return fmt
+            language = match.group(1)
+            return {'react': 'typescript'}.get(language, language)
+    for pattern, fmt in [
+        (r'\b(?:plain[- ]text|text file|txt)\b', 'text'),
+        (r'\bmarkdown\b', 'markdown'),
+        (r'\b(?:pdf|printable report)\b', 'pdf'),
+        (r'\b(?:word document|docx|proposal|specification)\b', 'word'),
+        (r'\b(?:powerpoint|slides|presentation|slide deck)\b', 'powerpoint'),
+        (r'\b(?:spreadsheet|excel|workbook|tracker|budget spreadsheet)\b', 'excel'),
+        (r'\b(?:csv|comma separated)\b', 'csv'),
+        (r'\b(?:zip|project archive)\b', 'zip'),
+        (r'\b(?:technical report|report|document|summary|overview|guide|explanation)\b', 'markdown'),
+        (r'\b(?:image|illustration|poster|picture)\b', 'image'),
+        (r'\b(?:video|animation|mp4)\b', 'video'),
+        (r'\b(?:react|tsx|typescript component)\b', 'typescript'),
+        (r'\b(?:python|django)\b', 'python'),
+        (r'\bjavascript\b', 'javascript'),
+        (r'\b(?:html|webpage|website)\b', 'html'),
+        (r'\bcss\b', 'css'),
+        (r'\b(?:sql|database query)\b', 'sql'),
+        (r'\bjson\b', 'json'),
+        (r'\b(?:yaml|yml)\b', 'yaml'),
     ]:
-        if any(k in q for k in keywords):
+        if re.search(pattern, q):
             if fmt == 'video':
-                raise ArtifactGenerationError('Video generation requires a separate video provider and is not enabled yet.')
+                raise ArtifactGenerationError('Select Motion Clip or Auto Reel for video generation.')
             return fmt
     return 'markdown'
+
+
+def resolve_output_format(prompt, requested, filename=''):
+    """Resolve and validate a user-specified name before any inference."""
+    from .naming import validate_filename, FilenameError
+    video_modes = {'video', 'video_clip', 'video_reel'}
+    if filename != '':
+        filename = validate_filename(filename)
+        if requested == 'auto' and '.' in filename:
+            ext = filename.rsplit('.', 1)[-1].lower()
+            if ext == 'mp4':
+                raise FilenameError('Select Motion Clip or Auto Reel for an MP4 file.')
+            requested = next((fmt for fmt, suffix in FORMAT_EXT.items() if suffix == ext), '')
+            if not requested:
+                raise FilenameError('Unsupported filename extension.')
+    fmt = requested if requested in video_modes else choose_format(prompt, requested)
+    if filename:
+        filename = validate_filename(filename, 'mp4' if fmt in video_modes else FORMAT_EXT[fmt])
+    return fmt, filename
+
+
+def validate_provider_format(provider, fmt):
+    if fmt == 'image' and provider != 'openai':
+        raise ArtifactGenerationError('Image generation and editing require the OpenAI provider.')
 
 
 def _model_text(prompt, provider, instruction, *, max_chars=38000):
@@ -110,39 +193,51 @@ def _table_data(columns, rows):
     return columns, [[str(x)[:2000] if x is not None else '' for x in row] + [''] * max(0, len(columns) - len(row)) for row in rows]
 
 
-def create_artifact(prompt, provider, requested, image_references=None):
+def create_artifact(prompt, provider, requested, image_references=None, *, constraint_prompt=None):
     """Return (output format, bytes). No model-produced filesystem paths or code execution."""
+    constraints = prompt if constraint_prompt is None else constraint_prompt
     fmt = choose_format(prompt, requested)
+    validate_provider_format(provider, fmt)
+    try:
+        short_document = fmt in ('markdown', 'text', 'word', 'pdf') and is_short_report(constraints)
+    except LongformError as exc:
+        raise ArtifactGenerationError(str(exc)) from exc
+    if fmt in ('markdown', 'text') and short_document:
+        try:
+            data = generate_short_report(prompt, provider, constraint_prompt=constraints).encode('utf-8')
+            report_progress('File generated — saving artifact', 97)
+            return fmt, data
+        except LongformError as exc:
+            raise ArtifactGenerationError(str(exc)) from exc
+    if fmt == 'text' and (_requested_section_count(constraints) is not None or re.search(r'\b(?:report|technical overview)\b', constraints, re.I)):
+        try:
+            title, sections = generate_report_sections(prompt, provider, max_sections=12,
+                                                       constraint_prompt=constraints)
+        except LongformError as exc:
+            raise ArtifactGenerationError(str(exc)) from exc
+        record_generated_title(title)
+        data = ('\n\n'.join([title] + [s['heading']+'\n'+s['body'] for s in sections])+'\n').encode('utf-8')
+        report_progress('File generated — saving artifact', 97)
+        return fmt, data
     if fmt == 'markdown':
         try:
             title, sections = generate_report_sections(
                 prompt,
                 provider,
                 max_sections=12,
+                constraint_prompt=constraints,
             )
         except LongformError as exc:
             raise ArtifactGenerationError(str(exc)) from exc
 
-        lines = [f"# {title}", ""]
-
-        for section in sections:
-            heading = str(section.get("heading", "Section")).strip()
-            body = str(section.get("body", "")).strip()
-
-            # Avoid repeated Markdown heading markers.
-            heading = re.sub(r"^#{1,6}\s+", "", heading)
-
-            lines.extend([
-                f"## {heading}",
-                "",
-                body,
-                "",
-            ])
-
-        content = "\n".join(lines).strip() + "\n"
-        from .document_quality import markdown_document, normalize_sections
-        title, sections = normalize_sections(title, sections)
-        return fmt, markdown_document(title, sections)
+        from .document_quality import DocumentQualityError, markdown_document
+        try:
+            data = markdown_document(title, sections, allow_compact=report_word_limit(constraints) is not None)
+            record_generated_title(title)
+        except DocumentQualityError as exc:
+            raise ArtifactGenerationError(str(exc)) from exc
+        report_progress("File generated — saving artifact", 97)
+        return fmt, data
     if fmt == 'image':
         return fmt, _image_edit(prompt, image_references) if image_references else _image(prompt)
     if fmt in ('typescript', 'javascript'):
@@ -189,12 +284,20 @@ def create_artifact(prompt, provider, requested, image_references=None):
         return fmt, output.encode('utf-8')
     if fmt in ('word', 'pdf'):
         try:
-            title, sections = generate_report_sections(prompt, provider, require_table=(fmt == 'pdf'))
+            from .pdf_table_requirements import table_requested
+            if short_document and not table_requested(constraints):
+                text = generate_short_report(
+                    prompt, provider, constraint_prompt=constraints, reserved_words=3).strip()
+                title, sections = 'Requested report', [{'heading': 'Summary', 'body': text}]
+            else:
+                title, sections = generate_report_sections(
+                    prompt, provider, require_table=(fmt == 'pdf'), constraint_prompt=constraints)
         except LongformError as exc:
             raise ArtifactGenerationError(str(exc)) from exc
         columns, rows, slides = [], [], []
     else:
         title, sections, columns, rows, slides = _structured(prompt, provider, fmt)
+    record_generated_title(title)
     buf = io.BytesIO()
     if fmt in ('excel', 'csv'):
         cols, data = _table_data(columns, rows)
@@ -237,10 +340,12 @@ def create_artifact(prompt, provider, requested, image_references=None):
     elif fmt == 'word':
         # PHASE7_7_DOCUMENT_QUALITY_START
         from .document_quality import render_word
-        buf.write(render_word(title, sections))
+        buf.write(render_word(title, sections, allow_compact=short_document or report_word_limit(constraints) is not None,
+                              allow_single_word=short_document))
     elif fmt == 'pdf':
         from .document_quality import render_pdf
-        buf.write(render_pdf(title, sections))
+        buf.write(render_pdf(title, sections, allow_compact=short_document or report_word_limit(constraints) is not None,
+                             allow_single_word=short_document))
         # PHASE7_7_DOCUMENT_QUALITY_END
     elif fmt == 'powerpoint':
         from pptx import Presentation
