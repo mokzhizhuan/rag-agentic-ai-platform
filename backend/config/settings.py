@@ -5,6 +5,10 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 # Explicit local debugging opt-in; never expose debug pages by default.
 DEBUG = os.getenv('DJANGO_DEBUG', '0') == '1'
 ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost').split(',')
+if os.getenv('DJANGO_TRUST_HTTPS_PROXY') == '1':
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 INSTALLED_APPS = [
     'django.contrib.auth',

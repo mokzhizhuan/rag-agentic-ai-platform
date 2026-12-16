@@ -1,6 +1,11 @@
-# RAG Knowledge AI — Agentic AI Platform
+# RAG Workspace and Cedar Workspace
 
-A local-development, full-stack research and learning platform built with React, TypeScript, Django REST Framework, Keycloak, PostgreSQL/pgvector, Docker Compose and Ollama. Optional OpenAI generation/embeddings and opt-in metadata export to LangSmith/Langfuse are supported where applicable. **Not a production deployment.**
+One application built with React, TypeScript, Django REST Framework, Keycloak, PostgreSQL/pgvector, Docker Compose and Ollama.
+
+| Edition | Deployment |
+| --- | --- |
+| RAG Workspace | Self-hosted on company infrastructure using `compose.self-hosted.yml` or the existing local startup runner. |
+| Cedar Workspace | Cloud staging on a Linux VM. See the [deployment guide](docs/operations/CLOUD-DEPLOYMENT.md). |
 
 ## Features
 
