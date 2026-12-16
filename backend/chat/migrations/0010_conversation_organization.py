@@ -3,7 +3,7 @@ import django.db.models.deletion
 
 
 class Migration(migrations.Migration):
-    dependencies = [('chat', '0009_phase13_indexes')]
+    dependencies = [('chat', '0009_agent_and_conversation_indexes')]
     operations = [
         migrations.CreateModel(name='ConversationFolder', fields=[
             ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),

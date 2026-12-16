@@ -2,7 +2,7 @@ import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
 import type Keycloak from 'keycloak-js';
 import { useEffect, useRef } from 'react';
-import { ReadGate, pollDelay, completionChanged } from '../services/phase1610';
+import { ReadGate, pollDelay, completionChanged } from '../services/requestPolling';
 import type { GenerationJob, ZipValidationReport, Artifact } from '../types';
 export function useArtifactActions(state: WorkspaceState, api: Api, _keycloak: Keycloak, allowReads = true) {
     const { activeId, artifactBusy, artifactFiles, artifactFormat, artifactPrompt, artifactFilename, setArtifactFilename, characterLock, newCharacterDescription, newCharacterImage, newCharacterName, presetWeights, previewArtifactId, previewSrc, provider, referenceHandling, referencePreset, referenceWeights, selectedCharacter, setArtifactBusy, setArtifactStatus, setArtifacts, setCharacterBusy, setCharacters, setError, setGenerationJobs, setNewCharacterDescription, setNewCharacterImage, setNewCharacterName, setNotice, setPreviewArtifactId, setPreviewLoading, setPreviewNote, setPreviewSrc, setPreviewText, setPreviewType, setSelectedCharacter, setZipReports, setZipValidating, setZipValidationErrors, videoDuration, zipValidating } = state;

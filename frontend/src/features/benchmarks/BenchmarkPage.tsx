@@ -9,7 +9,7 @@ import { useBenchmarkActions } from '../../hooks/useBenchmarkActions';
 import { BenchmarkResults } from './BenchmarkResults';
 import { BenchmarkFrameworkSelector } from './BenchmarkFrameworkSelector';
 
-import '../../phase10-benchmarks.css';
+import '../../benchmarks.css';
 
 
 export function BenchmarkPage({

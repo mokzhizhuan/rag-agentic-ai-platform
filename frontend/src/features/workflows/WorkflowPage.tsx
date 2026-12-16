@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type Keycloak from 'keycloak-js';
 import { createApi } from '../../services/api';
 import './workflows.css';
-import { startVisiblePoll } from '../../services/phase1610';
+import { startVisiblePoll } from '../../services/requestPolling';
 
 import { buildDefinition, describe, documentScope, artifactPath, verifyBlob, engines, formats, labels } from './workflowContracts';
 import type { Step, Definition, Row, Engine, Format, ToolConfig, Artifact } from './workflowContracts';

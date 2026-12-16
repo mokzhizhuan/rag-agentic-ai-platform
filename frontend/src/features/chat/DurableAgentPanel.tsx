@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
 import { PollRevision, agentCounterText, agentRetrievalText } from '../../services/integration';
 import './durableAgent.css';
-import { startVisiblePoll } from '../../services/phase1610';
+import { startVisiblePoll } from '../../services/requestPolling';
 
 type Approval = {id:string;tool:string;arguments:Record<string,string>;transport:string;status:string;expires_at:string};
 type Run = {approval_policy?:'automatic'|'manual';approval?:Approval|null;id:string; mode?:'single'|'multi'; objective:string; status:string; cancel_requested:boolean; error_code:string; answer?:string; sources?:{filename:string;document_id:number;chunk_index:number;page:number|null}[]; events?:{node?:string;status:string;error_code?:string;tool?:string;tool_status?:string;tool_transport?:'mcp';tool_error_code?:string;task_count?:number;iteration_count?:number;tool_call_count?:number;model_call_count?:number;retrieval_round?:number;retrieval_requested?:number;retrieval_covered?:number;retrieval_conflicts?:number}[]};

@@ -306,4 +306,4 @@ milestones.
 
 Phase 11.12 is committed at `53927daf0d6f2a04326a1c9aa258f00fbc078136`. The supplied live evidence records all seven synthetic agent fixtures passing after outstanding approvals were cleared. The historical roadmap checkpoints above are preserved as development history, not a current checklist or complete regression count.
 
-Phase 11.13 provides the two UI corrections, current documentation, release regression runner, source audit, quiesced private backup, isolated logical database restore verification, and evidence gate. See [phase11-13-release.md](phase11-13-release.md). Final acceptance is conditional on target Docker execution and backup verification; do not label the candidate production-ready. No change to Part 1 release history.
+Phase 11.13 provides the two UI corrections, current documentation, release regression runner, source audit, quiesced private backup, isolated logical database restore verification, and evidence gate. See [release.md](release.md). Final acceptance is conditional on target Docker execution and backup verification; do not label the candidate production-ready. No change to Part 1 release history.

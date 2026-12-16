@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
 import './qualityStudio.css';
-import { startVisiblePoll } from '../../services/phase1610';
+import { startVisiblePoll } from '../../services/requestPolling';
 
 type Dataset = {id:string;series_id:string;number:number;name:string;cases:unknown[];digest:string};
 type Metric = {name:string;status:string;score:number|null;profile:string};

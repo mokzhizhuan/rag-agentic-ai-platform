@@ -53,13 +53,13 @@ Set strong local passwords and a random Django secret in `.env`, including the r
 ```powershell
 ollama pull llama3.2
 ollama pull nomic-embed-text
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/phase13/runtime.ps1 -Mode SelfTest
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/phase13/runtime.ps1 -Mode Persist
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/phase13/runtime.ps1 -Mode Start
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/phase13/runtime.ps1 -Mode Status
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode SelfTest
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode Persist
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode Start
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode Status
 ```
 
-See [Phase 13 local runtime](docs/phase13/RUNTIME-SECURITY.md) before persisting settings or restarting an existing system. The startup runner may need to build/pull missing images for a new installation. The dependency installation/model downloads need network access and disk space. On your existing environment, reuse the working images/model tags instead of rebuilding unnecessarily. Verify the backend migration finishes before using the workers.
+See [local runtime setup](docs/operations/RUNTIME-SECURITY.md) before persisting settings or restarting an existing system. The startup runner may need to build/pull missing images for a new installation. The dependency installation/model downloads need network access and disk space. On your existing environment, reuse the working images/model tags instead of rebuilding unnecessarily. Verify the backend migration finishes before using the workers.
 
 | Interface | Local address |
 |---|---|
@@ -80,12 +80,12 @@ docker compose exec -T backend python manage.py system_integration_check
 docker compose --profile phase13-tasks exec -T celery-worker python -m ai_frameworks.langgraph_agent.mcp_local.diagnostics
 ```
 
-Browser readiness measures connectivity/configuration, not full model execution. See [Phase 11.13 release guide](docs/phase11-13-release.md) for the selected regression runner, final browser checks, safe backups, isolated logical restore and release gate. [Part 2 roadmap](docs/PART-2-ROADMAP.md), [Part 1 completion](docs/PART-1-COMPLETION.md), and [Cross-laptop recovery](docs/CROSS-LAPTOP-RECOVERY.md) preserve the historical development context.
+Browser readiness measures connectivity/configuration, not full model execution. See [release guide](docs/release.md) for the selected regression runner, final browser checks, safe backups, isolated logical restore and release gate. [Part 2 roadmap](docs/PART-2-ROADMAP.md), [Part 1 completion](docs/PART-1-COMPLETION.md), and [Cross-laptop recovery](docs/CROSS-LAPTOP-RECOVERY.md) preserve the historical development context.
 
 ## Security and limits
 
 Keep the development stack on loopback. Django DEBUG, Keycloak start-dev, HTTP, local service credentials, local stdio MCP and the Vite development server are **not production hardening**. Do not expose the stack or publish local images/archives with private data. Current agents restrict tool capabilities but cannot guarantee semantic correctness or catch arbitrary secret strings. Agent fixture 7/7 is a finite synthetic acceptance result, not universal answer accuracy. Model invocation, tool budgets, approvals and cancellations have distinct limitations; see the release guide and phase-specific docs. No commercial cloud API is required for the local release checks.
 
-### Phase 13 final local acceptance
+### Local release acceptance
 
-See [Phase 13 CI and final acceptance](docs/phase13/FINAL-ACCEPTANCE.md) for the hosted synthetic regression and exact-commit local release gate. Private configuration, evaluation fixtures and backup payloads remain local.
+See [CI and release acceptance](docs/operations/FINAL-ACCEPTANCE.md) for the hosted synthetic regression and exact-commit local release gate. Private configuration, evaluation fixtures and backup payloads remain local.

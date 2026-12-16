@@ -42,9 +42,9 @@ services:
   redis-cache:
     image: redis:7.4-alpine
     profiles: [phase13-cache]
-    command: ["redis-server", "/usr/local/etc/redis/phase13-cache.conf"]
+    command: ["redis-server", "/usr/local/etc/redis/cache.conf"]
     volumes:
-      - ./redis/phase13-cache.conf:/usr/local/etc/redis/phase13-cache.conf:ro
+      - ./redis/cache.conf:/usr/local/etc/redis/cache.conf:ro
     tmpfs:
       - /data:size=16m
     networks: [phase13_cache]
@@ -60,9 +60,9 @@ services:
   redis-broker:
     image: redis:7.4-alpine
     profiles: [phase13-tasks]
-    command: ["redis-server", "/usr/local/etc/redis/phase13-broker.conf"]
+    command: ["redis-server", "/usr/local/etc/redis/broker.conf"]
     volumes:
-      - ./redis/phase13-broker.conf:/usr/local/etc/redis/phase13-broker.conf:ro
+      - ./redis/broker.conf:/usr/local/etc/redis/broker.conf:ro
       - phase13_broker_data:/data
     networks: [phase13_broker]
     mem_limit: 128m

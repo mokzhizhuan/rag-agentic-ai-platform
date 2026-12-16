@@ -1,5 +1,5 @@
 import type { AdvancedGraphNodeName, AdvancedGraphNodeEvent, GraphExecution } from '../../types';
-import '../../phase10-langgraph.css';
+import '../../langgraph.css';
 const labels: Record<AdvancedGraphNodeName, string> = {
     advanced_initialize: 'Initialize authorized state',
     advanced_plan: 'Plan / check remaining budget',

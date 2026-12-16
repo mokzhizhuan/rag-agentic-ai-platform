@@ -8,7 +8,7 @@ type Props = {
     execution: GraphExecution;
     running: boolean;
 };
-import '../../phase10-langgraph.css';
+import '../../langgraph.css';
 const nodeLabels: Record<GraphNodeName, string> = {
     initialize: 'Initialize agent state',
     router: 'Route question',
