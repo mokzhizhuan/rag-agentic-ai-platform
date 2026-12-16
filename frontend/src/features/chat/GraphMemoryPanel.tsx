@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Workspace } from '../../hooks/useWorkspace';
-import '../../phase10-langgraph.css';
+import '../../langgraph.css';
 
 type Checkpoint = { id: string; created_at: string; turn_id: string | null; route: string | null; execution_path: string[]; completed: boolean };
 type CheckpointInfo = { checkpoint_count: number; count_capped: boolean; checkpoints: Checkpoint[]; storage: string; scope: string };

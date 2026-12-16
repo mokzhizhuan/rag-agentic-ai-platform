@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Workspace } from '../../hooks/useWorkspace';
 import { buildComparisonRequest, metadataFields, parseComparisonResponse, profiles, profileLabels } from '../../services/retrievalComparison';
 import type { ComparisonResponse, FilterDraft, RetrievalProfile } from '../../services/retrievalComparison';
-import '../../phase12-retrieval.css';
+import '../../retrieval.css';
 import {RetrievalQuality} from './RetrievalQuality';
 
 export function RetrievalLab({workspace}: {workspace: Workspace}) {

@@ -25,7 +25,7 @@ function Invoke-Suite([string]$Label,[string[]]$Command,[string]$Kind,[int]$Time
     $log=Join-Path $reportDir ($Label+'.log')
     if ($OfflineTests) {
         $testArgs = @('-m','unittest','discover','-s','scripts/release','-p','test_*.py')
-        if ($Label -eq 'phase13-runtime-source') { $testArgs = @('-m','unittest','discover','-s','scripts/phase13','-p','runtime_source_test.py') }
+        if ($Label -eq 'phase13-runtime-source') { $testArgs = @('-m','unittest','discover','-s','scripts/operations','-p','runtime_source_test.py') }
         Invoke-ReleasePython -Work $work -PythonArgs $testArgs -OutputFile $log -CombineLog -TimeoutSeconds $TimeoutSeconds
     } else {
         Invoke-ReleaseNative -Command $Command -OutputFile $log -CombineLog -TimeoutSeconds $TimeoutSeconds

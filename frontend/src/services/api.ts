@@ -1,6 +1,6 @@
 import type Keycloak from 'keycloak-js';
 import { agentHttpError, quotaHttpError } from './integration';
-import { safeApiError, retryDelay } from './phase1610';
+import { safeApiError, retryDelay } from './requestPolling';
 
 import type {
     LangflowRagRequest,

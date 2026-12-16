@@ -15,7 +15,7 @@ def expected_suites(phase13=False, phase15=False):
               'migration-check':False,'frontend-build':False}
     unit, django, frontend = UNIT, DJANGO, FRONTEND
     if phase13 or phase15:
-        from phase13_plan import load
+        from suite_inventory import load
         plan = load(phase15=phase15)
         unit, django, frontend = plan['unit'], plan['django'], plan['frontend_groups']
         counts.update({'historical-fixture-fingerprint':False,'phase13-runtime-source':True,'dependency-check':False})

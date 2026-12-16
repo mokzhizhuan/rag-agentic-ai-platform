@@ -3,7 +3,7 @@ import django.db.models.deletion
 
 
 class Migration(migrations.Migration):
-    dependencies = [('enterprise_workflows','0003_workflowrun_tool_results'),('artifacts','0006_phase13_indexes')]
+    dependencies = [('enterprise_workflows','0003_workflowrun_tool_results'),('artifacts','0006_generation_job_indexes')]
     operations = [migrations.CreateModel(
         name='WorkflowArtifact',
         fields=[

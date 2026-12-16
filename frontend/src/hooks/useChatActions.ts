@@ -6,7 +6,7 @@ import { agentHttpError, chatSelectionError, retrievalProfileError, quotaHttpErr
 import type Keycloak from 'keycloak-js';
 import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
-import { safeApiError } from '../services/phase1610';
+import { safeApiError } from '../services/requestPolling';
 import { readChatStream } from '../services/chatStream';
 import { validateChatAttachments } from '../services/chatAttachmentValidation';
 export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keycloak, refresh: ReturnType<typeof useWorkspaceRefresh>['refresh']) {

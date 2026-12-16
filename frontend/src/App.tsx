@@ -1,9 +1,9 @@
-import './phase8-failed-cleanup.css';
-import './phase8-diagnostics.css';
-import './phase8-shell.css';
-import './phase8-studios.css';
-import './phase8-agentic.css';
-import './phase10-frameworks.css';
+import './failed-job-cleanup.css';
+import './diagnostics.css';
+import './shell.css';
+import './studios.css';
+import './agentic.css';
+import './frameworks.css';
 import {EvaluationPage,} from './features/evaluation/EvaluationPage';
 import { ObservabilityPage } from './features/observability/ObservabilityPage';
 import type Keycloak from 'keycloak-js';

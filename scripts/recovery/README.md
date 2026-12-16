@@ -96,7 +96,7 @@ The environment readiness script does not:
 
 See the following documents:
 
-- docs/PHASE-10.10-BACKUP-RECOVERY.md
+- docs/BACKUP-RECOVERY.md
 - docs/CROSS-LAPTOP-RECOVERY.md
 
 Use the PostgreSQL and Langflow recovery manifests

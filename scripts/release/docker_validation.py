@@ -16,7 +16,7 @@ WORK = Path('/work')
 def plan(phase13=False, phase15=False, phase16=False):
     unit, django, frontend, backend = regression.UNIT, regression.DJANGO, regression.FRONTEND, regression.BACKEND
     if phase13 or phase15 or phase16:
-        from phase13_plan import load
+        from suite_inventory import load
         p = load(phase15=phase15, phase16=phase16)
         unit, django, frontend, backend = p['unit'], p['django'], p['frontend_groups'], p['backend']
     idle = regression.IDLE
@@ -121,7 +121,7 @@ def main():
     elif operation == 'plan-phase15': result = plan(phase15=True)
     elif operation == 'plan-phase16': result = plan(phase16=True)
     elif operation == 'phase13-gate':
-        from phase13_acceptance import verify
+        from operations_acceptance import verify
         result = verify(WORK, Path('/evidence'), Path('/backup'))
     elif operation == 'audit': result = audit()
     elif operation == 'archive-host':

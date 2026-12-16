@@ -1,0 +1,53 @@
+# Explicit opt-in only. Compose >= 2.24.4. Do not activate before protected backup.
+# Separate private env files must be outside the repository. Never copy admin credentials.
+services:
+  backend:
+    env_file: !override
+      - ${RAG_PHASE17_ENV_DIR:?Set private environment directory}/runtime.env
+    command: ["sh", "-c", "python -m core.database_role_guard runtime && python manage.py migrate --check && exec python manage.py runserver 0.0.0.0:8000"]
+  celery-worker:
+    env_file: !override
+      - ${RAG_PHASE17_ENV_DIR:?Set private environment directory}/runtime.env
+    command: ["sh", "-c", "test \"$$RAG_TASK_EXECUTION_MODE\" = celery || exit 2; python -m core.database_role_guard runtime && exec celery -A config.celery_app:app worker --beat --schedule=/tmp/rag-phase13-beat --pool=prefork --concurrency=1 --loglevel=WARNING --without-gossip --without-mingle"]
+  generation-worker:
+    env_file: !override
+      - ${RAG_PHASE17_ENV_DIR:?Set private environment directory}/runtime.env
+    command: ["sh", "-c", "python -m core.database_role_guard runtime && exec python -u manage.py generation_worker"]
+  agent-worker:
+    env_file: !override
+      - ${RAG_PHASE17_ENV_DIR:?Set private environment directory}/runtime.env
+    command: ["sh", "-c", "python -m core.database_role_guard runtime && exec python -u manage.py agent_worker"]
+  keycloak:
+    env_file: !override
+      - ${RAG_PHASE17_ENV_DIR:?Set private environment directory}/keycloak.env
+    environment: !override
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_HOSTNAME: http://localhost:8180
+      KC_HTTP_ENABLED: 'true'
+      KC_HEALTH_ENABLED: 'true'
+  phase17-migrate:
+    profiles: [phase17-migration]
+    build: ./backend
+    env_file:
+      - ${RAG_PHASE17_ENV_DIR:?Set private environment directory}/migration.env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: '5432'
+      RAG_DB_POOL: '0'
+      RAG_PHASE13_DJANGO_CACHE: '0'
+      RAG_LANGSMITH_ENABLED: 'false'
+      RAG_LANGFUSE_ENABLED: 'false'
+      LANGSMITH_TRACING: 'false'
+      LANGCHAIN_TRACING_V2: 'false'
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/rag-app/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/rag-app
+      KEYCLOAK_AUDIENCE: rag-api
+    volumes:
+      - ./backend:/app:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    restart: 'no'
+    command: ["sh", "-c", "python -m core.database_role_guard migration && python manage.py migrate --noinput && python manage.py shell -c 'from ai_frameworks.langgraph_agent.persistence.checkpointer import setup_checkpoints; setup_checkpoints()'"]
