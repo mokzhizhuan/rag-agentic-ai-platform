@@ -70,6 +70,18 @@ See [local runtime setup](docs/operations/RUNTIME-SECURITY.md) before persisting
 
 Create an application user in realm `rag-app` via Keycloak, set a non-temporary password and assign the `rag-user` realm role for the intended local setup. Use the application user, not the bootstrap admin. JWT signature, expiry, issuer, audience and identity claims are checked by Django; authenticated subject and resource ownership are the primary application authorization boundary. Realm import happens on first creation, not on every restart.
 
+### Stay signed in on a trusted device
+
+Select **Remember me** on the Keycloak sign-in form. The RAG Workspace login theme labels it **Keep me signed in on this device**. The remembered session expires after 7 days without authentication or token refresh, or after 30 days total. Use **Sign out** to end the session.
+
+New installations get these settings from the realm import. For an existing Docker installation, open the local Keycloak admin console at `http://localhost:8180/admin/` and select the `rag-app` realm.
+
+1. Under **Realm settings > Login**, enable **Remember me** and save.
+2. Under **Realm settings > Sessions**, set **SSO Session Idle Remember Me** to **7 days** and **SSO Session Max Remember Me** to **30 days**, then save.
+3. Sign out of RAG Workspace, sign in again with the checkbox selected, close the browser, and reopen `http://localhost:5174/` in the same browser profile. Verify that the workspace opens without asking for credentials. Sign out and reopen it again to verify that it asks you to sign in.
+
+Apply the settings to the existing realm in place. A Docker restart skips importing a realm that already exists.
+
 For Langflow, follow [the workflow setup](langflow/README.md). Use the configured workflow IDs and backend-mounted API key; enable RAG/benchmark flags only after reviewing the controlled workflow and privacy settings. For local agents, retain Ollama embeddings and the existing embedding model; changing the model does not migrate existing vectors. Optional cloud providers may cost money and receive content; they are not needed for local acceptance.
 
 ## Verify and release

@@ -2,6 +2,9 @@
 {
   "realm": "rag-app",
   "enabled": true,
+  "rememberMe": true,
+  "ssoSessionIdleTimeoutRememberMe": 604800,
+  "ssoSessionMaxLifespanRememberMe": 2592000,
   "roles": {
     "realm": [
       {
