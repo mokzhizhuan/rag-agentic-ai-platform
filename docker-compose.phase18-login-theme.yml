@@ -1,0 +1,4 @@
+services:
+  keycloak:
+    volumes:
+      - ./keycloak/themes/rag-workspace:/opt/keycloak/themes/rag-workspace:ro

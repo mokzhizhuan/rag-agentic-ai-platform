@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "strict": true,
+    "rootDir": "src/services",
+    "outDir": ".chat-attachment-test-build",
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/services/chatAttachmentValidation.ts"
+  ]
+}

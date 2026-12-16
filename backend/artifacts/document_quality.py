@@ -13,7 +13,7 @@ class DocumentQualityError(ValueError):
 _HEADING = re.compile(r'^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$')
 _NUMBERED = re.compile(r'^\s*(?:\d+(?:\.\d+)*[.)]?\s+)(.+)$')
 _BULLET = re.compile(r'^\s*[-*+]\s+(.+)$')
-_TABLE_DIVIDER = re.compile(r'^\s*\|?[\s:\-|]+\|?\s*$')
+_ORDERED_LIST = re.compile(r'^\s{0,3}\d{1,9}[.)](?:\s+|$)')
 
 
 def plain_heading(value):
@@ -25,7 +25,30 @@ def plain_heading(value):
     return value.strip()
 
 
-def normalize_sections(title, sections):
+def section_heading_key(value):
+    """Keep meaningful leading digits; strip explicit numbering separators."""
+    heading = plain_heading(value)
+    if re.fullmatch(r'\d+(?:\.\d+)*[.)]?', heading):
+        return ''
+    heading = re.sub(r'^(?:\d+(?:\.\d+)+(?:[.)])?|\d+[.)])\s+', '', heading)
+    return heading.strip().casefold()
+
+
+def _substantive_body(body, minimum_chars, allow_compact, allow_single_word=False):
+    if len(body) >= minimum_chars:
+        return True
+    if _has_substantive_table(body):
+        return True
+    if (allow_compact and allow_single_word and len(body.split()) == 1 and
+            re.search(r'[.!?]["\'’”)*\]]*$', body) and '\x00' not in body):
+        return True
+    # Very short facts-only sections can be complete, meaningful sentences.
+    # This exception is only enabled for explicitly bounded or short reports.
+    return bool(allow_compact and len(body.split()) >= 2 and
+                re.search(r'[.!?]["\'’”)*\]]*$', body) and '\x00' not in body)
+
+
+def normalize_sections(title, sections, *, allow_compact=False, allow_single_word=False):
     title = plain_heading(title)
     if not title or not isinstance(sections, (tuple, list)) or not sections:
         raise DocumentQualityError('Report requires a title and nonempty sections.')
@@ -35,9 +58,11 @@ def normalize_sections(title, sections):
             raise DocumentQualityError(f'Section {index} must be an object.')
         heading = plain_heading(section.get('heading', ''))
         body = str(section.get('body') or '').strip()
-        if not heading or len(body) < 60:
+        if not heading or not _substantive_body(body, 60, allow_compact, allow_single_word):
             raise DocumentQualityError(f'Section {index} is missing a heading or substantive body.')
-        normalized_key = re.sub(r'^\d+(?:\.\d+)*[.)]?\s*', '', heading).casefold()
+        normalized_key = section_heading_key(heading)
+        if not normalized_key:
+            raise DocumentQualityError(f'Section {index} has no descriptive heading.')
         if normalized_key in known:
             raise DocumentQualityError(f'Duplicate section heading: {heading}')
         known.add(normalized_key)
@@ -47,14 +72,67 @@ def normalize_sections(title, sections):
             lines.pop(0)
         if lines:
             first = plain_heading(lines[0])
-            first = re.sub(r'^\d+(?:\.\d+)*[.)]?\s*', '', first).casefold()
+            first = section_heading_key(first)
             if first == normalized_key:
                 lines.pop(0)
                 body = '\n'.join(lines).lstrip()
-        if len(body) < 45:
+        if not _substantive_body(body, 45, allow_compact, allow_single_word):
             raise DocumentQualityError(f'Section {index} has insufficient body content.')
         result.append({'heading': heading, 'body': body})
     return title, result
+
+
+def markdown_heading_levels(value):
+    """Return Markdown heading levels outside fenced code and non-paragraph blocks."""
+    levels = []
+    fence_char = None
+    fence_length = 0
+    previous_kind = None
+    lines = str(value).splitlines()
+    for index, line in enumerate(lines):
+        if fence_char:
+            closing = re.match(r'^\s{0,3}(`+|~+)\s*$', line)
+            if closing and closing.group(1)[0] == fence_char and len(closing.group(1)) >= fence_length:
+                fence_char = None
+                fence_length = 0
+            continue
+
+        opening = re.match(r'^\s{0,3}(`{3,}|~{3,})(.*)$', line)
+        if opening:
+            if opening.group(1)[0] != '`' or '`' not in opening.group(2):
+                fence_char = opening.group(1)[0]
+                fence_length = len(opening.group(1))
+            previous_kind = None
+            continue
+
+        if not line.strip():
+            previous_kind = None
+            continue
+
+        atx = re.match(r'^\s{0,3}(#{1,6})(?:\s+|$)', line)
+        if atx:
+            levels.append(len(atx.group(1)))
+            previous_kind = None
+            continue
+
+        setext = re.match(r'^\s{0,3}(=+|-+)\s*$', line)
+        if setext:
+            if previous_kind == 'paragraph':
+                levels.append(1 if '=' in line else 2)
+            if previous_kind != 'table':
+                previous_kind = 'thematic'
+            continue
+
+        if previous_kind == 'table' and '|' in line:
+            continue
+        if _is_table_start(lines, index):
+            previous_kind = 'table'
+            continue
+
+        previous_kind = ('list' if _BULLET.match(line) or _ORDERED_LIST.match(line)
+                         else 'quote' if re.match(r'^\s{0,3}>', line)
+                         else 'paragraph')
+    return levels
 
 
 def _blocks(body):
@@ -69,20 +147,42 @@ def _blocks(body):
         line = lines[i].strip()
         if not line:
             flush(); i += 1; continue
-        if line.startswith('```'):
-            flush(); lang=line[3:].strip(); code=[]; i+=1
-            while i<len(lines) and not lines[i].strip().startswith('```'):
-                code.append(lines[i]); i+=1
-            output.append(('code', '\n'.join(code)[:14000], lang)); i += (i<len(lines)); continue
+        fence = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', lines[i])
+        if fence:
+            flush()
+            marker = fence.group(1)[0]
+            fence_length = len(fence.group(1))
+            lang = fence.group(2).strip()
+            code = []
+            i += 1
+            while i < len(lines):
+                closing = re.match(r'^ {0,3}(`+|~+)\s*$', lines[i])
+                if (closing and closing.group(1)[0] == marker and
+                        len(closing.group(1)) >= fence_length):
+                    break
+                code.append(lines[i])
+                i += 1
+            output.append(('code', '\n'.join(code)[:14000], lang))
+            i += (i < len(lines))
+            continue
         heading = _HEADING.match(line)
         if heading:
             flush(); output.append(('subheading', plain_heading(heading.group(1)))); i+=1; continue
-        if '|' in line and i+1<len(lines) and _TABLE_DIVIDER.match(lines[i+1]) and '|' in lines[i+1]:
+        if _is_table_start(lines, i):
+            header = _cells(line)
+            rows = [header]
+            j = i + 2
+            while j < len(lines) and lines[j].strip() and '|' in lines[j]:
+                row = _cells(lines[j])
+                if len(row) != len(header):
+                    break
+                rows.append(row)
+                j += 1
             flush()
-            table=[_cells(line)]; i+=2
-            while i<len(lines) and '|' in lines[i] and lines[i].strip():
-                table.append(_cells(lines[i])); i+=1
-            width=len(table[0]); output.append(('table', [r[:width]+['']*max(0,width-len(r)) for r in table][:60])); continue
+            if len(rows) > 1:
+                output.append(('table', rows[:60]))
+                i = j
+                continue
         match=_BULLET.match(line)
         if match:
             flush(); output.append(('bullet', match.group(1))); i+=1; continue
@@ -98,6 +198,32 @@ def _cells(line):
     return [part.strip() for part in line.strip().strip('|').split('|')]
 
 
+def _table_divider_cells(line):
+    if '|' not in line:
+        return None
+    cells = _cells(line)
+    if len(cells) < 2 or any(not re.fullmatch(r':?-{3,}:?', cell) for cell in cells):
+        return None
+    return cells
+
+
+def _is_table_start(lines, index):
+    if index + 1 >= len(lines) or '|' not in lines[index]:
+        return False
+    header = _cells(lines[index])
+    divider = _table_divider_cells(lines[index + 1])
+    return (len(header) >= 2 and any(header) and divider is not None and
+            len(divider) == len(header))
+
+
+def _has_substantive_table(body):
+    return any(
+        block[0] == 'table' and len(block[1]) >= 3 and
+        len(block[1][0]) >= 2 and
+        all(any(cell.strip() for cell in row) for row in block[1][1:])
+        for block in _blocks(body))
+
+
 def _inline_text(value):
     text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', str(value))
     text = re.sub(r'\*\*(.*?)\*\*', r'\1', text)
@@ -106,8 +232,9 @@ def _inline_text(value):
     return text
 
 
-def markdown_document(title, sections):
-    title, sections = normalize_sections(title, sections)
+def markdown_document(title, sections, *, allow_compact=False, allow_single_word=False):
+    title, sections = normalize_sections(title, sections, allow_compact=allow_compact,
+                                         allow_single_word=allow_single_word)
     lines=['# '+title, '']
     for section in sections:
         lines += ['## '+section['heading'], '', section['body'].strip(), '']
@@ -119,12 +246,13 @@ def markdown_document(title, sections):
     return result.encode('utf-8')
 
 
-def render_word(title, sections):
+def render_word(title, sections, *, allow_compact=False, allow_single_word=False):
     from docx import Document
     from docx.shared import Inches, Pt, RGBColor
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.enum.table import WD_TABLE_ALIGNMENT
-    title, sections = normalize_sections(title, sections)
+    title, sections = normalize_sections(title, sections, allow_compact=allow_compact,
+                                         allow_single_word=allow_single_word)
     doc=Document(); sec=doc.sections[0]
     sec.top_margin=Inches(.76); sec.bottom_margin=Inches(.68)
     sec.left_margin=Inches(.85); sec.right_margin=Inches(.85)
@@ -238,7 +366,8 @@ def table_layout(rows):
     return 'portrait'
 
 
-def _render_pdf_once(title, sections, *, _compact_level=0):
+def _render_pdf_once(title, sections, *, _compact_level=0, allow_compact=False,
+                     allow_single_word=False):
     """Build accessible PDF with two-pass, clickable and page-numbered contents."""
     from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph,
         Spacer, Table, TableStyle, Preformatted, PageBreak, NextPageTemplate)
@@ -249,7 +378,8 @@ def _render_pdf_once(title, sections, *, _compact_level=0):
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.units import mm
 
-    title, sections = normalize_sections(title, sections)
+    title, sections = normalize_sections(title, sections, allow_compact=allow_compact,
+                                         allow_single_word=allow_single_word)
     buf = io.BytesIO()
     styles = getSampleStyleSheet()
     dark = colors.HexColor('#193D60')
@@ -433,17 +563,19 @@ def _has_orphan_before_landscape(pdf_bytes: bytes) -> bool:
     return False
 
 
-def render_pdf(title, sections):
+def render_pdf(title, sections, *, allow_compact=False, allow_single_word=False):
     """Build PDF; retry sparse orientation boundaries with conservative spacing.
 
     No model calls, table removal, truncation or post-process page deletion.
     Bookmarks, TOC and headers are regenerated on each independent pass.
     """
-    result = _render_pdf_once(title, sections, _compact_level=0)
+    result = _render_pdf_once(title, sections, _compact_level=0, allow_compact=allow_compact,
+                              allow_single_word=allow_single_word)
     if not _has_orphan_before_landscape(result):
         return result
     for level in (1, 2):
-        result = _render_pdf_once(title, sections, _compact_level=level)
+        result = _render_pdf_once(title, sections, _compact_level=level, allow_compact=allow_compact,
+                                  allow_single_word=allow_single_word)
         if not _has_orphan_before_landscape(result):
             break
     return result

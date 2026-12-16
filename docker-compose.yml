@@ -1,4 +1,79 @@
+# Local bounded log retention for the API and inherited worker services.
+x-phase13-logging: &phase13-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+
+x-phase13-worker: &phase13-worker
+  security_opt: ["no-new-privileges:true"]
+  logging: *phase13-logging
+  build: ./backend
+  env_file: .env
+  secrets:
+    - openai_api_key
+  environment: &phase13-worker-env
+    RAG_AI_RESOURCES: "${RAG_AI_RESOURCES:-0}"
+    RAG_DB_POOL: "0"
+    RAG_DB_POOL_MAX: "${RAG_DB_POOL_MAX:-4}"
+    RAG_PHASE13_QUOTAS: "${RAG_PHASE13_QUOTAS:-0}"
+    RAG_TASK_EXECUTION_MODE: "${RAG_TASK_EXECUTION_MODE:-polling}"
+    RAG_AGENT_CACHE_BACKEND: "sqlite"
+    RAG_PHASE13_DJANGO_CACHE: "0"
+    LANGSMITH_TRACING: "false"
+    LANGCHAIN_TRACING_V2: "false"
+    POSTGRES_HOST: db
+    POSTGRES_PORT: '5432'
+    KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/rag-app/protocol/openid-connect/certs
+    KEYCLOAK_ISSUER: http://localhost:8180/realms/rag-app
+    KEYCLOAK_AUDIENCE: rag-api
+    CORS_ALLOWED_ORIGINS: http://localhost:5174
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+  volumes:
+    - ./backend:/app
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+
 services:
+  redis-cache:
+    image: redis:7.4-alpine
+    profiles: [phase13-cache]
+    command: ["redis-server", "/usr/local/etc/redis/phase13-cache.conf"]
+    volumes:
+      - ./redis/phase13-cache.conf:/usr/local/etc/redis/phase13-cache.conf:ro
+    tmpfs:
+      - /data:size=16m
+    networks: [phase13_cache]
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
+  redis-broker:
+    image: redis:7.4-alpine
+    profiles: [phase13-tasks]
+    command: ["redis-server", "/usr/local/etc/redis/phase13-broker.conf"]
+    volumes:
+      - ./redis/phase13-broker.conf:/usr/local/etc/redis/phase13-broker.conf:ro
+      - phase13_broker_data:/data
+    networks: [phase13_broker]
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
   db:
     image: pgvector/pgvector:0.8.7-pg16
     environment:
@@ -16,23 +91,48 @@ services:
     restart: unless-stopped
 
   generation-worker:
-    build: ./backend
-    command: python -u manage.py generation_worker
-    env_file: .env
+    <<: *phase13-worker
+    profiles: [phase13-legacy]
+    command: ["python", "-u", "manage.py", "generation_worker"]
+
+  agent-worker:
+    <<: *phase13-worker
+    profiles: [phase13-legacy]
+    command: ["python", "-u", "manage.py", "agent_worker"]
+    networks: [default, phase13_cache]
+    environment: &phase13-agent-env
+      <<: *phase13-worker-env
+      RAG_AGENT_CACHE_BACKEND: "${RAG_AGENT_CACHE_BACKEND:-sqlite}"
+      RAG_PHASE13_DJANGO_CACHE: "${RAG_PHASE13_DJANGO_CACHE:-0}"
+
+  celery-worker:
+    <<: *phase13-worker
+    profiles: [phase13-tasks]
+    command: ["sh", "-c", "test \"$$RAG_TASK_EXECUTION_MODE\" = celery || exit 2; exec celery -A config.celery_app:app worker --beat --schedule=/tmp/rag-phase13-beat --pool=prefork --concurrency=1 --loglevel=WARNING --without-gossip --without-mingle"]
+    networks: [default, phase13_cache, phase13_broker]
+    secrets:
+      - openai_api_key
+      - langflow_api_key
     environment:
-      POSTGRES_HOST: db
-      POSTGRES_PORT: '5432'
-      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/rag-app/protocol/openid-connect/certs
-      KEYCLOAK_ISSUER: http://localhost:8180/realms/rag-app
-      KEYCLOAK_AUDIENCE: rag-api
-      CORS_ALLOWED_ORIGINS: http://localhost:5174
-      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
-    volumes:
-      - ./backend:/app
+      <<: *phase13-agent-env
+      RAG_LANGSMITH_ENABLED: "false"
+      RAG_LANGFUSE_ENABLED: "false"
+
+      # Phase 15 - Langflow evaluation configuration
+      LANGFLOW_BASE_URL: http://langflow:7860
+      LANGFLOW_ENABLED: "true"
+      LANGFLOW_TIMEOUT_SECONDS: "300"
+      LANGFLOW_FLOW_ID: "${LANGFLOW_FLOW_ID:-}"
+      LANGFLOW_RAG_FLOW_ID: "${LANGFLOW_RAG_FLOW_ID:-}"
+      LANGFLOW_RAG_API_ENABLED: "${LANGFLOW_RAG_API_ENABLED:-false}"
+      LANGFLOW_BENCHMARK_ENABLED: "${LANGFLOW_BENCHMARK_ENABLED:-false}"
+
     depends_on:
       db:
         condition: service_healthy
-    restart: unless-stopped
+      redis-broker:
+        condition: service_healthy
+    stop_grace_period: 930s
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1
@@ -50,16 +150,33 @@ services:
     ports:
       - '127.0.0.1:8180:8080'
     volumes:
-       - ./keycloak/rag-app-realm.json:/opt/keycloak/data/import/rag-app-realm.json:ro
+      - ./keycloak/rag-app-realm.json:/opt/keycloak/data/import/rag-app-realm.json:ro
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
 
   backend:
+    security_opt: ["no-new-privileges:true"]
+    logging: *phase13-logging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/live/', timeout=2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     build: ./backend
+    networks: [default, phase13_cache]
     env_file: .env
+    secrets:
+      - openai_api_key
+      - langsmith_api_key
+      - langfuse_public_key
+      - langfuse_secret_key
+      - langflow_api_key
     environment:
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
       POSTGRES_HOST: db
       POSTGRES_PORT: '5432'
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/rag-app/protocol/openid-connect/certs
@@ -67,6 +184,22 @@ services:
       KEYCLOAK_AUDIENCE: rag-api
       CORS_ALLOWED_ORIGINS: http://localhost:5174
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+
+      RAG_AGENT_CACHE_BACKEND: "${RAG_AGENT_CACHE_BACKEND:-sqlite}"
+      RAG_PHASE13_DJANGO_CACHE: "${RAG_PHASE13_DJANGO_CACHE:-0}"
+      RAG_TASK_EXECUTION_MODE: "${RAG_TASK_EXECUTION_MODE:-polling}"
+      RAG_PHASE13_QUOTAS: "${RAG_PHASE13_QUOTAS:-0}"
+      RAG_AI_RESOURCES: "${RAG_AI_RESOURCES:-0}"
+      RAG_DB_POOL: "${RAG_DB_POOL:-0}"
+      RAG_DB_POOL_MAX: "${RAG_DB_POOL_MAX:-4}"
+      # Phase 10.9 - Langflow client configuration
+      LANGFLOW_BASE_URL: http://langflow:7860
+      LANGFLOW_ENABLED: "true"
+      LANGFLOW_TIMEOUT_SECONDS: "300"
+      LANGFLOW_FLOW_ID: "${LANGFLOW_FLOW_ID:-}"
+      LANGFLOW_RAG_FLOW_ID: "${LANGFLOW_RAG_FLOW_ID:-}"
+      LANGFLOW_RAG_API_ENABLED: "${LANGFLOW_RAG_API_ENABLED:-false}"
+
     ports:
       - '127.0.0.1:8200:8000'
     volumes:
@@ -87,5 +220,66 @@ services:
       - backend
     restart: unless-stopped
 
+  # Phase 10.9 - Langflow
+  langflow:
+    image: langflowai/langflow:1.13.5
+    ports:
+      - '127.0.0.1:7860:7860'
+    environment:
+      LANGFLOW_HOST: "0.0.0.0"
+      LANGFLOW_PORT: "7860"
+      LANGFLOW_AUTO_LOGIN: "false"
+      LANGFLOW_SUPERUSER: ${LANGFLOW_SUPERUSER}
+      LANGFLOW_SUPERUSER_PASSWORD: ${LANGFLOW_SUPERUSER_PASSWORD:?Set Langflow password}
+      LANGFLOW_CONFIG_DIR: /app/langflow
+      LANGFLOW_SAVE_DB_IN_CONFIG_DIR: "true"
+
+      # Allow local Ollama connection
+      LANGFLOW_SSRF_PROTECTION_ENABLED: "true"
+      LANGFLOW_CONNECTOR_SSRF_VALIDATION_ENABLED: "true"
+      LANGFLOW_SSRF_ALLOWED_HOSTS: "host.docker.internal"
+
+      # Phase 10.9.5 - Privacy and retention controls
+      DO_NOT_TRACK: "true"
+      LANGFLOW_DO_NOT_TRACK: "true"
+      LANGFLOW_NATIVE_TRACING: "false"
+      LANGFLOW_DEACTIVATE_TRACING: "true"
+      LANGFLOW_LOG_LEVEL: "WARNING"
+      LANGFLOW_LOG_TRACE_LOCALS: "false"
+
+      # Disable execution content storage
+      LANGFLOW_TRANSACTIONS_STORAGE_ENABLED: "false"
+      LANGFLOW_VERTEX_BUILDS_STORAGE_ENABLED: "false"
+      LANGFLOW_SYNC_RESULT_STORAGE_ENABLED: "false"
+      LANGFLOW_TELEMETRY_WRITER_ENABLED: "false"
+
+      # Disable external tracing in Langflow
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+
+    volumes:
+      - langflow_data:/app/langflow
+    restart: unless-stopped
+
+networks:
+  phase13_cache:
+    internal: true
+  phase13_broker:
+    internal: true
+
 volumes:
   pg_data:
+  langflow_data:
+  phase13_broker_data:
+
+secrets:
+  openai_api_key:
+    file: ./secrets/openai_api_key.txt
+  langsmith_api_key:
+    file: ./secrets/langsmith_api_key.txt
+  langfuse_public_key:
+    file: ./secrets/langfuse_public_key.txt
+  langfuse_secret_key:
+    file: ./secrets/langfuse_secret_key.txt
+  langflow_api_key:
+    file: ./secrets/langflow_api_key.txt

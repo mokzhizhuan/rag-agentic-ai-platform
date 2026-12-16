@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "module": "CommonJS",
+    "outDir": "/tmp/phase169-contracts"
+  },
+  "files": [
+    "src/features/integration/contracts.ts"
+  ]
+}

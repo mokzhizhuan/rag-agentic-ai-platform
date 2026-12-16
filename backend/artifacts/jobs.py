@@ -19,6 +19,11 @@ class GenerationJob(models.Model):
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        indexes = [
+            models.Index(fields=['status', 'cancel_requested', 'id'], name='gen_queue_claim_idx'),
+            models.Index(fields=['owner_sub', 'status'], name='gen_owner_status_idx'),
+            models.Index(fields=['owner_sub', '-created_at'], name='gen_owner_created_idx'),
+        ]
         ordering = ['-created_at']
 
 

@@ -1,9 +1,27 @@
 from django.db import models
+class ConversationFolder(models.Model):
+    owner_sub = models.CharField(max_length=120, db_index=True)
+    name = models.CharField(max_length=80)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['owner_sub', 'name'], name='chat_folder_owner_name_uniq')]
+
+
 class Conversation(models.Model):
+    folder = models.ForeignKey(ConversationFolder, null=True, blank=True, on_delete=models.SET_NULL, related_name='conversations')
+    pinned = models.BooleanField(default=False)
+    archived = models.BooleanField(default=False)
     owner_sub = models.CharField(max_length=120, db_index=True)
     title = models.CharField(max_length=160)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['owner_sub', '-updated_at'], name='conv_owner_updated_idx'),
+        ]
+
 
 class ChatMessage(models.Model):
     conversation = models.ForeignKey(Conversation,on_delete=models.CASCADE,related_name='messages')
@@ -52,3 +70,6 @@ class MemoryPreference(models.Model):
     mode = models.CharField(max_length=8, default='manual', choices=[('manual','Manual'),('auto','Auto')])
     updated_at = models.DateTimeField(auto_now=True)
 
+
+# Durable agent models are registered under the existing chat app.
+from .durable_models import AgentRun, AgentEvent, AgentApproval

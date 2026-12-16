@@ -1,0 +1,20 @@
+
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "CommonJS",
+        "moduleResolution": "Node",
+        "strict": true,
+        "skipLibCheck": true,
+        "noEmit": false,
+        "noEmitOnError": true,
+        "rootDir": "./src",
+        "outDir": "./.evaluation-test-build"
+    },
+    "include": [
+        "src/types.ts",
+        "src/features/evaluation/evaluationScope.ts",
+        "src/features/evaluation/evaluationMetrics.ts",
+        "src/features/evaluation/evaluationFilterUtils.ts"
+    ]
+}

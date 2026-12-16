@@ -128,3 +128,27 @@ main.rag-shell > section > p.muted {
   line-height: 1.6;
 }
 /* END PHASE8_1_CONTRAST_FIX */
+
+/* BEGIN PHASE14_DARK_PAGE_CONTRAST_FIX */
+
+/* Main headings on dark workspace pages */
+main.rag-shell > section.obs-page > h2,
+main.rag-shell > section.workflow-studio > h2 {
+    color: #f8fafc !important;
+}
+
+/* Secondary headings */
+main.rag-shell > section.obs-page h3,
+main.rag-shell > section.obs-page h4,
+main.rag-shell > section.workflow-studio h3,
+main.rag-shell > section.workflow-studio h4 {
+    color: #e2e8f0 !important;
+}
+
+/* Page descriptions */
+main.rag-shell > section.obs-page > p:not(.error),
+main.rag-shell > section.workflow-studio > p:not(.error) {
+    color: #cbd5e1 !important;
+}
+
+/* END PHASE14_DARK_PAGE_CONTRAST_FIX */

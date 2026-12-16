@@ -1,0 +1,9 @@
+{
+  "document_ids": [9],
+  "settings": {"top_k": 8, "adaptive": true, "metadata_filters": {"filename": "multi-agent-test.txt"}},
+  "cases": [
+    {"id": "literal", "question": "Which authentication service does Project Atlas use?", "relevant_chunk_ids": [45], "answer": "The authentication service is Keycloak. [1]", "expected_grounding": "literal_match"},
+    {"id": "unsupported", "question": "Which authentication service does Project Atlas use?", "relevant_chunk_ids": [45], "answer": "The authentication service is Auth0. [1]", "expected_grounding": "unverified"},
+    {"id": "invalid-citation", "question": "Which authentication service does Project Atlas use?", "relevant_chunk_ids": [45], "answer": "The authentication service is Keycloak. [99]", "expected_grounding": "unverified"}
+  ]
+}

@@ -1,0 +1,109 @@
+/* Dashboard foundation. Scope shell changes; leave feature-specific selectors intact. */
+main.rag-shell.rag-dashboard-shell { --rag-primary:#a5b4fc; --rag-muted:#b7c7de; --rag-surface:#111827; --rag-bg:#0b1120; --rag-border:#334155; display:grid; grid-template-columns:232px minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto; min-height:100vh; background:var(--rag-bg); font-size:14px; line-height:1.5; }
+main.rag-shell.rag-dashboard-shell > header { margin:0; min-height:68px; padding:12px 24px; background:#111827; gap:12px; }
+main.rag-shell.rag-dashboard-shell > header h1 { font-size:20px; line-height:1.2; }
+.rag-brand { min-width:0; }
+.rag-brand > span { color:#b7c7de; font-size:12px; margin-left:34px; }
+main.rag-shell.rag-dashboard-shell .rag-account { justify-content:flex-end; gap:10px; min-width:0; }
+main.rag-shell.rag-dashboard-shell .rag-account .rag-user { max-width:180px; overflow-wrap:anywhere; font-size:13px; }
+main.rag-shell.rag-dashboard-shell .rag-account button { background:#1e293b; color:#f8fafc; border:1px solid #475569; min-height:40px; padding:7px 13px; }
+main.rag-shell.rag-dashboard-shell .rag-menu-toggle { display:none; }
+main.rag-shell.rag-dashboard-shell > nav.rag-navigation { grid-column:1; grid-row:2 / 4; position:sticky; top:68px; align-self:start; min-height:0; max-height:calc(100vh - 68px); overflow:auto; padding:16px 12px; gap:17px; margin:0; background:#111827; }
+main.rag-shell.rag-dashboard-shell > nav.rag-navigation::before { display:none; content:none; }
+.rag-nav-group { display:grid; gap:3px; }
+main.rag-shell .rag-nav-heading { color:#b7c7de; font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; margin:0 10px 4px; }
+main.rag-shell .rag-nav-group button { display:flex; align-items:center; gap:11px; padding:9px 10px; width:100%; text-align:left; background:transparent; color:#cbd5e1; border:1px solid transparent; border-radius:8px; min-height:42px; font:inherit; font-weight:550; }
+main.rag-shell .rag-nav-group button svg { flex:none; color:#a5b4fc; }
+main.rag-shell .rag-nav-group button:hover { background:#1e293b; color:#fff; }
+main.rag-shell .rag-nav-group button.selected { background:#28345e; border-color:#52618d; color:#fff; box-shadow:inset 3px 0 #a5b4fc; }
+.rag-nav-foot { padding:9px 10px 2px; border-top:1px solid #334155; font-size:12px; color:#e2e8f0; }
+.rag-nav-foot span { color:#b7c7de; }
+main.rag-shell.rag-dashboard-shell > .rag-page-messages { grid-column:2; grid-row:2; min-width:0; }
+.rag-page-messages > div { margin:12px 20px 0; background:#172334; border:1px solid #475569; padding:10px; border-radius:8px; overflow-wrap:anywhere; }
+main.rag-shell.rag-dashboard-shell > :is(section,.chat-layout) { grid-column:2; grid-row:3; min-width:0; }
+main.rag-shell.rag-dashboard-shell > p.muted { grid-column:1/-1; grid-row:4; margin:0; padding:12px 24px; }
+main.rag-shell.rag-dashboard-shell > section.rag-overview { background:#0b1120; color:#f8fafc; border:0; border-radius:0; margin:0; padding:26px clamp(14px,2.4vw,34px); display:flex; flex-direction:column; gap:16px; align-self:start; }
+.rag-overview-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+main.rag-shell .rag-overview-heading h2 { color:#f8fafc; margin:3px 0 5px; font-size:clamp(23px,2.1vw,30px); line-height:1.25; }
+main.rag-shell .rag-overview-heading p { margin:0; color:#b7c7de; }
+main.rag-shell .rag-overview-heading .rag-overview-eyebrow { font-size:11px; color:#a5b4fc; font-weight:700; letter-spacing:.1em; }
+.rag-overview-controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+main.rag-shell.rag-dashboard-shell > .rag-overview button { min-height:42px; }
+main.rag-shell.rag-dashboard-shell > .rag-overview .rag-overview-controls button:first-child { background:#4f46e5; color:#fff; border-color:#818cf8; }
+main.rag-shell .rag-overview-status { margin:0; padding:11px 13px; border:1px solid #334155; border-radius:8px; background:#111827; color:#cbd5e1; font-size:13px; }
+.rag-overview-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.rag-overview-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; }
+main.rag-shell .rag-overview :is(.rag-overview-stat,.rag-overview-panel) { min-width:0; margin:0; padding:17px; border:1px solid #334155; border-radius:11px; background:#111827; color:#f8fafc; display:flex; flex-direction:column; gap:8px; box-shadow:none; }
+.rag-overview-label { font-size:13px; font-weight:650; color:#cbd5e1; }
+.rag-overview-number { font-size:32px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; letter-spacing:-.035em; }
+.rag-overview-hint { color:#b7c7de; font-size:12px; margin:0; }
+.rag-overview-detail { color:#a5b4fc; font-size:12px; font-weight:600; }
+main.rag-shell .rag-overview-panel h3 { font-size:17px; color:#f8fafc; margin:0; }
+.rag-overview-line { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; align-items:baseline; border-top:1px solid #334155; padding:9px 0 0; font-size:13px; }
+.rag-overview-line strong { color:#e2e8f0; overflow-wrap:anywhere; font-weight:650; }
+.rag-overview progress { width:100%; height:12px; accent-color:#818cf8; }
+main.rag-shell.rag-dashboard-shell > .rag-overview button.rag-overview-link { background:#1e293b; color:#e0e7ff; border:1px solid #475569; padding:8px 11px; text-align:left; font-size:12px; font-weight:600; margin-top:auto; }
+main.rag-shell.rag-dashboard-shell > .rag-overview button.rag-overview-link:hover { background:#28345e; }
+main.rag-shell.rag-dashboard-shell > .rag-overview .rag-overview-actions button { background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:8px; text-align:left; padding:9px 12px; display:grid; gap:2px; }
+.rag-overview-actions button span { font-size:12px; color:#b7c7de; font-weight:400; }
+.rag-overview-readiness { min-width:0; }
+main.rag-shell .rag-overview-readiness :is(section,article) { background:#111827; color:#f8fafc; border-color:#334155; margin:0; padding:17px; }
+main.rag-shell .rag-overview-readiness .muted { color:#b7c7de; }
+@media(max-width:1250px) { .rag-overview-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:900px) {
+  main.rag-shell.rag-dashboard-shell { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr) auto; }
+  main.rag-shell.rag-dashboard-shell > header { position:static; padding:10px 14px; flex-wrap:wrap; }
+  main.rag-shell.rag-dashboard-shell .rag-menu-toggle { display:inline-block; }
+  main.rag-shell.rag-dashboard-shell > nav.rag-navigation { display:none; grid-column:1; grid-row:2; position:static; max-height:none; overflow:visible; border:0; border-bottom:1px solid #334155; }
+  main.rag-shell.rag-dashboard-shell > nav.rag-navigation.rag-navigation-open { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  main.rag-shell.rag-dashboard-shell > .rag-page-messages { grid-column:1; grid-row:3; }
+  main.rag-shell.rag-dashboard-shell > :is(section,.chat-layout) { grid-column:1; grid-row:4; }
+  main.rag-shell.rag-dashboard-shell > p.muted { grid-column:1; grid-row:5; padding:10px 14px; }
+  main.rag-shell .rag-nav-group button { min-height:44px; }
+}
+@media(max-width:600px) {
+  .rag-overview-columns { grid-template-columns:minmax(0,1fr); }
+  main.rag-shell.rag-dashboard-shell > section.rag-overview { padding:16px 12px; }
+  main.rag-shell.rag-dashboard-shell > nav.rag-navigation.rag-navigation-open { grid-template-columns:minmax(0,1fr); }
+  main.rag-shell.rag-dashboard-shell .rag-account { width:100%; justify-content:space-between; }
+  main.rag-shell.rag-dashboard-shell .rag-account .rag-user { flex:1; text-align:right; }
+  main.rag-shell .rag-overview :is(.rag-overview-stat,.rag-overview-panel) { padding:13px; }
+  main.rag-shell.rag-dashboard-shell > .rag-overview button { min-height:44px; }
+  .rag-overview-stats { gap:8px; }
+  .rag-overview-number { font-size:27px; }
+}
+@media(max-width:350px) { .rag-overview-stats { grid-template-columns:minmax(0,1fr); } }
+
+/* Product workspace refinement: narrowly scoped component styles. */
+main.rag-shell.rag-dashboard-shell > nav.rag-navigation .rag-engineering-toggle {background:#1e293b;color:#e2e8f0;border:1px solid #475569;text-align:left;min-height:42px;font-size:13px;padding:8px 12px;}
+main.rag-shell .rag-chart-row {display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,3fr) 48px;align-items:center;gap:12px;padding:7px 0;}
+main.rag-shell .rag-chart-row strong {text-align:right;font-variant-numeric:tabular-nums;}
+main.rag-shell .rag-chart-row progress,main.rag-shell .rag-workflow-progress {width:100%;height:13px;accent-color:#818cf8;}
+main.rag-shell .rag-chat-inspector {margin:0 0 8px;padding:10px 12px;background:#172334;border:1px solid #475569;color:#e2e8f0;align-self:stretch;}
+main.rag-shell .rag-chat-inspector summary {font-size:13px;color:#cbd5e1;}
+main.rag-shell .chat-empty {min-height:180px;display:flex;flex-direction:column;justify-content:center;gap:8px;}
+main.rag-shell .chat-empty strong {font-size:clamp(18px,2vw,25px);color:#f8fafc;}
+main.rag-shell > section.artifact-studio > article.rag-create-form textarea#artifact-prompt {min-height:144px;}
+main.rag-shell .rag-library-tools {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin:12px 0;}
+main.rag-shell .rag-library-tools label {display:grid;gap:5px;min-width:0;}
+main.rag-shell .rag-library-tools :is(input,select) {width:100%;padding:9px;font:inherit;min-height:40px;}
+main.rag-shell .rag-file-library .doc {margin:7px 0;padding:12px;}
+main.rag-shell .rag-file-library .artifact-file-title {font-size:15px;}
+main.rag-shell .workflow-studio .rag-flow-steps {display:flex;flex-wrap:wrap;gap:8px;list-style-position:inside;padding:10px;}
+main.rag-shell .workflow-studio .rag-flow-steps li {background:#23344c;border:1px solid #475569;border-radius:7px;padding:8px 12px;flex:1 1 120px;}
+main.rag-shell .rag-job-chart {background:#172334;border:1px solid #334155;padding:18px;margin:14px 0;}
+main.rag-shell .rag-technical-details {margin:0;background:#111827;border:1px solid #334155;padding:14px;border-radius:10px;color:#cbd5e1;}
+main.rag-shell .rag-technical-details > summary {padding:2px 0 8px;}
+main.rag-shell .rag-capability-status {display:inline-block;padding:3px 8px;border-radius:5px;font-size:12px;font-weight:600;white-space:nowrap;}
+main.rag-shell .rag-capability-supported {background:#12372f;color:#a7f3d0;}
+main.rag-shell .rag-capability-conditional {background:#3c301c;color:#fde68a;}
+main.rag-shell .rag-capability-unlisted {background:#1e293b;color:#cbd5e1;}
+@media(min-width:1450px){main.rag-shell.rag-dashboard-shell > section.artifact-studio:has(> .rag-create-form):has(> .rag-file-library) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-content:start;align-items:start;}main.rag-shell > section.artifact-studio:has(> .rag-create-form):has(> .rag-file-library) > :not(.rag-create-form):not(.rag-file-library) {grid-column:1/-1;}main.rag-shell > section.artifact-studio > article:is(.rag-create-form,.rag-file-library) {margin:0;min-width:0;}}
+@media(max-width:600px){main.rag-shell .rag-library-tools {grid-template-columns:1fr;}main.rag-shell .rag-chart-row {grid-template-columns:minmax(75px,1fr) minmax(0,2fr) 36px;gap:6px;}}
+
+/* Collapsible workspace panels: preserve mounted child controls and live jobs. */
+main.rag-shell .rag-overview-toggle > summary { cursor:pointer; font-size:15px; font-weight:650; color:#e2e8f0; padding:4px 0; overflow-wrap:anywhere; }
+main.rag-shell .rag-overview-toggle[open] > summary { margin-bottom:12px; }
+main.rag-shell .rag-overview-toggle > summary:focus-visible { outline:2px solid #a5b4fc; outline-offset:4px; }
+main.rag-shell .rag-generation-jobs > details { margin-top:12px; }
+main.rag-shell .rag-generation-jobs select { margin:8px; max-width:100%; }

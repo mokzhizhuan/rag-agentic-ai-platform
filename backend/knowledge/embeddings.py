@@ -1,7 +1,9 @@
 import os
 import requests
+from core.ai_resources import local_call, local_post
 from rest_framework.exceptions import ValidationError
-
+from config.secret_manager import is_openai_configured,get_openai_api_key
+from .retrieval_security import validate_embedding_batch, ordered_openai_vectors
 # Embedding provider can be chosen independently of the future chat model.
 def config():
     provider = os.getenv('EMBEDDING_PROVIDER', 'ollama').strip().lower()
@@ -18,20 +20,23 @@ def embed(texts):
     try:
         if provider == 'ollama':
             base = os.getenv('OLLAMA_BASE_URL','http://host.docker.internal:11434').rstrip('/')
-            res = requests.post(base+'/api/embed', json={'model':model, 'input': texts}, timeout=180)
-            res.raise_for_status()
-            vectors = res.json()['embeddings']
+            with local_call():
+                res = local_post(requests.post, base+'/api/embed', json={'model':model, 'input': texts}, timeout=180)
+                res.raise_for_status()
+                vectors = res.json()['embeddings']
         else:
-            key = os.getenv('OPENAI_API_KEY', '')
+            key = get_openai_api_key()
             if not key: raise ValidationError({'embedding': 'OPENAI_API_KEY is not configured'})
             res = requests.post('https://api.openai.com/v1/embeddings',
                 headers={'Authorization':f'Bearer {key}'},
-                json={'model':model,'input':texts}, timeout=180)
-            res.raise_for_status()
+                json={'model':model,'input':texts}, timeout=180, allow_redirects=False)
+            if not 200 <= res.status_code < 300:
+                raise ValidationError({'embedding': 'Embedding provider returned a non-success status'})
             result = res.json()['data']
-            vectors = [item['embedding'] for item in sorted(result,key=lambda x:x['index'])]
-    except (requests.RequestException, KeyError, TypeError, ValueError) as e:
-        raise ValidationError({'embedding': 'Embedding request failed; check model availability and backend logs'}) from e
-    if len(vectors) != len(texts) or any(not v for v in vectors):
-        raise ValidationError({'embedding':'Embedding service returned unexpected vector count'})
-    return vectors
+            vectors = ordered_openai_vectors(result, len(texts))
+    except (requests.RequestException, KeyError, TypeError, ValueError):
+        raise ValidationError({'embedding': 'Embedding request failed; check model availability and backend logs'}) from None
+    try:
+        return validate_embedding_batch(vectors, len(texts))
+    except ValueError as exc:
+        raise ValidationError({'embedding': str(exc)}) from None

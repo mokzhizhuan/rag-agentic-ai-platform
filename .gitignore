@@ -1,7 +1,35 @@
 .env
+.env.*
+!.env.example
+
+secrets/
+
 __pycache__/
 *.pyc
 .venv/
 node_modules/
 dist/
 *.sqlite3
+frontend/.evaluation-test-build/
+frontend/.chat-stream-test-build/
+# Local uploads and generated artifacts
+/backend/media/knowledge/
+*.tsbuildinfo
+/phase10-*.zip
+
+# Private runtime media
+/backend/media/
+frontend/.chat-attachment-test-build/
+
+# Release verification and private backup outputs
+frontend/.integration-test-build/
+*.dump
+*.pgdump
+*.backup.tar
+/release-evidence/
+/release-backups/
+*.tar
+*.7z
+*.sqlite
+
+frontend/.retrieval-test-build/

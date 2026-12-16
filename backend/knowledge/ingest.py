@@ -4,7 +4,15 @@ from docx import Document as WordDocument
 from pypdf import PdfReader
 from .embeddings import embed, config
 from .models import KnowledgeChunk
-
+from .structured_ingestion import extract_structured
+from django.db import transaction
+from .advanced_chunking import STRATEGIES, MAX_UNITS, advanced_chunks, sentence_units
+from ai_frameworks.langchain_splitter import (
+    split_text_langchain,
+)
+from ai_frameworks.llamaindex_splitter import (
+    split_text_llamaindex,
+)
 
 def extract(filename, binary):
     suffix = Path(filename).suffix.lower()
@@ -38,22 +46,101 @@ def split_text(text, size=1000, overlap=160):
     return chunks
 
 
+
+@transaction.atomic
 def ingest_document(doc, binary):
-    parts=[]
-    for page,text in extract(doc.filename,binary):
-        for chunk in split_text(text): parts.append((page,chunk))
-    if not parts: raise ValueError('Document contains no extractable text (scanned PDFs require OCR)')
-    if len(parts)>500: raise ValueError('Document exceeds 500 chunks in this starter version')
-    provider, model=config()
-    idx=0
-    for batch_start in range(0,len(parts),12):
-        batch=parts[batch_start:batch_start+12]
-        vectors=embed([text for _,text in batch])
-        KnowledgeChunk.objects.bulk_create([
-            KnowledgeChunk(document=doc,index=batch_start+i,page=page,text=text,embedding=vector)
-            for i,((page,text),vector) in enumerate(zip(batch,vectors))
+
+    engine = doc.ingestion_engine
+
+    if engine not in ("custom", "langchain", "llamaindex"):
+        raise ValueError(
+            "Unsupported ingestion framework."
+        )
+
+    strategy = doc.chunking_strategy
+    if strategy not in STRATEGIES or (strategy != "standard" and engine != "custom"):
+        raise ValueError("Unsupported chunking strategy for ingestion framework")
+    parts = []
+    suffix = Path(doc.filename).suffix.lower()
+    structured = suffix in (".csv", ".xlsx") or (strategy != "standard" and suffix in (".pdf", ".docx"))
+    pages = extract_structured(doc.filename, binary) if structured else [(page, text, {}) for page, text in extract(doc.filename, binary)]
+    if strategy != "standard":
+        planned = [(page, text, source, sentence_units(text)) for page, text, source in pages]
+        if sum(len(spans) for _, _, _, spans in planned) > MAX_UNITS:
+            raise ValueError("Advanced chunking unit limit exceeded")
+        for page, text, source, spans in planned:
+            parts.extend((page, chunk, {**metadata, **source}) for chunk, metadata in advanced_chunks(text, strategy, embed, spans=spans))
+    for page, text, source in (pages if strategy == "standard" else []):
+
+        if engine == "langchain":
+            chunks = split_text_langchain(text)
+
+        elif engine == "llamaindex":
+            chunks = split_text_llamaindex(text)
+
+        else:
+            chunks = split_text(text)
+
+        for chunk in chunks:
+            parts.append((page, chunk, source))
+
+    if not parts:
+        raise ValueError(
+            "Document contains no extractable text "
+            "(scanned PDFs require OCR)"
+        )
+
+    if len(parts) > 500:
+        raise ValueError(
+            "Document exceeds 500 chunks."
+        )
+
+    provider, model = config()
+
+    idx = 0
+
+    for batch_start in range(
+        0,
+        len(parts),
+        12,
+    ):
+
+        batch = parts[
+            batch_start:batch_start + 12
+        ]
+
+        vectors = embed([
+            text for _, text, _ in batch
         ])
-        idx+=len(batch)
-    doc.chunk_count=idx;doc.embedding_provider=provider;doc.embedding_model=model
-    doc.status='ready';doc.error=''
-    doc.save(update_fields=['chunk_count','embedding_provider','embedding_model','status','error'])
+
+        if len(vectors) != len(batch):
+            raise ValueError("Unexpected embedding count")
+        KnowledgeChunk.objects.bulk_create([
+            KnowledgeChunk(
+                document=doc,
+                index=batch_start + i,
+                page=page,
+                text=text,
+                embedding=vector,
+                chunk_metadata=metadata,
+            )
+
+            for i, ((page, text, metadata), vector)
+            in enumerate(zip(batch, vectors))
+        ])
+
+        idx += len(batch)
+
+    doc.chunk_count = idx
+    doc.embedding_provider = provider
+    doc.embedding_model = model
+    doc.status = "ready"
+    doc.error = ""
+
+    doc.save(update_fields=[
+        "chunk_count",
+        "embedding_provider",
+        "embedding_model",
+        "status",
+        "error",
+    ])

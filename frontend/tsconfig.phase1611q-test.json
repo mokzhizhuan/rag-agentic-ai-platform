@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "module": "CommonJS",
+    "strict": true,
+    "skipLibCheck": true,
+    "outDir": "/tmp/phase1611q-contracts"
+  },
+  "include": [
+    "src/features/workflows/workflowContracts.ts"
+  ]
+}

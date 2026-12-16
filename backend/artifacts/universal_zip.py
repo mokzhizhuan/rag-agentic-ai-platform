@@ -10,6 +10,7 @@ import os
 import posixpath
 import re
 import zipfile
+import unicodedata
 from pathlib import PurePosixPath
 from typing import Callable
 from chat.providers import stream_generate
@@ -91,13 +92,20 @@ def _json(raw: str):
 def _safe_path(raw: str) -> str:
     if not isinstance(raw, str) or not raw or len(raw)>180 or '\\' in raw or '\x00' in raw:
         raise UniversalZipError(f'Invalid project path: {str(raw)[:70]}')
+    if unicodedata.normalize('NFC', raw) != raw:
+        raise UniversalZipError('Project path must use NFC normalization.')
+    for segment in raw.split('/'):
+        if (segment != segment.strip() or segment.endswith('.')
+                or any(c in '<>"|?*' or unicodedata.category(c) in ('Cc', 'Cf', 'Cs') for c in segment)
+                or re.fullmatch(r'(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])', segment.split('.')[0].rstrip(' '), re.I)):
+            raise UniversalZipError('Nonportable project path.')
     path = PurePosixPath(raw)
     if (path.is_absolute() or len(path.parts)>9 or any(p in ('', '.', '..') or p.startswith('~') for p in raw.split('/'))
         or re.match(r'^[a-zA-Z]:', raw) or ':' in raw or any(ord(c)<32 for c in raw)):
         raise UniversalZipError(f'Unsafe project path: {raw}')
     if path.suffix.lower() not in ALLOWED_EXT and path.name not in ALLOWED_BASENAMES:
         raise UniversalZipError(f'Unsupported project file: {raw}')
-    if path.name == '.env' or path.name.endswith(('.pem','.key','.p12','.pfx')):
+    if path.name.casefold() == '.env' or path.name.casefold().endswith(('.pem','.key','.p12','.pfx')):
         raise UniversalZipError(f'Credentials/private keys must not be packaged: {raw}')
     return str(path)
 
@@ -267,6 +275,12 @@ def cross_file_issues(files: dict[str,str], prompt: str = ""):
 def package_zip(files: dict[str,str], manifest: dict) -> bytes:
     if not 2 <= len(files) <= MAX_FILES+2:
         raise UniversalZipError('Invalid file count')
+    paths = [_safe_path(path).casefold() for path in files]
+    if len(set(paths)) != len(paths) or any(
+        '/'.join(path.split('/')[:i]) in paths
+        for path in paths for i in range(1, len(path.split('/')))
+    ):
+        raise UniversalZipError('Conflicting project paths.')
     if sum(len(v.encode('utf-8')) for v in files.values()) > MAX_TOTAL_BYTES:
         raise UniversalZipError('Project exceeds total size limit')
     dest=io.BytesIO()
@@ -356,4 +370,6 @@ def generate_universal_zip(prompt: str, provider: str, progress: Callable[[str,i
     status('Packaging ZIP and checking integrity',96)
     blob=package_zip(generated,manifest)
     status('ZIP project complete',100)
+    from .naming import record_generated_title
+    record_generated_title(plan['name'])
     return blob

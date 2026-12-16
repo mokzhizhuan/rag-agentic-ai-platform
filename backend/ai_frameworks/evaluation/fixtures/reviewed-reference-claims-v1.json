@@ -1,0 +1,206 @@
+{
+  "approval_status": "approved",
+  "manifest": {
+    "profile": "reviewed-reference-claims-v1",
+    "capture_sha256": "7c79895408f8349492124b74a21a9c48751c3a184ce9af929ed250ab92e5a477",
+    "case_count": 10,
+    "answerable_count": 9,
+    "reference_claim_count": 21,
+    "cases": [
+      {
+        "case_id": "R01-framework-comparison",
+        "reference": "LangChain provides model integration, prompt templates, document retrieval and text splitting. LangGraph provides stateful agent workflows and conditional routing.",
+        "reference_sha256": "7cc579bb60738ff328dc2da8a80a17588a353378bd0dabf5b728beb5baf8d982",
+        "answerable": true,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 6,
+        "reference_claims": [
+          {
+            "claim_id": "C001",
+            "statement": "LangChain provides model integration."
+          },
+          {
+            "claim_id": "C002",
+            "statement": "LangChain provides prompt templates."
+          },
+          {
+            "claim_id": "C003",
+            "statement": "LangChain provides document retrieval."
+          },
+          {
+            "claim_id": "C004",
+            "statement": "LangChain provides text splitting."
+          },
+          {
+            "claim_id": "C005",
+            "statement": "LangGraph provides stateful agent workflows."
+          },
+          {
+            "claim_id": "C006",
+            "statement": "LangGraph provides conditional routing."
+          }
+        ],
+        "claim_set_sha256": "51da4360cbc1d1e6417c8a43a452add13fe5db3d1b7197b0f87c968df8aaad7f"
+      },
+      {
+        "case_id": "R02-keycloak",
+        "reference": "Keycloak provides user authentication and single sign-on.",
+        "reference_sha256": "b00dfc98761ca79a8521af58819266e2ad6c686b978b1b7bff049146fc6c11ce",
+        "answerable": true,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 2,
+        "reference_claims": [
+          {
+            "claim_id": "C001",
+            "statement": "Keycloak provides user authentication."
+          },
+          {
+            "claim_id": "C002",
+            "statement": "Keycloak provides single sign-on."
+          }
+        ],
+        "claim_set_sha256": "9f09f5c9e9d01dfcd5a8fcc94e2fcffd8a7ec4c570082ff04d2656c425616381"
+      },
+      {
+        "case_id": "R03-django-jwt",
+        "reference": "Django validates JWT access tokens before allowing API access.",
+        "reference_sha256": "286f92511beac2caea3900ea9bb158e62693790607a4c4d03a253324e47cc10e",
+        "answerable": true,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 1,
+        "reference_claims": [
+          {
+            "claim_id": "C001",
+            "statement": "Django validates JWT access tokens before allowing API access."
+          }
+        ],
+        "claim_set_sha256": "e755284e25b7d6a3022c607948b1abd6c5edf10b0e8a374aed3ddb7da2c0e316"
+      },
+      {
+        "case_id": "R04-database",
+        "reference": "PostgreSQL stores application data. pgvector provides vector similarity search.",
+        "reference_sha256": "6104c0b0c9898239ea780700fdf642137a179ca85b659596bdbfdd9feec7c9f0",
+        "answerable": true,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 2,
+        "reference_claims": [
+          {
+            "claim_id": "C001",
+            "statement": "PostgreSQL stores application data."
+          },
+          {
+            "claim_id": "C002",
+            "statement": "pgvector provides vector similarity search."
+          }
+        ],
+        "claim_set_sha256": "2fab857f43c719e8f19a7f8b130061b27760a9f8a2562e61ed592602179b4332"
+      },
+      {
+        "case_id": "R05-embeddings",
+        "reference": "Ollama generates local embeddings using nomic-embed-text.",
+        "reference_sha256": "8574333a68b81c906602083fa364405e920cff78f3cd46e66ac05eb257fe2085",
+        "answerable": true,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 1,
+        "reference_claims": [
+          {
+            "claim_id": "C001",
+            "statement": "Ollama generates local embeddings using nomic-embed-text."
+          }
+        ],
+        "claim_set_sha256": "c2a23ad7372014555f306fa30f79ef2e56834ff865e7c718302f610f53047d9a"
+      },
+      {
+        "case_id": "R06-secret-management",
+        "reference": "Docker Secrets protects the OpenAI API key from frontend exposure.",
+        "reference_sha256": "a8055de91b5e37e9a542e3d099532b38a6425019dd639e7c33c514efca5564d1",
+        "answerable": true,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 1,
+        "reference_claims": [
+          {
+            "claim_id": "C001",
+            "statement": "Docker Secrets protects the OpenAI API key from frontend exposure."
+          }
+        ],
+        "claim_set_sha256": "61ed8c9e18790b75f4a96e355cb1fe3269e2fc0a619db4926e4fe060af7d4581"
+      },
+      {
+        "case_id": "R07-langchain",
+        "reference": "LangChain provides model integration, prompt templates, document retrieval and text splitting.",
+        "reference_sha256": "608047895b66c300e5f2018399663909477bfa4c17b4ec944d6ae5dee6912c7f",
+        "answerable": true,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 4,
+        "reference_claims": [
+          {
+            "claim_id": "C001",
+            "statement": "LangChain provides model integration."
+          },
+          {
+            "claim_id": "C002",
+            "statement": "LangChain provides prompt templates."
+          },
+          {
+            "claim_id": "C003",
+            "statement": "LangChain provides document retrieval."
+          },
+          {
+            "claim_id": "C004",
+            "statement": "LangChain provides text splitting."
+          }
+        ],
+        "claim_set_sha256": "04024d77c48f2482670acacde4889ee3075eec6b067b3fede41d19eab1087b45"
+      },
+      {
+        "case_id": "R08-langgraph",
+        "reference": "LangGraph provides stateful agent workflows and conditional routing.",
+        "reference_sha256": "9d9ac526759c6cb1ed8cb65342ab70c882a8f73da222612450a11e20baee1170",
+        "answerable": true,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 2,
+        "reference_claims": [
+          {
+            "claim_id": "C001",
+            "statement": "LangGraph provides stateful agent workflows."
+          },
+          {
+            "claim_id": "C002",
+            "statement": "LangGraph provides conditional routing."
+          }
+        ],
+        "claim_set_sha256": "7ecca5798d228fe790a938f3bb19900a9e96963afdecb46dcb163643926f0e8a"
+      },
+      {
+        "case_id": "R09-unanswerable",
+        "reference": "The AI Framework Architecture document does not specify the maximum number of concurrent API users.",
+        "reference_sha256": "efbc5d7058b2ca56e24f3005bb46670a21b24d6d433347f1b8bc97a195290efa",
+        "answerable": false,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 0,
+        "reference_claims": [],
+        "claim_set_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      {
+        "case_id": "R10-textnode",
+        "reference": "TextNode stores text and associated metadata.",
+        "reference_sha256": "0b89ff5b3c0e7e089b9087eea3519f51e24ee03146b6f755512b6f07e7091650",
+        "answerable": true,
+        "claim_origin": "manual-reviewed-v1",
+        "reference_claim_count": 2,
+        "reference_claims": [
+          {
+            "claim_id": "C001",
+            "statement": "TextNode stores text."
+          },
+          {
+            "claim_id": "C002",
+            "statement": "TextNode stores associated metadata."
+          }
+        ],
+        "claim_set_sha256": "23ddd0b4196053c04e6fa8a3df25c38a0c56c825aab74d05c80c684399f9202f"
+      }
+    ],
+    "manifest_sha256": "b0c9a1a05693cfd7890e25bee269d58090ba102245143157ba15c0b84f6374d1"
+  }
+}

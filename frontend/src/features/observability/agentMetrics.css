@@ -1,0 +1,15 @@
+.agent-metrics { background:#172334; border:1px solid #334155; border-radius:8px; padding:1rem; margin:1rem 0; min-width:0; color:#e2e8f0; overflow-wrap:anywhere; }
+.agent-metrics-muted { color:#b6c5d8; font-size:.875rem; }
+.agent-metrics button { margin:.25rem .5rem .25rem 0; }
+.agent-stat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:.75rem; margin:.75rem 0; }
+.agent-stat { display:flex; flex-direction:column; gap:.35rem; border:1px solid #475569; border-radius:6px; padding:.75rem; background:#111827; }
+.agent-stat small { color:#b6c5d8; }
+.agent-stat strong { font-size:1.15rem; font-variant-numeric:tabular-nums; }
+.agent-table-wrap { overflow-x:auto; }
+.agent-table-wrap table { border-collapse:collapse; width:100%; font-size:.85rem; }
+.agent-table-wrap th,.agent-table-wrap td { padding:.55rem; text-align:left; border-bottom:1px solid #334155; }
+.agent-trace { border:1px solid #475569; border-radius:6px; padding:.75rem; margin:.5rem 0; }
+.agent-trace summary { cursor:pointer; }
+.agent-fixture-pass { color:#86efac; }
+.agent-fixture-fail { color:#fca5a5; }
+.agent-fixture-unscored,.agent-fixture-not_observed { color:#fde68a; }

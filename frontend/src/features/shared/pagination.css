@@ -1,0 +1,31 @@
+.rag-pagination { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:12px 0; padding:12px 0; border-top:1px solid #334155; color:#e2e8f0; font-size:13px; }
+.rag-pagination label,.rag-pagination-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.rag-pagination button,.rag-pagination select { min-height:34px; padding:5px 9px; }
+.rag-pagination button:disabled { opacity:.55; cursor:not-allowed; }
+.rag-knowledge-columns { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr); gap:16px; align-items:start; }
+.rag-knowledge-columns > div { min-width:0; }
+.rag-knowledge-columns article { margin:0 0 16px; min-width:0; }
+.rag-knowledge-columns .doc { overflow-wrap:anywhere; }
+.rag-knowledge-columns details { margin:12px 0; }
+.rag-knowledge-columns summary { cursor:pointer; color:#c7d2fe; }
+.rag-knowledge-columns input[type=search] { width:100%; min-height:36px; }
+@media(max-width:1000px) { .rag-knowledge-columns {grid-template-columns:minmax(0,1fr);} }
+
+main.rag-shell .rag-knowledge-columns article {background:#172234; color:#f8fafc; border:1px solid #35445a; border-radius:9px; padding:16px;}
+main.rag-shell .rag-knowledge-columns article input, main.rag-shell .rag-knowledge-columns article select {color:#f8fafc; background:#0b1220; border-color:#465670;}
+
+/* Compact knowledge library only; leave artifact and other details unchanged. */
+main.rag-shell .rag-knowledge-columns details.rag-document-library { margin:0; padding:0; border:0; background:transparent; }
+main.rag-shell .rag-document-library > summary { font-size:16px; font-weight:650; padding:6px 0; min-height:32px; }
+main.rag-shell .rag-document-library-content { min-width:0; padding-top:8px; }
+main.rag-shell .rag-document-rows { display:grid; gap:6px; min-width:0; }
+main.rag-shell .rag-document-rows .rag-compact-document { display:flex; align-items:flex-start; gap:12px; margin:0; padding:10px 12px; min-width:0; border:1px solid #35445a; border-radius:6px; }
+main.rag-shell .rag-compact-document strong { overflow-wrap:anywhere; }
+main.rag-shell .rag-compact-document p { margin:3px 0; }
+main.rag-shell .rag-compact-document details.rag-document-detail { margin:2px 0 0; padding:0; border:0; border-radius:0; background:transparent; }
+main.rag-shell .rag-document-detail > summary { display:list-item; width:fit-content; max-width:100%; min-height:28px; padding:4px 4px 4px 0; font-size:12px; font-weight:500; color:#c7d2fe; }
+main.rag-shell .rag-document-detail[open] > p { margin:4px 0; }
+main.rag-shell .rag-document-delete { flex-shrink:0; min-height:34px; padding:5px 9px; background:transparent; color:#fecaca; border:1px solid #8b5260; border-radius:6px; }
+main.rag-shell .rag-document-delete:hover { background:#472534; }
+main.rag-shell .rag-document-library summary:focus-visible, main.rag-shell .rag-document-delete:focus-visible { outline:2px solid #a5b4fc; outline-offset:3px; }
+@media(max-width:480px) { main.rag-shell .rag-document-rows .rag-compact-document { gap:8px; padding:8px; } }

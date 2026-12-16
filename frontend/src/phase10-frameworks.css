@@ -1,0 +1,156 @@
+
+.ai-pipeline-panel {
+  background: #172334;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.ai-pipeline-title {
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.ai-pipeline-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ai-pipeline-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ai-pipeline-grid small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.ai-pipeline-grid strong {
+  color: #e2e8f0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ai-pipeline-flow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid #334155;
+}
+
+.ai-pipeline-flow span {
+  background: #243247;
+  color: #cbd5e1;
+  border: 1px solid #475569;
+  border-radius: 5px;
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
+.ai-pipeline-flow b {
+  color: #818cf8;
+  font-size: 12px;
+}
+
+.ai-pipeline-note {
+  display: block;
+  color: #94a3b8;
+  font-size: 11px;
+  margin-top: 8px;
+}
+
+@media (max-width: 1100px) {
+  .ai-pipeline-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .ai-pipeline-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* Phase 10 - Dark mode source citations */
+
+.chat-panel .message details {
+  background: #172334;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  color: #e2e8f0;
+  padding: 10px;
+  margin-top: 10px;
+}
+
+.chat-panel .message details summary {
+  color: #93c5fd;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-panel .message .source {
+  background: #111827;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 10px;
+  margin-top: 8px;
+  color: #cbd5e1;
+}
+
+.chat-panel .message .source strong {
+  color: #e2e8f0;
+}
+
+.chat-panel .message .source small {
+  color: #94a3b8;
+}
+
+.chat-panel .message .source p {
+  color: #cbd5e1;
+}
+/* Phase 10 - Dark mode source citations */
+
+.chat-panel .message details {
+  background: #172334;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  color: #e2e8f0;
+  padding: 10px;
+  margin-top: 10px;
+}
+
+.chat-panel .message details summary {
+  color: #93c5fd;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-panel .message .source {
+  background: #111827;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 10px;
+  margin-top: 8px;
+  color: #cbd5e1;
+}
+
+.chat-panel .message .source strong {
+  color: #e2e8f0;
+}
+
+.chat-panel .message .source small {
+  color: #94a3b8;
+}
+
+.chat-panel .message .source p {
+  color: #cbd5e1;
+}

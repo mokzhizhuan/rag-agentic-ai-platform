@@ -25,15 +25,21 @@ def research(question):
     try:
         response = requests.get('https://api.search.brave.com/res/v1/web/search',
             params={'q':query,'count':5,'safesearch':'moderate'},
-            headers={'Accept':'application/json','X-Subscription-Token':key},timeout=(6,15))
-        if not response.ok: raise WebResearchError(f'Web search provider returned HTTP {response.status_code}.')
+            headers={'Accept':'application/json','X-Subscription-Token':key},timeout=(6,15),allow_redirects=False)
+        if response.status_code != 200: raise WebResearchError(f'Web search provider returned HTTP {response.status_code}.')
         body = response.json()
-    except requests.RequestException as exc:
-        raise WebResearchError('Web search provider is unavailable.') from exc
+    except (requests.RequestException, ValueError):
+        raise WebResearchError('Web search provider is unavailable.') from None
+    if not isinstance(body, dict) or not isinstance(body.get('web', {}), dict):
+        raise WebResearchError('Invalid web search response.')
+    items = body.get('web', {}).get('results', [])
+    if not isinstance(items, list):
+        raise WebResearchError('Invalid web search response.')
     results = []
-    for item in body.get('web',{}).get('results',[])[:5]:
+    for item in items[:5]:
+        if not isinstance(item, dict): continue
         url=item.get('url','')
-        if not url.startswith(('https://','http://')): continue
+        if not isinstance(url, str) or not url.startswith(('https://','http://')): continue
         results.append({'title':str(item.get('title',''))[:180],
                         'url':url[:1200], 'snippet':re.sub('<[^>]+>', '',str(item.get('description','')))[:500]})
     return results

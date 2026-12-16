@@ -1,0 +1,36 @@
+# Local source only: do not bake private runtime data into a backend image.
+media/
+**/media/
+.env
+.env.*
+**/.env
+**/.env.*
+secrets/
+**/secrets/
+**/__pycache__/
+**/*.pyc
+.venv/
+**/.venv/
+.git/
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/*.dump
+**/*.pgdump
+**/*.tar
+**/*.tar.gz
+**/*.7z
+**/*.zip
+**/*.pem
+**/*.key
+**/*.bak*
+**/*.backup*
+
+# Additional private backup and credential container exclusions.
+**/.git/
+**/*.before*
+**/*.hc
+**/*.vhd
+**/*.vhdx
+**/*.pfx
+**/*.p12

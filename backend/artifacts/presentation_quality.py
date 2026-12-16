@@ -404,6 +404,8 @@ def generate_presentation(prompt: str, provider: str,
             notify('Rendering editable slides', 73)
             output = render_presentation(plan)
             notify('PowerPoint validated', 95)
+            from .naming import record_generated_title
+            record_generated_title(plan['title'])
             return output
         except PresentationQualityError as exc:
             last = exc

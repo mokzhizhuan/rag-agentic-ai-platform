@@ -1,3 +1,9 @@
+from core.quotas import limit_inflight
+from collections.abc import Mapping
+from datetime import datetime, timezone
+from time import perf_counter
+from ai_frameworks.observability.recorder import record
+from ai_frameworks.observability.stream_outcome import observe_stream
 from django.db import transaction
 from rest_framework.renderers import BaseRenderer, JSONRenderer
 
@@ -6,8 +12,27 @@ class EventStreamRenderer(BaseRenderer):
     format = 'event-stream'
     charset = 'utf-8'
     def render(self, data, accepted_media_type=None, renderer_context=None):
-        return data
-
+        # Successful requests return StreamingHttpResponse and bypass this
+        # renderer. DRF validation/authentication failures must be JSON, not
+        # an iterable of dictionary keys masquerading as an SSE response.
+        if renderer_context and renderer_context.get('response') is not None:
+            renderer_context['response']['Content-Type'] = 'application/json'
+        return JSONRenderer().render(data, accepted_media_type, renderer_context)
+from ai_frameworks.langgraph_agent.streaming import stream_graph_events
+from ai_frameworks.langgraph_agent.persistence.checkpoints import (
+    locked_thread, delete_checkpoints, inspect_checkpoints, ThreadBusy,
+)
+from ai_frameworks.engine import (
+    stream_with_engine,
+    SUPPORTED_ENGINES,
+)
+from ai_frameworks.langchain_rag import (
+    retrieve_passages as langchain_retrieve_passages,
+)
+from ai_frameworks.llamaindex_rag import (
+    retrieve_passages as llamaindex_retrieve_passages,
+    LlamaIndexRAGError,
+)
 from django.shortcuts import get_object_or_404
 from pgvector.django import CosineDistance
 from rest_framework.decorators import api_view, permission_classes, renderer_classes
@@ -15,9 +40,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from knowledge.models import KnowledgeChunk
 from knowledge.embeddings import embed,config
+from .conversation_titles import conversation_title
 from .models import Conversation,ChatMessage,UserMemory,ConversationSummary,MemoryPreference
 from .providers import generate,chat_settings,ChatProviderError
-
+from config.secret_manager import is_openai_configured
 
 def serialize_conversation(c):
     return {'id':c.pk,'title':c.title,'created_at':c.created_at.isoformat(),'updated_at':c.updated_at.isoformat()}
@@ -35,13 +61,38 @@ def conversations(request):
 def conversation_detail(request,pk):
     c=get_object_or_404(Conversation,pk=pk,owner_sub=request.user.sub)
     if request.method=='DELETE':
-        c.delete()
+        try:
+            with locked_thread(request.user.sub, pk) as thread_id:
+                c=get_object_or_404(Conversation,pk=pk,owner_sub=request.user.sub)
+                delete_checkpoints(thread_id)
+                c.delete()
+        except ThreadBusy as exc:
+            return Response({'detail':str(exc)},status=409)
         return Response(status=204)
     return Response({'conversation':serialize_conversation(c),'messages':[serialize_message(m) for m in c.messages.all()[:200]]})
 
+@api_view(['GET', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def graph_checkpoints(request, pk):
+    owner_sub = request.user.sub
+    get_object_or_404(Conversation, pk=pk, owner_sub=owner_sub)
+    try:
+        with locked_thread(owner_sub, pk) as thread_id:
+            get_object_or_404(Conversation, pk=pk, owner_sub=owner_sub)
+            if request.method == 'DELETE':
+                delete_checkpoints(thread_id)
+                return Response(status=204)
+            return Response(inspect_checkpoints(thread_id))
+    except ThreadBusy as exc:
+        return Response({'detail': str(exc)}, status=409)
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@limit_inflight('chat', 'CHAT_ACTIVE', 'CHAT_GLOBAL_ACTIVE')
 def ask(request):
+    if request.data.get('retrieval_profile', 'standard') != 'standard':
+        return Response({'detail': 'Advanced retrieval requires the streaming chat endpoint.'}, status=400)
     question=request.data.get('question','')
     if not isinstance(question,str) or not (2 <= len(question.strip()) <= 1500):
         return Response({'detail':'Question must contain 2–1500 characters'},status=400)
@@ -86,7 +137,7 @@ def ask(request):
     # Save only after successful generation, avoiding empty turns on model failure.
     with transaction.atomic():
         if c is None:
-            c=Conversation.objects.create(owner_sub=request.user.sub,title=question[:120])
+            c=Conversation.objects.create(owner_sub=request.user.sub,title=conversation_title(question))
         user_msg=ChatMessage.objects.create(conversation=c,role='user',content=question)
         assistant_msg=ChatMessage.objects.create(conversation=c,role='assistant',content=answer,sources=sources,model=model)
         c.save(update_fields=['updated_at'])
@@ -175,10 +226,15 @@ def _sse(event, payload):
 @api_view(['POST'])
 @renderer_classes([EventStreamRenderer, JSONRenderer])
 @permission_classes([IsAuthenticated])
+@limit_inflight('chat', 'CHAT_ACTIVE', 'CHAT_GLOBAL_ACTIVE')
 def ask_stream(request):
+    if not isinstance(request.data, Mapping):
+        return Response({'detail': 'Invalid request body.'}, status=400)
     question = request.data.get('question', '')
     owner_sub = request.user.sub
     incoming = request.FILES.getlist('files')
+    if request.data.get('mode') == 'advanced' and incoming:
+        return Response({'detail': 'Advanced agent does not accept attachments.'}, status=400)
     try:
         chat_files = extract_chat_files(incoming)
     except AttachmentError as exc:
@@ -187,13 +243,68 @@ def ask_stream(request):
         return Response({'detail': 'Question must contain 2–1500 characters'}, status=400)
     question = question.strip()
     mode = request.data.get('mode', 'rag')
-    if mode not in ('rag', 'agent', 'auto'):
-        return Response({'detail': 'Unsupported chat mode'}, status=400)
-    selected_provider = request.data.get('provider', 'ollama')
+    if mode not in ('rag', 'agent', 'auto', 'advanced'):
+        return Response(
+            {'detail': 'Unsupported chat mode'},
+            status=400
+        )
+    # AI provider selection
+    selected_provider = request.data.get(
+        'provider',
+        'ollama'
+    )
     if selected_provider not in ('ollama', 'openai'):
-        return Response({'detail': 'Unsupported AI provider'}, status=400)
-    if selected_provider == 'openai' and not os.getenv('OPENAI_API_KEY'):
-        return Response({'detail': 'OpenAI is not configured on the backend'}, status=400)
+        return Response(
+            {'detail': 'Unsupported AI provider'},
+            status=400
+        )
+    # Docker Secrets validation
+    if selected_provider == 'openai' and not is_openai_configured():
+        return Response(
+            {'detail': 'OpenAI is not configured on the backend'},
+            status=400
+        )
+    # Phase 10.1 - AI framework selection
+    selected_engine = request.data.get(
+        'engine',
+        'custom'
+    )
+    if selected_engine not in SUPPORTED_ENGINES:
+        return Response(
+            {'detail': 'Unsupported AI framework'},
+            status=400
+        )
+    from knowledge.chat_grounding import validate_chat_profile
+    retrieval_profile = request.data.get('retrieval_profile', 'standard')
+    try:
+        validate_chat_profile(retrieval_profile, mode, selected_engine, selected_provider, bool(incoming), question)
+        if retrieval_profile != 'standard' and set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id', 'retrieval_profile'}:
+            raise ValueError('Unsupported advanced retrieval request fields.')
+    except ValueError as exc:
+        return Response({'detail': str(exc)}, status=400)
+    if mode == 'advanced':
+        from ai_frameworks.langgraph_agent.security import safe_text, safe_owner
+        try: safe_owner(owner_sub)
+        except ValueError: return Response({'detail':'Agent access denied.'},status=403)
+        try: safe_text(request.data.get('question'),1500,minimum=2)
+        except ValueError: return Response({'detail':'Invalid advanced agent objective.'},status=400)
+        if selected_engine != 'langgraph' or selected_provider != 'ollama':
+            return Response({'detail': 'Advanced agent requires LangGraph and local Ollama.'}, status=400)
+        if set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id'}:
+            return Response({'detail': 'Unsupported advanced agent request fields.'}, status=400)
+    # Phase 10.8 - LlamaIndex currently supports
+    # local Ollama generation only.
+    if (
+        selected_engine == 'llamaindex'
+        and selected_provider != 'ollama'
+    ):
+        return Response(
+            {
+                'detail':
+                    'LlamaIndex currently supports Ollama only.'
+            },
+            status=400
+        )
     cid = request.data.get('conversation_id')
     if isinstance(cid, str) and cid.isdecimal():
         cid = int(cid)
@@ -201,159 +312,385 @@ def ask_stream(request):
         cid = None
     if cid is not None and (isinstance(cid, bool) or not isinstance(cid, int)):
         return Response({'detail': 'conversation_id must be an integer'}, status=400)
-
     owner_sub = request.user.sub  # Evaluate authentication BEFORE leaving DRF wrapper.
     conversation_id = None
     if cid is not None:
         conversation_id = get_object_or_404(Conversation, pk=cid, owner_sub=owner_sub).pk
-
+    principal = request.user  # Capture trusted authenticated principal before lazy streaming.
     # Do not use request inside the lazy generator; it runs after the view returns.
-    def events():
+    telemetry = {}
+    graph_nodes = []
+
+    def execute_events(c, thread_id=None):
         try:
-            c = Conversation.objects.filter(pk=conversation_id, owner_sub=owner_sub).first() if conversation_id else None
-            prior_grounded = _contextual_document_question(question, c) if not chat_files else None
+            stream_log.info(
+                "AI engine=%s provider=%s mode=%s",
+                selected_engine,
+                selected_provider,
+                mode,
+            )
+            prior_grounded = _contextual_document_question(question, c) if not chat_files and mode != 'advanced' and retrieval_profile == 'standard' else None
             document_followup = prior_grounded is not None
             resolved_question = question
             if document_followup and mode in ('auto', 'rag'):
                 yield _sse('status', {'stage': 'resolving', 'message': 'Resolving document follow-up...'} )
                 resolved_question = rewrite_followup(question, *prior_grounded, selected_provider)
-            chosen_tool = 'knowledge_search' if chat_files else 'general'
-            if mode == 'auto':
-                yield _sse('status', {'stage': 'routing', 'message': 'Choosing the best answer source...'})
-                chosen_tool = 'attachment_search' if chat_files else ('knowledge_search' if document_followup else plan_auto(question, selected_provider))
-                yield _sse('tool', {'name':chosen_tool, 'status':'selected'})
-            elif mode == 'rag':
-                # Standard RAG must search indexed documents, not default to general.
-                chosen_tool = 'knowledge_search' if not chat_files else 'attachment_search'
-                yield _sse('status', {'stage': 'searching', 'message': 'Searching knowledge base...'})
-            if mode == 'agent':
-                yield _sse('status', {'stage':'planning','message':'Selecting an agent tool...'})
-                chosen_tool = 'attachment_search' if chat_files else plan_tool(question, selected_provider)
-                yield _sse('tool', {'name':chosen_tool,'status':'started'})
-            web_results=[]
-            if mode == 'agent' and not chat_files and should_search(question, chosen_tool):
-                yield _sse('status', {'stage':'web_search','message':'Researching public sources...'} )
+            if retrieval_profile != 'standard':
+                from contextlib import closing
+                from knowledge.chat_grounding import prepare_chat, evidence_sufficient, checked_answer, chat_sources, fallback_excerpts
+                from knowledge.grounding import ABSTENTION
+                from knowledge.retrieval import RetrievalError
+                telemetry['route'] = 'knowledge_search'
+                yield _sse('status', {'stage': 'searching', 'message': 'Retrieving grounded evidence...'})
                 try:
-                    web_results=research(question)
-                    yield _sse('tool', {'name':'web_search','status':'completed','result_count':len(web_results)})
-                    yield _sse('web_sources', {'sources':web_results})
-                    chosen_tool='web_search'
-                except WebResearchError as exc:
-                    yield _sse('status', {'stage':'web_search','message':str(exc)+' Continuing without web results.'})
-                    if chosen_tool=='web_search':chosen_tool='general'
-            calc_result = None
-            provider, model = chat_settings(selected_provider)
-            passages = [dict(document_id=0, filename=f['filename'], page=None,
-                             chunk_index=i, text=f['text'], similarity=1.0,
-                             attachment=True, saved_file_id=f['saved_file_id']) for i, f in enumerate(chat_files)]
-            if chat_files:
-                yield _sse('status', {'stage':'attachments', 'message':f'Reading {len(chat_files)} attached file(s)...'})
-            if mode == 'agent' and chosen_tool == 'calculator':
-                import re
-                expression = re.sub(r'^\s*(calculate|compute|what is|evaluate)\s*:?\s*', '', question, flags=re.I).rstrip(' ?.')
-                try:
-                    calc_result = safe_calculate(expression)
-                except (ValueError, SyntaxError, ZeroDivisionError, OverflowError) as exc:
-                    yield _sse('error', {'detail':'Calculator accepts arithmetic expressions only (example: Calculate 12 * 7).'})
+                    result = prepare_chat(question, owner_sub, retrieval_profile)
+                except RetrievalError:
+                    yield _sse('error', {'detail': 'Advanced retrieval failed. Check local embedding configuration and service availability.'})
                     return
-            elif chosen_tool == 'knowledge_search' and not chat_files:
-                yield _sse('status', {'stage': 'searching', 'message': 'Searching knowledge base...'})
-                ep, em = config()
-                provider, model = chat_settings(selected_provider)
-                base = KnowledgeChunk.objects.filter(
-                    document__owner_sub=owner_sub, document__status='ready',
-                    document__embedding_provider=ep, document__embedding_model=em,
-                )
-                if not base.exists():
-                    if mode == 'auto':
-                        chosen_tool = 'general'
-                        yield _sse('status', {'stage': 'routing', 'message': 'No indexed documents; using general AI knowledge.'})
+                registry = result['citation_registry']
+                telemetry['retrieved_chunks'] = len(registry)
+                sources = []
+                answer, model = ABSTENTION, 'retrieval-only'
+                grounding_status = 'insufficient_coverage' if registry else 'no_evidence'
+                if evidence_sufficient(question, registry):
+                    yield _sse('status', {'stage': 'generating', 'message': 'Generating and validating answer before publication...'})
+                    system, payload = result['grounded_prompt'].split('\n', 1)
+                    with closing(stream_with_engine(payload, [], [], provider_override=selected_provider,
+                            system_override=system, engine=selected_engine)) as tokens:
+                        answer, grounding_status = checked_answer(tokens, registry)
+                    if grounding_status == 'literal_match':
+                        _, model = chat_settings(selected_provider)
+                        sources = chat_sources(result, retrieval_profile)
                     else:
-                        yield _sse('error', {'detail': 'No indexed documents for the configured embedding model. Upload a document first.'})
-                        return
-                if chosen_tool == 'knowledge_search':
-                    vector = embed([resolved_question])[0]
-                    chunks = list(base.select_related('document').annotate(
-                        distance=CosineDistance('embedding', vector)
-                    ).order_by('distance', 'pk')[:int(os.getenv('RAG_TOP_K', '2'))])
-                    threshold = float(os.getenv('RAG_MIN_SIMILARITY', '0.15'))
-                    passages = []
-                    for ch in chunks:
-                        similarity = 1 - float(ch.distance)
-                        if similarity >= threshold:
-                            passages.append({
-                                'document_id': ch.document_id, 'filename': ch.document.filename,
-                                'page': ch.page, 'chunk_index': ch.index, 'text': ch.text,
-                                'similarity': round(similarity, 4),
-                            })
-            if mode == 'auto' and chosen_tool == 'knowledge_search' and not passages:
-                chosen_tool = 'general'
-                yield _sse('status', {'stage':'routing','message':'No relevant passages; answering from general AI knowledge.'})
-            if mode == 'agent':
-                yield _sse('tool', {'name':chosen_tool,'status':'completed'})
-            sources = [{**{k: p[k] for k in ('document_id', 'filename', 'page', 'chunk_index', 'similarity')},
-                        'excerpt': p['text'][:700], 'attachment': bool(p.get('attachment')), 'saved_file_id': p.get('saved_file_id')} for p in passages]
-            yield _sse('sources', {'sources': sources})
-            # A newly attached file is the authoritative input for this request.
-            # Old turns may refer to different filenames and must not contaminate analysis.
-            history, conversation_summary = conversation_context(c)
-            # The current attachment is authoritative: don't mix preceding file discussions.
-            if chat_files:
-                history, conversation_summary = [], ''
-            extra_context = memory_system_context(owner_sub, question, conversation_summary,
-                                                  use_personal=(mode != 'rag' and not chat_files))
-            if web_results:
-                extra_context += '\n' + web_context(web_results)
-            answer = ''
-            if calc_result is not None:
-                answer = f'{calc_result:g}' if isinstance(calc_result, float) else str(calc_result)
-                model = 'calculator'
-                yield _sse('token', {'text':answer})
-            elif passages:
-                yield _sse('status', {'stage': 'generating', 'message': 'Generating answer...'})
-                # For resolved document follow-ups, the standalone question is
-                # authoritative. Prior assistant answers must not overshadow
-                # the new requested attribute.
-                generation_question = resolved_question if document_followup and mode in ('auto', 'rag') else question
-                generation_history = [] if document_followup and mode in ('auto', 'rag') else history
-                for token in stream_generate(generation_question, passages, generation_history, selected_provider, memory_context=extra_context):
-                    answer += token
-                    yield _sse('token', {'text': token})
-                answer = answer.strip()
-                if not answer:
-                    yield _sse('error', {'detail': 'AI provider returned an empty answer'})
-                    return
-            elif (mode == 'auto' and chosen_tool == 'general') or (mode == 'agent' and chosen_tool in ('general','web_search')):
-                yield _sse('status', {'stage':'generating','message':'Answering using available research and model knowledge...' if web_results else 'Answering from model knowledge (no web search)...'})
-                for token in stream_generate(question, [], history, selected_provider, system_override=GENERAL_PROMPT, memory_context=extra_context):
-                    answer += token
-                    yield _sse('token', {'text': token})
-                answer = answer.strip()
-                if not answer:
-                    yield _sse('error', {'detail': 'AI provider returned an empty answer'})
-                    return
-            else:
-                answer = 'I could not find enough information in your uploaded documents to answer that.'
-                model = 'retrieval-only'
+                        # Rejected model output is never published or persisted.
+                        # Display a labeled extractive evidence preview instead,
+                        # only if the top citation covers all requested terms.
+                        fallback = fallback_excerpts(question, registry)
+                        if fallback != ABSTENTION:
+                            answer = fallback
+                            model = 'retrieved excerpts (not a verified answer)'
+                            sources = [source for source in chat_sources(result, retrieval_profile)
+                                       if source['citation_id'] == registry[0]['citation_id']]
+                            yield _sse('status', {'stage': 'generating', 'message': 'Showing source excerpts; generated answer was not verified.'})
+                stream_log.info('Grounded chat profile=%s validation=%s excerpt_fallback=%s evidence_count=%d',
+                                retrieval_profile, grounding_status, model.startswith('retrieved excerpts'), len(registry))
+                yield _sse('sources', {'sources': sources})
                 yield _sse('token', {'text': answer})
-            if web_results and answer.strip():
-                footer='\n\nWeb sources:\n'+'\n'.join(f'- {r["title"]}: {r["url"]}' for r in web_results)
-                answer += footer
-                yield _sse('token', {'text':footer})
+            elif mode == 'advanced':
+                from contextlib import closing
+                from ai_frameworks.langgraph_agent.advanced.api_adapter import execute_advanced, progress_payload, result_metadata
+                from ai_frameworks.langgraph_agent.advanced.admission import AdvancedBusy
+                from ai_frameworks.langgraph_agent.advanced.owner_context import OwnerAccessDenied
+                telemetry['route'] = 'advanced'
+                yield _sse('status', {'stage': 'graph', 'message': 'Executing advanced agent...'})
+                state = None
+                try:
+                    with closing(execute_advanced(principal, question, c.pk if c else None)) as run:
+                        for event in run:
+                            if event['type'] == 'progress':
+                                payload = progress_payload(event)
+                                graph_nodes.append(payload['node'])
+                                telemetry.update(agent_iterations=payload['iteration_count'], agent_tool_calls=payload['tool_call_count'], agent_model_calls=payload['model_call_count'])
+                                yield _sse('graph_node', payload)
+                                yield _sse('status', {'stage': 'graph', 'message': f"Advanced agent: {payload['node'].removeprefix('advanced_')} · {payload['iteration_count']} iterations · {payload['tool_call_count']} tools"})
+                                if 'tool' in payload:
+                                    yield _sse('tool', {'name': payload['tool'], 'status': payload['tool_status']})
+                            elif event['type'] == 'result':
+                                state = event['state']
+                except (AdvancedBusy, OwnerAccessDenied) as exc:
+                    yield _sse('error', {'detail': str(exc)})
+                    return
+                if state is None:
+                    yield _sse('error', {'detail': 'Advanced agent did not finish.'})
+                    return
+                telemetry.update(result_metadata(state))
+                if state['status'] != 'completed':
+                    yield _sse('error', {'detail': 'Advanced agent cancelled.' if state['status'] == 'cancelled' else 'Advanced agent failed: ' + state['error_code']})
+                    return
+                from ai_frameworks.langgraph_agent.security import publication_guard
+                try:
+                    publication_guard(state['retrieved_evidence'],owner_sub,state['final_answer'])
+                    if c is not None and not Conversation.objects.filter(pk=c.pk,owner_sub=owner_sub).exists():
+                        raise ValueError('Conversation unavailable.')
+                except Exception:
+                    yield _sse('error', {'detail':'Advanced agent result failed security validation.'})
+                    return
+                sources = [{**{k:p[k] for k in ('document_id','filename','page','chunk_index','similarity')}, 'excerpt':p['text'][:700]} for p in state['retrieved_evidence']]
+                answer = state['final_answer']
+                _, model = chat_settings(selected_provider)
+                yield _sse('sources', {'sources': sources})
+                yield _sse('token', {'text': answer})
+            elif selected_engine == 'langgraph':
+                history, conversation_summary = conversation_context(c)
+                if chat_files or (document_followup and mode in ('auto', 'rag')):
+                    history = []
+                if chat_files:
+                    conversation_summary = ''
+                extra_context = memory_system_context(owner_sub, question, conversation_summary,
+                                                      use_personal=(mode != 'rag' and not chat_files))
+                attachment_passages = [dict(document_id=0, filename=f['filename'], page=None,
+                    chunk_index=i, text=f['text'], similarity=1.0, attachment=True,
+                    saved_file_id=f.get('saved_file_id')) for i, f in enumerate(chat_files)]
+                graph_question = resolved_question if document_followup and mode in ('auto', 'rag') else question
+                if not 2 <= len(graph_question.strip()) <= 1500:
+                    graph_question = question
+                sources, answer, route = [], '', None
+                _, model = chat_settings(selected_provider)
+                yield _sse('status', {'stage': 'graph', 'message': 'Executing LangGraph...'})
+                for event in stream_graph_events(graph_question, owner_sub, selected_provider, mode,
+                        history=history, memory_context=extra_context, attachment_passages=attachment_passages,
+                        force_knowledge=document_followup and mode in ('auto', 'rag'), thread_id=thread_id):
+                    kind, payload = event['type'], event['payload']
+                    if kind == 'graph_node':
+                        graph_nodes.append(payload.get('node'))
+                    if kind == 'graph_tool_error':
+                        telemetry['tool_failed'] = True
+                    if kind == 'graph_sources':
+                        telemetry['retrieved_chunks'] = len(payload['sources'])
+                        sources = [{**{k: p[k] for k in ('document_id', 'filename', 'page', 'chunk_index', 'similarity')},
+                            'excerpt': p['text'][:700], 'attachment': bool(p.get('attachment')),
+                            'saved_file_id': p.get('saved_file_id')} for p in payload['sources']]
+                        yield _sse('sources', {'sources': sources})
+                    elif kind == 'graph_route':
+                        route = payload['route']
+                        telemetry['route'] = route
+                        yield _sse(kind, payload)
+                        yield _sse('tool', {'name': route, 'status': 'selected'})
+                    elif kind == 'graph_answer':
+                        answer = payload['answer'].strip()
+                    else:
+                        yield _sse(kind, payload)
+                if not answer:
+                    yield _sse('error', {'detail': 'AI provider returned an empty answer'})
+                    return
+                if route == 'calculator':
+                    model = 'calculator'
+                elif route == 'knowledge_search' and not sources:
+                    model = 'retrieval-only'
+            else:
+                chosen_tool = 'knowledge_search' if chat_files else 'general'
+                if mode == 'auto':
+                    yield _sse('status', {'stage': 'routing', 'message': 'Choosing the best answer source...'})
+                    chosen_tool = 'attachment_search' if chat_files else ('knowledge_search' if document_followup else plan_auto(question, selected_provider))
+                    yield _sse('tool', {'name':chosen_tool, 'status':'selected'})
+                elif mode == 'rag':
+                    # Standard RAG must search indexed documents, not default to general.
+                    chosen_tool = 'knowledge_search' if not chat_files else 'attachment_search'
+                    yield _sse('status', {'stage': 'searching', 'message': 'Searching knowledge base...'})
+                if mode == 'agent':
+                    yield _sse('status', {'stage':'planning','message':'Selecting an agent tool...'})
+                    chosen_tool = 'attachment_search' if chat_files else plan_tool(question, selected_provider)
+                    yield _sse('tool', {'name':chosen_tool,'status':'started'})
+                web_results=[]
+                if mode == 'agent' and not chat_files and should_search(question, chosen_tool):
+                    yield _sse('status', {'stage':'web_search','message':'Researching public sources...'} )
+                    try:
+                        web_results=research(question)
+                        yield _sse('tool', {'name':'web_search','status':'completed','result_count':len(web_results)})
+                        yield _sse('web_sources', {'sources':web_results})
+                        chosen_tool='web_search'
+                    except WebResearchError as exc:
+                        yield _sse('status', {'stage':'web_search','message':str(exc)+' Continuing without web results.'})
+                        if chosen_tool=='web_search':chosen_tool='general'
+                calc_result = None
+                provider, model = chat_settings(selected_provider)
+                passages = [dict(document_id=0, filename=f['filename'], page=None,
+                                 chunk_index=i, text=f['text'], similarity=1.0,
+                                 attachment=True, saved_file_id=f.get('saved_file_id')) for i, f in enumerate(chat_files)]
+                if chat_files:
+                    yield _sse('status', {'stage':'attachments', 'message':f'Reading {len(chat_files)} attached file(s)...'})
+                if mode == 'agent' and chosen_tool == 'calculator':
+                    import re
+                    expression = re.sub(r'^\s*(calculate|compute|what is|evaluate)\s*:?\s*', '', question, flags=re.I).rstrip(' ?.')
+                    try:
+                        calc_result = safe_calculate(expression)
+                    except (ValueError, SyntaxError, ZeroDivisionError, OverflowError) as exc:
+                        yield _sse('error', {'detail':'Calculator accepts arithmetic expressions only (example: Calculate 12 * 7).'})
+                        return
+                elif chosen_tool == 'knowledge_search' and not chat_files:
+                    yield _sse('status', {'stage': 'searching', 'message': 'Searching knowledge base...'})
+                    ep, em = config()
+                    provider, model = chat_settings(selected_provider)
+                    if (
+                        selected_engine == 'llamaindex'
+                        and ep != 'ollama'
+                    ):
+                        yield _sse('error', {
+                            'detail':
+                                'LlamaIndex knowledge retrieval requires '
+                                'Ollama embeddings.'
+                        })
+                        return
+                    base = KnowledgeChunk.objects.filter(
+                        document__owner_sub=owner_sub, document__status='ready',
+                        document__embedding_provider=ep, document__embedding_model=em,
+                    )
+                    if not base.exists():
+                        if mode == 'auto':
+                            chosen_tool = 'general'
+                            yield _sse('status', {'stage': 'routing', 'message': 'No indexed documents; using general AI knowledge.'})
+                        else:
+                            yield _sse('error', {'detail': 'No indexed documents for the configured embedding model. Upload a document first.'})
+                            return
+                
+                    if chosen_tool == 'knowledge_search':
+
+                        if selected_engine == 'langchain':
+
+                            yield _sse('status', {
+                                'stage': 'searching',
+                                'message':
+                                    'Searching with LangChain...'
+                            })
+
+                            passages = langchain_retrieve_passages(
+                                resolved_question,
+                                owner_sub
+                            )
+                        elif selected_engine == 'llamaindex':
+
+                            yield _sse('status', {
+                                'stage': 'searching',
+                                'message':
+                                    'Searching with LlamaIndex...'
+                            })
+
+                            passages = llamaindex_retrieve_passages(
+                                resolved_question,
+                                owner_sub
+                            )
+                        else:
+
+                            vector = embed(
+                                [resolved_question]
+                            )[0]
+
+                            chunks = list(
+                                base.select_related('document')
+                                .annotate(
+                                    distance=CosineDistance(
+                                        'embedding',
+                                        vector
+                                    )
+                                )
+                                .order_by('distance', 'pk')[
+                                    :int(os.getenv('RAG_TOP_K', '2'))
+                                ]
+                            )
+
+                            threshold = float(
+                                os.getenv(
+                                    'RAG_MIN_SIMILARITY',
+                                    '0.15'
+                                )
+                            )
+
+                            passages = []
+
+                            for ch in chunks:
+
+                                similarity = 1 - float(
+                                    ch.distance
+                                )
+
+                                if similarity >= threshold:
+
+                                    passages.append({
+                                        'document_id': ch.document_id,
+                                        'filename': ch.document.filename,
+                                        'page': ch.page,
+                                        'chunk_index': ch.index,
+                                        'text': ch.text,
+                                        'similarity': round(
+                                            similarity, 4
+                                        ),
+                                    })
+                if mode == 'auto' and chosen_tool == 'knowledge_search' and not passages:
+                    chosen_tool = 'general'
+                    yield _sse('status', {'stage':'routing','message':'No relevant passages; answering from general AI knowledge.'})
+                telemetry['route'] = chosen_tool
+                telemetry['retrieved_chunks'] = len(passages)
+                if mode == 'agent':
+                    yield _sse('tool', {'name':chosen_tool,'status':'completed'})
+                sources = [{**{k: p[k] for k in ('document_id', 'filename', 'page', 'chunk_index', 'similarity')},
+                            'excerpt': p['text'][:700], 'attachment': bool(p.get('attachment')), 'saved_file_id': p.get('saved_file_id')} for p in passages]
+                yield _sse('sources', {'sources': sources})
+                # A newly attached file is the authoritative input for this request.
+                # Old turns may refer to different filenames and must not contaminate analysis.
+                history, conversation_summary = conversation_context(c)
+                # The current attachment is authoritative: don't mix preceding file discussions.
+                if chat_files:
+                    history, conversation_summary = [], ''
+                extra_context = memory_system_context(owner_sub, question, conversation_summary,
+                                                      use_personal=(mode != 'rag' and not chat_files))
+                if web_results:
+                    extra_context += '\n' + web_context(web_results)
+                answer = ''
+                if calc_result is not None:
+                    answer = f'{calc_result:g}' if isinstance(calc_result, float) else str(calc_result)
+                    model = 'calculator'
+                    yield _sse('token', {'text':answer})
+                elif passages:
+                    yield _sse('status', {'stage': 'generating', 'message': 'Generating answer...'})
+                    # For resolved document follow-ups, the standalone question is
+                    # authoritative. Prior assistant answers must not overshadow
+                    # the new requested attribute.
+                    generation_question = resolved_question if document_followup and mode in ('auto', 'rag') else question
+                    generation_history = [] if document_followup and mode in ('auto', 'rag') else history
+                    for token in stream_with_engine(
+                        generation_question,
+                        passages,
+                        generation_history,
+                        provider_override=selected_provider,
+                        memory_context=extra_context,
+                        engine=selected_engine,
+                    ):
+                        answer += token
+                        yield _sse('token', {'text': token})
+                    answer = answer.strip()
+                    if not answer:
+                        yield _sse('error', {'detail': 'AI provider returned an empty answer'})
+                        return
+                elif (mode == 'auto' and chosen_tool == 'general') or (mode == 'agent' and chosen_tool in ('general','web_search')):
+                    yield _sse('status', {'stage':'generating','message':'Answering using available research and model knowledge...' if web_results else 'Answering from model knowledge (no web search)...'})
+                    for token in stream_with_engine(
+                        question,
+                        [],
+                        history,
+                        provider_override=selected_provider,
+                        system_override=GENERAL_PROMPT,
+                        memory_context=extra_context,
+                        engine=selected_engine,
+                    ):
+                        answer += token
+                        yield _sse('token', {'text': token})
+                    answer = answer.strip()
+                    if not answer:
+                        yield _sse('error', {'detail': 'AI provider returned an empty answer'})
+                        return
+                else:
+                    answer = 'I could not find enough information in your uploaded documents to answer that.'
+                    model = 'retrieval-only'
+                    yield _sse('token', {'text': answer})
+                if web_results and answer.strip():
+                    footer='\n\nWeb sources:\n'+'\n'.join(f'- {r["title"]}: {r["url"]}' for r in web_results)
+                    answer += footer
+                    yield _sse('token', {'text':footer})
             # Save only after complete generation.
             with transaction.atomic():
                 if c is None:
-                    c = Conversation.objects.create(owner_sub=owner_sub, title=question[:120])
+                    c = Conversation.objects.create(owner_sub=owner_sub, title=conversation_title(question))
                 user_msg = ChatMessage.objects.create(conversation=c, role='user',
                     content=question + (('\n\n[Attachments: ' + ', '.join(f['filename'] for f in chat_files) + ']') if chat_files else ''))
                 assistant_msg = ChatMessage.objects.create(
                     conversation=c, role='assistant', content=answer, sources=sources, model=model,
                 )
                 c.save(update_fields=['updated_at'])
-                update_summary(c)
+                if mode != 'advanced':
+                    update_summary(c)
             # Saving chat history must succeed even if memory extraction has a problem.
             try:
-                added_memories = auto_remember(owner_sub, question, has_attachments=bool(chat_files))
+                added_memories = [] if mode == 'advanced' or retrieval_profile != 'standard' else auto_remember(owner_sub, question, has_attachments=bool(chat_files))
                 if added_memories:
                     yield _sse('memory_saved', {'memories': [{'id': m.pk, 'content': m.content} for m in added_memories]})
             except Exception:
@@ -365,11 +702,66 @@ def ask_stream(request):
             })
         except GeneratorExit:
             raise
+        except (LlamaIndexRAGError, ChatProviderError) as exc:
+            yield _sse('error', {
+                'detail': str(exc)
+            })
         except Exception:
-            stream_log.exception('RAG stream failed')
-            yield _sse('error', {'detail': 'Streaming failed on the server. Check docker compose logs --tail=100 backend for the exact exception.'})
+            if mode=='advanced':
+                stream_log.warning('Advanced agent execution failed.')
+                yield _sse('error', {'detail':'Advanced agent execution failed.'})
+            else:
+                stream_log.exception('RAG stream failed')
+                yield _sse('error', {'detail': 'Streaming failed on the server. Check docker compose logs --tail=100 backend for the exact exception.'})
 
-    result = StreamingHttpResponse(events(), content_type='text/event-stream; charset=utf-8')
+    def events():
+        new_graph_conversation = False
+        c = None
+        try:
+            if conversation_id is None and (selected_engine != 'langgraph' or mode == 'advanced'):
+                yield from execute_events(None)
+                return
+            if conversation_id is None:
+                c = Conversation.objects.create(owner_sub=owner_sub, title=conversation_title(question))
+                new_graph_conversation = True
+                pk = c.pk
+            else:
+                pk = conversation_id
+            with locked_thread(owner_sub, pk) as thread_id:
+                c = Conversation.objects.filter(pk=pk, owner_sub=owner_sub).first()
+                if c is None:
+                    yield _sse('error', {'detail': 'Conversation no longer exists.'})
+                    return
+                try:
+                    yield from execute_events(c, thread_id if selected_engine == 'langgraph' and mode != 'advanced' else None)
+                finally:
+                    # Preserve existing save-on-success semantics for new graph chats.
+                    # Existing conversations may retain incomplete workflow metadata.
+                    if new_graph_conversation and not c.messages.exists():
+                        delete_checkpoints(thread_id)
+                        c.delete()
+        except GeneratorExit:
+            raise
+        except ThreadBusy as exc:
+            yield _sse('error', {'detail': str(exc)})
+        except Exception:
+            if mode=='advanced':
+                stream_log.warning('Advanced agent persistence failed.')
+                yield _sse('error', {'detail':'Advanced agent persistence failed.'})
+            else:
+                stream_log.exception('Chat checkpoint lifecycle failed')
+                yield _sse('error', {'detail': 'Chat persistence failed. Check backend logs.'})
+
+    def observed_events():
+        started = datetime.now(timezone.utc)
+        clock = perf_counter()
+        def finish(status):
+            record(owner_sub, 'chat', started, clock,
+                   {**telemetry, 'engine': selected_engine, 'provider': selected_provider,
+                    'status': status, **({'graph_nodes': len(graph_nodes)} if selected_engine == 'langgraph' else {})}, graph_nodes)
+        yield from observe_stream(events(), telemetry, finish)
+
+    result = StreamingHttpResponse(observed_events(), content_type='text/event-stream; charset=utf-8')
     result['Cache-Control'] = 'no-cache, no-transform'
     result['X-Accel-Buffering'] = 'no'
     return result

@@ -1,0 +1,16 @@
+/* Scoped Phase 15 controls. The existing evaluation layout is retained. */
+.quality-studio { min-width: 0; }
+.quality-studio .quality-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); gap: 1rem; }
+.quality-studio .quality-grid > section, .quality-studio .quality-result { min-width: 0; border: 1px solid #334155; padding: 1rem; border-radius: 8px; background: #111827; margin-top: 1rem; }
+.quality-studio h3, .quality-studio h4, .quality-studio label { color: #f1f5f9; }
+.quality-studio label { display: flex; flex-direction: column; gap: .35rem; margin: .65rem 0; }
+.quality-studio select, .quality-studio textarea, .quality-studio input:not([type=checkbox]) { width: 100%; box-sizing: border-box; padding: .6rem; background: #172334; color: #f1f5f9; border: 1px solid #475569; border-radius: 6px; }
+.quality-studio textarea { font-family: ui-monospace, monospace; font-size: .85rem; resize: vertical; }
+.quality-studio .quality-checkbox { flex-direction: row; align-items: center; }
+.quality-studio .quality-checkbox input { width: auto; }
+.quality-studio fieldset { border: 1px solid #475569; border-radius: 6px; min-width: 0; }
+.quality-studio .quality-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.quality-studio button { margin: .3rem 0; }
+.quality-studio pre { max-height: 28rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; color: #e2e8f0; }
+.quality-studio details { border-top: 1px solid #334155; padding: .5rem 0; }
+.quality-studio progress { display: block; width: 100%; margin: .5rem 0; }

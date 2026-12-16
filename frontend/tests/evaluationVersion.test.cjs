@@ -1,0 +1,17 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const root=process.env.EVALUATION_BUILD_DIR || path.resolve(__dirname,'../.evaluation-test-build');
+const {metricAudit,metricAverage,eligibleScore,isProvisional,isReviewRequired,comparisonKey}=require(path.join(root,'features/evaluation/evaluationMetrics.js'));
+const {pairedScore}=require(path.join(root,'features/evaluation/evaluationFilterUtils.js'));
+const metric=(score,status='success',meta={})=>({score,status,execution_metadata:meta,metric_profile:'test',judge_model:'local'});
+const row=(m)=>({metrics:{faithfulness:m},abstention_metrics:{},prompt_profile:'original-v1'});
+test('legacy zero is included',()=>assert.equal(eligibleScore(metric(0),true),true));
+test('null and nonfinite excluded',()=>{for(const x of [null,NaN,Infinity])assert.equal(eligibleScore(metric(x)),false)});
+test('non-success excluded',()=>{for(const s of ['failed','undefined','not_applicable'])assert.equal(eligibleScore(metric(0,s)),false)});
+test('strict flags',()=>{assert.equal(isProvisional(metric(1,'success',{score_provisional:'true'})),false);assert.equal(isReviewRequired(metric(null,'undefined',{review_required:true})),true)});
+test('averages retain denominator and zero',()=>{const rows=[row(metric(1,'success',{score_provisional:true})),row(metric(0)),row(metric(null,'undefined'))];assert.deepEqual(metricAverage(rows,'faithfulness'),{value:.5,count:2,total:3});assert.deepEqual(metricAverage(rows,'faithfulness',true),{value:0,count:1,total:3})});
+test('all excluded remains null',()=>assert.equal(metricAverage([row(metric(1,'success',{score_provisional:true}))],'faithfulness',true).value,null));
+test('audit counts separately',()=>assert.deepEqual(metricAudit([row(metric(1,'success',{score_provisional:true,review_required:true})),row(metric(null,'undefined',{review_required:true})),row(metric(0))],true),{total:3,numeric:2,included:1,provisional:1,reviewRequired:2,failed:0}));
+test('pair exclusion',()=>{const a=row(metric(1,'success',{score_provisional:true})),b=row(metric(0));assert.deepEqual(pairedScore(a,b,'faithfulness'),{before:1,after:0,delta:-1});assert.equal(pairedScore(a,b,'faithfulness',true),null)});
+test('profile identity preserved',()=>{const a=row(metric(1)),b=row({...metric(1),metric_profile:'other'});assert.notEqual(comparisonKey(a),comparisonKey(b))});
