@@ -2,6 +2,7 @@ import os
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from core.rbac import profile
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
@@ -12,7 +13,8 @@ def health(request):
 @permission_classes([IsAuthenticated])
 def me(request):
     return Response({'sub': request.user.sub, 'username': request.user.username,
-                     'email': request.user.email, 'roles': request.user.roles})
+                     'email': request.user.email, 'roles': request.user.roles,
+                     'rbac': profile(request.user)})
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])

@@ -5,7 +5,7 @@ class KnowledgeDocument(models.Model):
     owner_sub = models.CharField(max_length=120, db_index=True)
     filename = models.CharField(max_length=255)
     file = models.FileField(upload_to='knowledge/%Y/%m/%d/')
-    byte_size = models.PositiveIntegerField()
+    byte_size = models.PositiveBigIntegerField()
     status = models.CharField(max_length=20, default='processing', db_index=True)
     error = models.TextField(blank=True)
     chunk_count = models.PositiveIntegerField(default=0)

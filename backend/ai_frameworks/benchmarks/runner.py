@@ -11,6 +11,10 @@ from pgvector.django import CosineDistance
 from knowledge.models import KnowledgeChunk
 from knowledge.document_scope import apply_document_scope
 from knowledge.embeddings import embed, config
+from knowledge.retrieval_security import (
+    require_embedding_configuration, reauthorize_passages, validate_query,
+    validate_vector, validate_search_options,
+)
 
 from ai_frameworks.engine import stream_with_engine
 
@@ -57,6 +61,7 @@ def custom_retrieve(
 ):
     """Retrieve documents using the original Python approach."""
 
+    question = validate_query(question)
     provider, model = config()
 
     top_k = max(
@@ -67,6 +72,7 @@ def custom_retrieve(
     threshold = float(
         os.getenv("RAG_MIN_SIMILARITY", "0.15")
     )
+    validate_search_options(top_k, threshold)
 
     base = apply_document_scope(
         queryset=KnowledgeChunk.objects.all(),
@@ -79,7 +85,7 @@ def custom_retrieve(
     if not base.exists():
         return []
 
-    vector = embed([question])[0]
+    vector = validate_vector(embed([question])[0])
 
     chunks = list(
         base.select_related("document")
@@ -155,6 +161,12 @@ def _run_benchmark(
 
     if grounded and (not capture_context or not document_ids or engine not in BENCHMARK_ENGINES):
         raise ValueError("Grounded capture requires supported internal scoped execution.")
+
+    # Grounded/internal local-only execution must reject external embeddings.
+    # Preserve configured OpenAI embeddings for standard native Custom/LangChain.
+    question = validate_query(question)
+    local_only = grounded or engine in ("llamaindex", "langflow")
+    embedding_configuration = require_embedding_configuration(config(), local_only=local_only)
 
     if engine == "langgraph":
 
@@ -248,6 +260,7 @@ def _run_benchmark(
 
     generation_performed = bool(passages)
     grounding_status = None
+    require_embedding_configuration(config(), expected=embedding_configuration, local_only=local_only)
     if grounded:
         from ai_frameworks.evaluation.grounded_capture import registry_for, generate
         registry = registry_for(question, passages, owner_sub, document_ids)
@@ -256,6 +269,9 @@ def _run_benchmark(
         original = {(p['document_id'], p['chunk_index']): p for p in passages}
         passages = [dict(original[(r['document_id'], r['chunk_index'])], text='\n'.join(r['excerpts'])) for r in registry]
     elif passages:
+        passages = reauthorize_passages(
+            passages, owner_sub, document_ids, expected=embedding_configuration, local_only=local_only
+        )
 
         for token in stream_with_engine(
             question=question,

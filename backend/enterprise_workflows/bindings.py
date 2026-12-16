@@ -286,6 +286,18 @@ def verify_runtime_binding(run, registry, binding):
     return True
 
 
+def verify_execution_deadline(run):
+    """Expiry gates new schema 4/5 operations, not historical reads."""
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+
+    if definition(run.definition)['schema'] in (4, 5):
+        raw = run.approval_binding.get('expires_at')
+        expiry = parse_datetime(raw) if type(raw) is str else None
+        if expiry is None or timezone.is_naive(expiry) or expiry <= timezone.now():
+            raise ValueError('Workflow approval expired.')
+
+
 def verify_bound_run(run, registry):
 
     spec = definition(run.definition)

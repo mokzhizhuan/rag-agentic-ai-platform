@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Pagination, usePagination } from '../shared/Pagination';
 import type { Workspace } from '../../hooks/useWorkspace';
 export function ArtifactList({ workspace }: {
     workspace: Workspace;
@@ -23,6 +24,10 @@ export function ArtifactList({ workspace }: {
     } = workspace;
     const [editing, setEditing] = useState<{id: number; filename: string} | null>(null);
     const [saving, setSaving] = useState(false);
+    const [search, setSearch] = useState('');
+    const [format, setFormat] = useState('');
+    const visible = artifacts.filter(a => (a.id === editing?.id || a.id === previewArtifactId) || ((!format || a.format === format) && a.filename.toLowerCase().includes(search.trim().toLowerCase())));
+    const pagination = usePagination(visible);
     async function saveRename() {
         if (!editing || saving || !editing.filename.trim()) return;
         setSaving(true);
@@ -32,10 +37,15 @@ export function ArtifactList({ workspace }: {
             setSaving(false);
         }
     }
-    return (<article>
-        <h3>My generated files ({artifacts.length})</h3>
-        {artifacts.length === 0 && <p className="muted">No artifacts yet.</p>}
-        {artifacts.map(a => <div className="doc" key={a.id}>
+    return (<article className="rag-file-library">
+        <details open className="rag-generated-files-toggle">
+          <summary>Generated files ({artifacts.length})</summary>
+          <div className="rag-generated-files-content">
+        <div className="rag-library-tools"><label>Search files<input type="search" value={search} onChange={e => {setSearch(e.target.value); pagination.setPage(1);}} placeholder="Find by filename"/></label><label>Format<select value={format} onChange={e => {setFormat(e.target.value); pagination.setPage(1);}}><option value="">All formats</option>{Array.from(new Set(artifacts.map(a => a.format))).sort().map(f => <option key={f} value={f}>{f}</option>)}</select></label></div>
+        <p className="muted">{visible.length} matching of {artifacts.length} loaded files</p>
+        <Pagination label="Generated files" pagination={pagination}/>
+        {visible.length === 0 && <p className="muted">{artifacts.length ? 'No matching files.' : 'No artifacts yet.'}</p>}
+        {pagination.rows.map(a => <div className="doc" key={a.id}>
           <div>
             {editing?.id === a.id ? <form className="artifact-rename-form" onSubmit={e => {e.preventDefault(); void saveRename();}}>
               <label htmlFor={`rename-artifact-${a.id}`}>New filename</label>
@@ -79,5 +89,8 @@ export function ArtifactList({ workspace }: {
             {previewNote && <p className="muted">{previewNote}</p>}
           </div>}
         </div>)}
+        <Pagination label="Generated files" pagination={pagination}/>
+          </div>
+        </details>
       </article>);
 }

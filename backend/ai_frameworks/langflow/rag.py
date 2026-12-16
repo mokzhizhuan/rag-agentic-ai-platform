@@ -3,6 +3,8 @@ import json
 import time
 
 from knowledge.retrieval import retrieve_passages
+from knowledge.embeddings import config as embedding_config
+from knowledge.retrieval_security import require_local_embedding, reauthorize_passages
 
 from .config import get_langflow_config
 
@@ -51,6 +53,7 @@ def answer_with_langflow(
 
     # 3. Confirm valid RAG workflow configuration.
     get_langflow_config(rag=True)
+    embedding_configuration = require_local_embedding(embedding_config())
 
     # 4. Retrieve authorized passages.
     retrieval_started = time.perf_counter()
@@ -75,7 +78,13 @@ def answer_with_langflow(
         2,
     )
 
-    # 5. Construct bounded context.
+    # 5. Reauthorize normal evidence before constructing a dispatch payload.
+    require_local_embedding(embedding_config(), expected=embedding_configuration)
+    if not grounded and passages:
+        passages = reauthorize_passages(
+            passages, owner_sub, document_ids, expected=embedding_configuration
+        )
+    # Grounded mode retains its existing full-record registry validation below.
     request_text, sources = build_rag_context(
         question,
         passages,

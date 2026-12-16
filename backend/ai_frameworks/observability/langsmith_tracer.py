@@ -35,40 +35,43 @@ def submit_trace(
 
     run_id = uuid4()
 
-    client = Client(
-        api_key=api_key,
-        api_url=LANGSMITH_ENDPOINT,
-        auto_batch_tracing=False,
-        hide_inputs=True,
-        hide_outputs=True,
-    )
-
     try:
-
-        client.create_run(
-            id=run_id,
-            name="rag-platform-execution",
-            run_type="chain",
-            project_name=LANGSMITH_PROJECT,
-            inputs={},
-            outputs={},
-            start_time=started_at,
-            end_time=ended_at,
-            extra={
-                "metadata": safe_metadata
-            },
-            error=(
-                "Execution failed"
-                if safe_metadata.get("status") == "error"
-                else None
-            ),
-            tags=[
-                "rag-platform",
-                "metadata-only",
-            ],
+        client = Client(
+            api_key=api_key,
+            api_url=LANGSMITH_ENDPOINT,
+            auto_batch_tracing=False,
+            hide_inputs=True,
+            hide_outputs=True,
         )
 
-        return str(run_id)
+        try:
 
-    finally:
-        client.close()
+            client.create_run(
+                id=run_id,
+                name="rag-platform-execution",
+                run_type="chain",
+                project_name=LANGSMITH_PROJECT,
+                inputs={},
+                outputs={},
+                start_time=started_at,
+                end_time=ended_at,
+                extra={
+                    "metadata": safe_metadata
+                },
+                error=(
+                    "Execution failed"
+                    if safe_metadata.get("status") == "error"
+                    else None
+                ),
+                tags=[
+                    "rag-platform",
+                    "metadata-only",
+                ],
+            )
+
+            return str(run_id)
+
+        finally:
+            client.close()
+    except Exception:
+        raise RuntimeError("LangSmith export failed.") from None

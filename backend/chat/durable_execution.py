@@ -127,6 +127,8 @@ def drive(run_id, controller_factory=Controller):
                     if not approvals.consume(run,a,call['name'],call['arguments']): return
                 elif a is not None:
                     finish(run,'failed','approval_state_changed'); return
+            checkpoint_before = deepcopy(run.checkpoint)
+            node_before = run.next_node
             run.in_flight=True; run.save(update_fields=['in_flight','updated_at'])
         measurement=ToolMeasurement(controller.tool) if node=='tool' else None
         if measurement is not None: controller.tool=measurement
@@ -143,6 +145,8 @@ def drive(run_id, controller_factory=Controller):
         with transaction.atomic():
             run=AgentRun.objects.select_for_update().get(pk=run_id)
             if run.status!='running' or not run.in_flight or (run.owner_sub,run.objective,run.mode,run.approval_policy)!=(owner,objective,'single',policy): raise RuntimeError('Run changed unexpectedly.')
+            if run.checkpoint != checkpoint_before or run.next_node != node_before:
+                raise ValueError('Checkpoint changed.')
             payload=progress_payload(event)
             payload['node_duration_ms']=duration
             if measurement is not None: payload.update(measurement.metadata())

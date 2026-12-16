@@ -12,6 +12,7 @@ import re
 from ..mcp_local.protocol import MCPError
 from .planner import parse_decision, model_text
 from ..security import safe_text
+from ..execution_security import authorize_evidence, cancellation_requested
 from .runtime_validation import validate_runtime
 
 class Controller:
@@ -46,6 +47,14 @@ class Controller:
         start_run(s); s['execution_path'].append('advanced_initialize')
         self.boundary(s)
 
+    def evidence_authorized(self,s):
+        try:
+            authorize_evidence(s['retrieved_evidence'], self.context.owner_sub)
+        except Exception:
+            fail_run(s,'tool_error')
+            return False
+        return True
+
     def plan(self,s):
         if not self.boundary(s): return 'end'
         s['execution_path'].append('advanced_plan')
@@ -53,6 +62,8 @@ class Controller:
         if (s['iteration_count']>=s['limits']['max_iterations'] or
             s['model_call_count']>=s['limits']['max_model_calls']-1 or
             s['tool_call_count']>=s['limits']['max_tool_calls']): return 'final'
+        if not self.evidence_authorized(s): return 'end'
+        if not self.boundary(s): return 'end'
         reserve_iteration(s); reserve_model_call(s)
         try: raw=self.model(deepcopy(s),'planning')
         except Exception:
@@ -89,6 +100,24 @@ class Controller:
                 if exc.code=='mcp_cancelled': request_cancel(s)
             except Exception:
                 pass
+        # Native operations may finish after cancellation; never retain their result.
+        if cancellation_requested(self.cancelled): request_cancel(s)
+        if s['cancel_requested']:
+            status='error'; output=None
+        require_state_owner(s,self.user,conversation_id=self.cid,owns_conversation=self.lookup)
+        if status=='success' and call['name']=='knowledge_search':
+            try:
+                authorize_evidence(output,self.context.owner_sub)
+                existing={(p['document_id'],p['chunk_index']):p for p in s['retrieved_evidence']}
+                for p in output:
+                    prior=existing.get((p['document_id'],p['chunk_index']))
+                    if prior is not None and any(prior[k]!=p[k] for k in ('text','filename','page')):
+                        raise ValueError('Inconsistent evidence.')
+            except Exception:
+                status='error'; output=None
+        if cancellation_requested(self.cancelled): request_cancel(s)
+        if s['cancel_requested']:
+            status='error'; output=None
         s['tool_history'].append(dict(call_id=call['call_id'],name=call['name'],status=status,output=output))
         s['pending_tool_call']=None
         if status=='success' and call['name']=='knowledge_search':
@@ -115,6 +144,8 @@ class Controller:
         elif (searches or explicit_docs) and not s['retrieved_evidence']:
             complete_run(s,'I could not find enough information in your uploaded documents to answer that.')
         else:
+            if not self.evidence_authorized(s): return
+            if not self.boundary(s): return
             try: reserve_model_call(s,purpose='final')
             except BudgetExceeded as exc: fail_run(s,exc.code);return
             try:
@@ -122,6 +153,8 @@ class Controller:
                 answer=safe_text(answer,4000)
             except Exception:
                 fail_run(s,'provider_error');return
+            if not self.boundary(s): return
+            if not self.evidence_authorized(s): return
             if not self.boundary(s): return
             citations=re.findall(r'\[(\d+)\]',answer)
             if s['retrieved_evidence'] and (not citations or any(len(x)>3 or not 1<=int(x)<=len(s['retrieved_evidence']) for x in citations)):

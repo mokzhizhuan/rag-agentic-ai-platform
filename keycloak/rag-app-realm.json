@@ -9,6 +9,24 @@
       },
       {
         "name": "rag-admin"
+      },
+      {
+        "name": "rag-knowledge-manager"
+      },
+      {
+        "name": "rag-content-creator"
+      },
+      {
+        "name": "rag-workflow-designer"
+      },
+      {
+        "name": "rag-ai-engineer"
+      },
+      {
+        "name": "rag-auditor"
+      },
+      {
+        "name": "rag-operator"
       }
     ]
   },

@@ -1,11 +1,10 @@
 import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
-import { API } from '../services/api';
 import type Keycloak from 'keycloak-js';
 import { useEffect, useRef } from 'react';
 import { ReadGate, pollDelay, completionChanged } from '../services/phase1610';
 import type { GenerationJob, ZipValidationReport, Artifact } from '../types';
-export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Keycloak) {
+export function useArtifactActions(state: WorkspaceState, api: Api, _keycloak: Keycloak, allowReads = true) {
     const { activeId, artifactBusy, artifactFiles, artifactFormat, artifactPrompt, artifactFilename, setArtifactFilename, characterLock, newCharacterDescription, newCharacterImage, newCharacterName, presetWeights, previewArtifactId, previewSrc, provider, referenceHandling, referencePreset, referenceWeights, selectedCharacter, setArtifactBusy, setArtifactStatus, setArtifacts, setCharacterBusy, setCharacters, setError, setGenerationJobs, setNewCharacterDescription, setNewCharacterImage, setNewCharacterName, setNotice, setPreviewArtifactId, setPreviewLoading, setPreviewNote, setPreviewSrc, setPreviewText, setPreviewType, setSelectedCharacter, setZipReports, setZipValidating, setZipValidationErrors, videoDuration, zipValidating } = state;
     const jobsGate = useRef(new ReadGate()).current;
     const artifactsGate = useRef(new ReadGate()).current;
@@ -19,6 +18,7 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
     const page = useRef(state.tab); page.current = state.tab;
     const relevant = () => page.current === 'create' || page.current === 'diagnostics';
     async function refreshCharacters() {
+        if (!allowReads) return;
         const response = await api('/api/artifacts/characters/');
         setCharacters(response.profiles || []);
     }
@@ -59,6 +59,7 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
         }
     }
     async function refreshArtifacts(): Promise<boolean> {
+        if (!allowReads) return false;
         let committed = false;
         await artifactsGate.run(async (signal, current) => {
             const response = await api('/api/artifacts/', {signal});
@@ -70,6 +71,7 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
         return committed;
     }
     async function refreshGenerationJobs() {
+        if (!allowReads) return;
         await jobsGate.run(async (signal, current) => {
             const result = await api('/api/artifacts/jobs/', {signal});
             if (!current() || mutation.current) return;
@@ -204,21 +206,26 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
             setZipValidating(null);
         }
     }
+    const artifactDownloadPath = (a: Artifact) => {
+        if (!Number.isSafeInteger(a.id) || a.id <= 0) throw new Error('Invalid artifact identifier.');
+        return `/api/artifacts/${a.id}/download/`;
+    };
+    const artifactBlob = (a: Artifact): Promise<Blob> => api(artifactDownloadPath(a), {signal: AbortSignal.timeout(120000)}, 'blob', 128 * 1024 * 1024);
     async function downloadZipReport(a: Artifact) {
         try {
-            await keycloak.updateToken(30);
-            const response = await fetch(API + `/api/artifacts/${a.id}/validate-project/`, { headers: { Authorization: `Bearer ${keycloak.token}` } });
-            if (!response.ok)
-                throw new Error('Report download failed: HTTP ' + response.status);
-            const blob = await response.blob();
+            if (!Number.isSafeInteger(a.id) || a.id <= 0) throw new Error('Invalid artifact identifier.');
+            const blob: Blob = await api(`/api/artifacts/${a.id}/validate-project/`, {signal: AbortSignal.timeout(30000)}, 'blob', 4 * 1024 * 1024);
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
             link.download = a.filename.replace(/\.zip$/i, '') + '.validation.md';
-            document.body.append(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            try {
+                document.body.append(link);
+                link.click();
+            } finally {
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 30000);
+            }
         }
         catch (e) {
             setZipValidationErrors(v => ({ ...v, [a.id]: String(e) }));
@@ -226,19 +233,18 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
     }
     async function downloadArtifact(a: Artifact) {
         try {
-            await keycloak.updateToken(30);
-            const r = await fetch(API + a.download_path, { headers: { Authorization: `Bearer ${keycloak.token}` } });
-            if (!r.ok)
-                throw new Error('Download failed: HTTP ' + r.status);
-            const blob = await r.blob();
+            const blob = await artifactBlob(a);
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
             link.download = a.filename;
-            document.body.append(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            try {
+                document.body.append(link);
+                link.click();
+            } finally {
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 30000);
+            }
         }
         catch (e) {
             setError(String(e));
@@ -270,11 +276,7 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
                 setPreviewNote(p.note + (p.truncated ? ' Preview truncated.' : ''));
             }
             else {
-                await keycloak.updateToken(30);
-                const r = await fetch(API + a.download_path, { headers: { Authorization: `Bearer ${keycloak.token}` } });
-                if (!r.ok)
-                    throw new Error('Preview could not be loaded: HTTP ' + r.status);
-                const blob = await r.blob();
+                const blob = await artifactBlob(a);
                 if (a.format === 'image') {
                     setPreviewSrc(URL.createObjectURL(new Blob([blob], { type: 'image/png' })));
                     setPreviewType('image');
@@ -350,12 +352,13 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
         return () => { mounted.current = false; jobsGate.invalidate(); artifactsGate.invalidate(); };
     }, [api, jobsGate, artifactsGate]);
     useEffect(() => {
-        if (state.tab === 'create' || state.tab === 'diagnostics') {
+        if (allowReads && (state.tab === 'create' || state.tab === 'diagnostics')) {
             void refreshArtifacts().catch(e => setError(String(e)));
             if (state.tab === 'create') void refreshCharacters().catch(e => setError(String(e)));
         }
-    }, [api, state.tab]);
+    }, [api, state.tab, allowReads]);
     useEffect(() => {
+        if (!allowReads) return;
         let disposed = false, pending = false, failures = 0;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const schedule = () => {
@@ -382,6 +385,6 @@ export function useArtifactActions(state: WorkspaceState, api: Api, keycloak: Ke
         reschedule.current = schedule;
         void poll();
         return () => { disposed = true; reschedule.current = () => {}; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
-    }, [api, state.tab]);
+    }, [api, state.tab, allowReads]);
     return { refreshCharacters, saveCharacter, deleteCharacter, refreshArtifacts, refreshGenerationJobs, removeFailedGenerationJob, removeAllFailedGenerationJobs, generateArtifact, cancelGenerationJob, validateZipProject, downloadZipReport, downloadArtifact, closePreview, openPreview, renameArtifact, deleteArtifact };
 }

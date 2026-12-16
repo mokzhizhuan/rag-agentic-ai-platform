@@ -1,5 +1,6 @@
 """Internal grounded benchmark profile for three native generation adapters."""
 import re
+from chat.prompt_security import split_grounded_prompt
 from knowledge.chat_grounding import evidence_sufficient, checked_answer, fallback_excerpts
 from knowledge.grounding import ABSTENTION, build_registry, build_grounded_prompt, validate_grounded_answer
 from knowledge.compression import compress_passages
@@ -136,8 +137,9 @@ def generate(question, registry, engine, stream):
         raise ValueError('Unsupported grounded engine.')
     if not evidence_sufficient(question, registry):
         return ABSTENTION, False, 'insufficient_evidence'
-    answer, status = checked_answer(stream(question=question, passages=[], history=[], provider_override='ollama',
-        system_override=build_grounded_prompt(question, registry), memory_context='', engine=engine), registry)
+    policy, payload = split_grounded_prompt(build_grounded_prompt(question, registry))
+    answer, status = checked_answer(stream(question=payload, passages=[], history=[], provider_override='ollama',
+        system_override=policy, memory_context='', engine=engine), registry)
     if status == 'literal_match':
         return answer, True, 'literal_match'
     if status == 'abstained':

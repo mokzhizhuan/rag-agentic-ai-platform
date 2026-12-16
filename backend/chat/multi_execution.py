@@ -44,6 +44,8 @@ def drive_multi(run_id, team_factory=Team):
                         if not approvals.consume(run,a,ROLES[node],prepared): return
                 elif a is not None:
                     finish(run,'failed','approval_state_changed'); return
+            checkpoint_before = deepcopy(run.checkpoint)
+            node_before = run.next_node
             run.in_flight=True;run.save(update_fields=['in_flight','updated_at'])
         if prepare:
             started=monotonic()
@@ -59,6 +61,8 @@ def drive_multi(run_id, team_factory=Team):
             with transaction.atomic():
                 run=AgentRun.objects.select_for_update().get(pk=run_id)
                 if run.status!='running' or not run.in_flight or (run.owner_sub,run.objective,run.mode,run.approval_policy)!=(owner,objective,'multi',policy): raise ValueError('Run changed.')
+                if run.checkpoint != checkpoint_before or run.next_node != node_before:
+                    raise ValueError('Checkpoint changed.')
                 if run.cancel_requested or state['status']=='cancelled': finish(run,'cancelled',state=state); return
                 if args is None: raise ValueError('Missing prepared arguments.')
                 approvals.pause(run,state,node,ROLES[node],args,preparation_ms=preparation_ms)
@@ -89,6 +93,8 @@ def drive_multi(run_id, team_factory=Team):
         with transaction.atomic():
             run=AgentRun.objects.select_for_update().get(pk=run_id)
             if run.status!='running' or not run.in_flight or (run.owner_sub,run.objective,run.mode,run.approval_policy)!=(owner,objective,'multi',policy):raise ValueError('Run changed.')
+            if run.checkpoint != checkpoint_before or run.next_node != node_before:
+                raise ValueError('Checkpoint changed.')
             append_event(run,payload)
             if run.cancel_requested or state['status']=='cancelled':finish(run,'cancelled',state=state);return
             if state['status']!='running':

@@ -107,10 +107,11 @@ export async function readChatStream(body: ReadableStream<Uint8Array>, onEvent: 
     signal?.addEventListener('abort', abort, { once: true });
     let completed = false;
     let eof = false;
+    let totalBytes = 0;
     const parser = new ChatSseParser(event => {
         if (completed) return;
         signal?.throwIfAborted();
-        if (event.event === 'error') throw new Error(String(event.payload.detail));
+        if (event.event === 'error') throw new Error('Chat streaming failed. Check service availability.');
         onEvent(event);
         if (event.event === 'done') completed = true;
     });
@@ -120,6 +121,8 @@ export async function readChatStream(body: ReadableStream<Uint8Array>, onEvent: 
             const { done, value } = await reader.read();
             signal?.throwIfAborted();
             if (done) { eof = true; parser.finish(); break; }
+            totalBytes += value.byteLength;
+            if (totalBytes > 32 * 1024 * 1024) throw new Error('Chat stream exceeds size limit');
             parser.push(value);
         }
         if (!completed) throw new Error('Connection closed before the answer was saved');

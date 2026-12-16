@@ -15,13 +15,14 @@ from chat.providers import (
 )
 
 
+from chat.prompt_security import DATA_POLICY, user_payload
+
+
 # Document-grounded RAG prompt.
 RAG_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
     (
         "system",
-        "{system_prompt}\n\n"
-        "SOURCE PASSAGES:\n{context}"
-        "{memory_context}"
+        "{system_prompt}"
     ),
 
     MessagesPlaceholder(
@@ -37,7 +38,7 @@ RAG_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
 GENERAL_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
     (
         "system",
-        "{system_prompt}{memory_context}"
+        "{system_prompt}"
     ),
 
     MessagesPlaceholder(
@@ -100,16 +101,16 @@ def build_prompt_inputs(
     if system_override is not None:
 
         return GENERAL_PROMPT_TEMPLATE, {
-            "system_prompt": system_override,
-            "memory_context": memory_context,
+            "system_prompt": system_override + (DATA_POLICY if memory_context else ""),
+            "memory_context": "",
             "history": [],
-            "question": question,
+            "question": user_payload(question, (), memory_context),
         }
 
     return RAG_PROMPT_TEMPLATE, {
-        "system_prompt": SYSTEM_PROMPT,
-        "context": format_passages(passages),
-        "memory_context": memory_context,
+        "system_prompt": SYSTEM_PROMPT + (DATA_POLICY if passages or memory_context else ""),
+        "context": "",
+        "memory_context": "",
         "history": format_history(history),
-        "question": question,
+        "question": user_payload(question, passages, memory_context),
     }

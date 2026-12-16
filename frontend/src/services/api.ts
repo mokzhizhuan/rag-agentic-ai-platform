@@ -14,9 +14,11 @@ export function createApi(keycloak: Keycloak) {
     async function api(
         path: string,
         options: RequestInit = {},
-        responseKind: 'json' | 'blob' = 'json'
+        responseKind: 'json' | 'blob' = 'json',
+        blobLimit = 1048576
     ) {
 
+        if (!Number.isSafeInteger(blobLimit) || blobLimit < 1 || blobLimit > 128 * 1024 * 1024) throw new Error('Invalid download limit.');
         const url = new URL(API + path);
         if (!path.startsWith('/api/') || path.includes('\\') || url.origin !== API || !url.pathname.startsWith('/api/')) throw new Error('Invalid API path.');
         options.signal?.throwIfAborted();
@@ -35,7 +37,8 @@ export function createApi(keycloak: Keycloak) {
             API + path,
             {
                 ...options,
-                ...(responseKind === 'blob' ? {redirect: 'error' as const} : {}),
+                redirect: 'error',
+                cache: 'no-store',
                 headers,
             }
         );
@@ -65,7 +68,7 @@ export function createApi(keycloak: Keycloak) {
                     const {done,value} = await reader.read();
                     if (done) break;
                     total += value.byteLength;
-                    if (total > 1048576) { await reader.cancel(); throw new Error('Artifact exceeds the allowed size.'); }
+                    if (total > blobLimit) { await reader.cancel(); throw new Error('Artifact exceeds the allowed size.'); }
                     chunks.push(new Uint8Array(value));
                 }
             } finally { reader.releaseLock(); }

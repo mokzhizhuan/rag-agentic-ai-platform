@@ -47,7 +47,10 @@ def process_job(job_id):
         percent=10,
     )
     try:
-        params={'prompt':job.prompt,'provider':job.provider,'format':job.output_format,**job.parameters}
+        allowed = {'filename', 'reference_handling', 'reference_controls', 'character_lock', 'character_id', 'duration', 'conversation_id'}
+        if type(job.parameters) is not dict or set(job.parameters) - allowed:
+            raise ValueError('Invalid generation job parameters.')
+        params={**job.parameters,'prompt':job.prompt,'provider':job.provider,'format':job.output_format}
         from django.core.files.uploadedfile import SimpleUploadedFile
         files=[]
         for attachment in job.uploads.all():
@@ -81,8 +84,8 @@ def process_job(job_id):
         artifact_id=result.data['artifact']['id']
         _update(job_id,status='completed',stage='Completed — file saved',percent=100,artifact_id=artifact_id,finished_at=timezone.now())
     except Exception as exc:
-        log.exception('Generation job %s failed',job_id)
-        _update(job_id,status='failed',stage='Failed',error=(str(exc) or type(exc).__name__)[:4000],finished_at=timezone.now())
+        log.warning('Generation job %s failed',job_id)
+        _update(job_id,status='failed',stage='Failed',error='Generation failed.',finished_at=timezone.now())
     finally:
         job.refresh_from_db()
         if job.cancel_requested and job.status == 'completed':

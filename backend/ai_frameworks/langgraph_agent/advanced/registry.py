@@ -4,6 +4,7 @@ from types import MappingProxyType
 import math
 import os
 from ..security import safe_text, safe_owner, numeric_output
+from ..execution_security import require_not_cancelled
 
 @dataclass(frozen=True)
 class ToolSpec:
@@ -60,12 +61,16 @@ def dispatch(name, arguments, owner, *, cancelled=None, diagnostics=None):
     args = validate_arguments(name, arguments)
     safe_owner(owner)
     if configured_transport() == 'native':
-        output = normalize_output(name, dispatch_native(name, args, owner))
+        require_not_cancelled(cancelled)
+        raw = dispatch_native(name, args, owner)
+        require_not_cancelled(cancelled)
+        output = normalize_output(name, raw)
         if name == 'knowledge_search':
             from ..mcp_local.client import verify_scope
             from ..performance import measured
             with measured('scope_recheck_ms'):
                 verify_scope(output, owner)
+        require_not_cancelled(cancelled)
         return output
     from ..mcp_local.client import call_tool
     from ..mcp_local.protocol import MCPError
@@ -85,6 +90,7 @@ def normalize_output(name, output):
     if name != 'knowledge_search' or type(output) is not list or len(output)>20:
         raise ValueError('Invalid retrieval output.')
     result = []
+    seen = set()
     for p in output[:2]:
         if type(p) is not dict or set(p)!={'document_id','chunk_index','page','similarity','text','filename'}:
             raise ValueError('Invalid passage.')
@@ -95,6 +101,10 @@ def normalize_output(name, output):
             or type(score) not in (int,float) or not -1 <= score <= 1 or not math.isfinite(score)
             or not isinstance(p.get('text'), str) or not isinstance(p.get('filename'), str)):
             raise ValueError('Invalid passage.')
+        key = (doc, index)
+        if key in seen:
+            raise ValueError('Duplicate selected evidence.')
+        seen.add(key)
         # Inspect the selected full passage before truncation. Reject rather
         # than alter evidence, so citations still identify exact source text.
         safe_text(p['text'], 65536)

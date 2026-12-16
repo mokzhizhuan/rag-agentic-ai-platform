@@ -187,6 +187,18 @@ not dummy placeholders. Output ONLY JSON.'''
     return title, sections, columns, rows, slides
 
 
+def _csv_text(value):
+    """Export untrusted table values as text, not spreadsheet commands."""
+    value = str(value)
+    # Preserve plain signed numbers, but not expressions or external references.
+    if re.fullmatch(r'[+-]?[0-9]+(?:\.[0-9]+)?', value):
+        return value
+    candidate = value.lstrip().lstrip('\ufeff').lstrip()
+    if value.startswith(('\t', '\r', '\n')) or candidate.startswith(('=', '+', '-', '@')):
+        return "'" + value
+    return value
+
+
 def _table_data(columns, rows):
     if not columns:
         raise ArtifactGenerationError('No table columns were generated. Try a more specific table request.')
@@ -304,8 +316,8 @@ def create_artifact(prompt, provider, requested, image_references=None, *, const
         if fmt == 'csv':
             text = io.StringIO(newline='')
             writer = csv.writer(text)
-            writer.writerow(cols)
-            writer.writerows(data)
+            writer.writerow([_csv_text(value) for value in cols])
+            writer.writerows([_csv_text(value) for value in row] for row in data)
             return fmt, text.getvalue().encode('utf-8-sig')
         from openpyxl import Workbook
         from openpyxl.styles import Font, PatternFill, Alignment
@@ -315,13 +327,15 @@ def create_artifact(prompt, provider, requested, image_references=None, *, const
         ws = wb.active; ws.title = 'Data'
         from .artifact_cell_types import typed_cell
         ws.append(cols)
+        for cell in ws[1]:
+            cell.data_type = 's'
         for row in data:
             values = [typed_cell(col, value) for col, value in zip(cols, row)]
             ws.append([value for value, _ in values])
             for cell, (_, number_format) in zip(ws[ws.max_row], values):
                 if number_format:
                     cell.number_format = number_format
-                elif isinstance(cell.value, str) and cell.value.startswith('='):
+                if isinstance(cell.value, str):
                     cell.data_type = 's'
         ws.freeze_panes = 'A2'
         for cell in ws[1]:
@@ -381,13 +395,13 @@ def _image(prompt):
     try:
         response = requests.post('https://api.openai.com/v1/images/generations',
             headers={'Authorization':f'Bearer {key}'}, json={'model':model, 'prompt':prompt, 'size':'1024x1024'},
-            timeout=(20, 180))
-        if not response.ok:
+            timeout=(20, 180), allow_redirects=False)
+        if not 200 <= response.status_code < 300:
             raise ArtifactGenerationError(f'Image generation failed (HTTP {response.status_code}). Check model access and API logs.')
         b64 = response.json()['data'][0]['b64_json']
         return base64.b64decode(b64, validate=True)
     except (requests.RequestException, KeyError, ValueError) as exc:
-        raise ArtifactGenerationError('Image provider did not return a valid image.') from exc
+        raise ArtifactGenerationError('Image provider did not return a valid image.') from None
 
 
 def _image_edit(prompt, image_references):
@@ -401,9 +415,9 @@ def _image_edit(prompt, image_references):
         r = requests.post('https://api.openai.com/v1/images/edits',
             headers={'Authorization':f'Bearer {key}'},
             data={'model': os.getenv('OPENAI_IMAGE_MODEL','gpt-image-1'), 'prompt':prompt, 'size':'1024x1024'},
-            files=files, timeout=(20, 240))
-        if not r.ok:
+            files=files, timeout=(20, 240), allow_redirects=False)
+        if not 200 <= r.status_code < 300:
             raise ArtifactGenerationError(f'Image edit failed (HTTP {r.status_code}). Verify image-edit model access and uploaded reference formats.')
         return base64.b64decode(r.json()['data'][0]['b64_json'], validate=True)
     except (requests.RequestException, KeyError, ValueError) as exc:
-        raise ArtifactGenerationError('Image editing provider did not return a valid image.') from exc
+        raise ArtifactGenerationError('Image editing provider did not return a valid image.') from None

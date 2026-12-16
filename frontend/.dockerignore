@@ -23,3 +23,17 @@ secrets/
 **/*.backup*
 
 .retrieval-test-build/
+
+# Additional private backup and credential container exclusions.
+**/.git/
+**/*.before*
+**/*.hc
+**/*.vhd
+**/*.vhdx
+**/*.pfx
+**/*.p12
+**/*.pgdump
+**/*.tar.gz
+**/*.sqlite
+**/*.sqlite3
+**/*.db

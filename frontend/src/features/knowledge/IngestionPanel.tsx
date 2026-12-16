@@ -58,7 +58,7 @@ export function IngestionPanel({
             </div>
 
             {/* Framework selection */}
-            <div className="action">
+            <div className="r7-ingestion-control">
                 <label>
                     Framework
 
@@ -86,7 +86,7 @@ export function IngestionPanel({
                 </label>
             </div>
 
-            <label className="action" style={{marginTop:12}}>
+            <label className="r7-ingestion-control">
                 Chunking strategy
                 <select value={strategy} disabled={busy || ingestionEngine !== 'custom'} onChange={e=>setChunkingStrategy(e.target.value as ChunkingStrategy)}>
                     <option value="standard">Standard</option>

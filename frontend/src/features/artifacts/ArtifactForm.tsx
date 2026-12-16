@@ -20,9 +20,9 @@ export function ArtifactForm({ workspace }: {
         setVideoDuration, 
         videoDuration 
     } = workspace;
-    return (<article>
-        <h3>Create an artifact</h3>
-          <div className="action">
+    return (<article className="rag-create-form">
+        <h3>Create something new</h3>
+          <div className="action r7-artifact-selectors">
           <label>AI Provider <select value={provider} disabled={artifactBusy} onChange={e => setProvider(e.target.value as 'ollama' | 'openai')}>
               <option value="ollama">Ollama</option>
               <option value="openai">OpenAI</option>
@@ -45,14 +45,14 @@ export function ArtifactForm({ workspace }: {
           </div>}
           {(['image', 'video_clip', 'video_reel'].includes(artifactFormat)) && (<CharacterReferences workspace={workspace}/>)}
           <label htmlFor="artifact-prompt" style={{ display: 'block', fontWeight: 600, marginTop: 14, marginBottom: 7 }}>Describe what you want to create</label>
-          <textarea id="artifact-prompt" aria-label="File generation prompt" rows={10} maxLength={2500} style={{ display: 'block', boxSizing: 'border-box', width: '100%', minWidth: 0, minHeight: 240, padding: 14, fontSize: 15, lineHeight: 1.55, resize: 'vertical', border: '1px solid #bdcddd', borderRadius: 8, fontFamily: 'inherit' }} value={artifactPrompt} onChange={e => setArtifactPrompt(e.target.value)} placeholder="Describe the file you want to create, its content, purpose, layout, functionality, or visual style. You can attach documents, reference images, audio or short videos below..."/>
+          <textarea id="artifact-prompt" aria-label="File generation prompt" rows={6} maxLength={2500} style={{ display: 'block', boxSizing: 'border-box', width: '100%', minWidth: 0, minHeight: 144, padding: 14, fontSize: 15, lineHeight: 1.55, resize: 'vertical', border: '1px solid #bdcddd', borderRadius: 8, fontFamily: 'inherit' }} value={artifactPrompt} onChange={e => setArtifactPrompt(e.target.value)} placeholder="Describe the file you want to create, its content, purpose, layout, functionality, or visual style. You can attach documents, reference images, audio or short videos below..."/>
           <div style={{ textAlign: 'right', fontSize: 12, color: '#b7c7de', marginTop: 4 }}>{artifactPrompt.length}/2500 characters</div>
           <ArtifactAttachments workspace={workspace}/>
           <div className="action">
           <button disabled={artifactBusy || artifactPrompt.trim().length < 5} onClick={() => void generateArtifact()}>{artifactBusy ? 'Generating...' : 'Generate file'}</button>
           <span className="muted">{artifactStatus}</span>
         </div>
-          <small>Generated code is not executed. Review and test it before use.Generate individual files or multi-file ZIP projects. Review generated code and test projects before use.</small>
+          <small>Generated code is not executed. Review and test generated files before use.</small>
           <GenerationJobs workspace={workspace}/>
 
         </article>);

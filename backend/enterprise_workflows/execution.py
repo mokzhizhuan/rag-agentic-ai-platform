@@ -95,19 +95,13 @@ def decide(run, ident, decision):
         finish(run, 'cancelled', 'approval_rejected'); return True
     try:
 
-        if requires_binding(run.definition):
-
-            publication.lock_workflow_identity(run)
-
-            publication.lock_evidence(
-                run.owner_sub,
-                run.evidence,
-                run.inputs['document_ids'],
-            )
-
-            if run.created_at + RUN_TTL <= timezone.now() or expired(run):
-                finish(run, 'failed', 'approval_invalid')
-                return False
+        publication.lock_workflow_identity(run)
+        publication.lock_evidence(
+            run.owner_sub, run.evidence, run.inputs['document_ids'],
+        )
+        if run.created_at + RUN_TTL <= timezone.now() or expired(run):
+            finish(run, 'failed', 'approval_invalid')
+            return False
 
         evidence = adapters.registry(
             run.owner_sub, run.evidence,
@@ -163,6 +157,13 @@ def step(run_id):
             current = WorkflowRun.objects.select_for_update().get(pk=run_id)
             if current.status == 'running' and current.cancel_requested: finish(current, 'cancelled')
         return
+    if run.created_at + RUN_TTL <= timezone.now():
+        with transaction.atomic():
+            current = WorkflowRun.objects.select_for_update().get(pk=run_id)
+            if current.status == 'running':
+                finish(current, 'cancelled' if current.cancel_requested else 'failed',
+                       '' if current.cancel_requested else 'deadline_expired')
+        return
     if run.owner_sub != run.version.workflow.owner_sub or not run.version.published or run.definition != run.version.definition:
         raise ValueError('Invalid run identity.')
     spec = definition(run.definition)
@@ -207,6 +208,8 @@ def step(run_id):
             current.cursor += 1; current.status = 'completed'
             artifact_workflow.validate_state(current)
             finish(current,'completed'); return
+    if tool_enabled and name in ('tool', 'synthesize', 'evaluate'):
+        bindings.verify_execution_deadline(run)
     started = monotonic(); result = {}; calls = 0
     if name == 'retrieve':
         result['evidence'] = adapters.retrieve(
@@ -323,16 +326,13 @@ def step(run_id):
         if current.cancel_requested: finish(current, 'cancelled'); return
         if current.created_at + RUN_TTL <= timezone.now(): finish(current, 'failed', 'deadline_expired'); return
 
+        publication.lock_workflow_identity(current)
+        publication.lock_evidence(
+            current.owner_sub, result.get('evidence', current.evidence),
+            data['document_ids'],
+        )
+
         if schema_two:
-
-            publication.lock_workflow_identity(current)
-
-            publication.lock_evidence(
-                current.owner_sub,
-                result.get('evidence', current.evidence),
-                data['document_ids'],
-            )
-
             if name == 'approve':
 
                 approved_evidence = adapters.registry(
@@ -353,6 +353,7 @@ def step(run_id):
                 return
 
         if tool_enabled and name in ('tool', 'synthesize', 'evaluate'):
+            bindings.verify_execution_deadline(current)
             verified = adapters.registry(current.owner_sub, current.evidence, data['document_ids'], data['question'])
             bindings.verify_bound_run(current, verified)
             extra = result['tool_results'][-1] if name=='tool' else None

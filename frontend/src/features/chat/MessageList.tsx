@@ -8,10 +8,13 @@ export function MessageList({ workspace }: {
 }) {
     const { busy, messages, pendingQuestion, streamSources, streamStatus, streamText, toolStatus } = workspace;
     return (<div className="message-list">
+        <details className="rag-chat-inspector">
+          <summary>AI details {busy ? '· Working' : ''}</summary>
         {workspace.mode !== 'advanced' && <PipelinePanel workspace={workspace}/>}
         {workspace.engine === 'langgraph' && workspace.mode !== 'advanced' && <GraphMemoryPanel key={workspace.activeId ?? 'new'} workspace={workspace} />}
         {workspace.engine === 'langgraph' && workspace.mode !== 'advanced' && <AgentWorkflowPanel execution={workspace.graphExecution} running={busy && !!pendingQuestion} />}
         {workspace.engine === 'langgraph' && workspace.mode === 'advanced' && <AdvancedWorkflowPanel execution={workspace.graphExecution} running={busy && !!pendingQuestion} />}
+        </details>
     {messages.length ? messages.map(m => <div className={`message ${m.role}`} key={m.id}>
           <div className="message-label">{m.role === 'assistant' ? 'AI Assistant' : 'You'}{m.model && <small> · {m.model}</small>}</div>
           <p>{m.content}</p>
@@ -24,7 +27,7 @@ export function MessageList({ workspace }: {
               <p>{s.excerpt}</p>
             </div>)}
           </details>}
-        </div>) : !busy ? <div className="chat-empty">Ask about your documents or request general AI help. For example: <em>Which technology handles authentication?</em>
+        </div>) : !busy ? <div className="chat-empty"><strong>What would you like to explore?</strong><p>Ask a question about your knowledge or get general AI help.</p>
         </div> : null}
         {pendingQuestion && <div className="message user">
           <div className="message-label">You</div>

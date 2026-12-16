@@ -86,15 +86,10 @@ def run_data(run, detail=False):
                 if spec['schema'] in (3, 4, 5):
                     {3:runtime_contracts,4:tool_workflow,5:artifact_workflow}[spec['schema']].validate_state(run)
 
-                if requires_binding(spec):
-
-                    publication.lock_workflow_identity(run)
-
-                    publication.lock_evidence(
-                        run.owner_sub,
-                        run.evidence,
-                        run.inputs['document_ids'],
-                    )
+                publication.lock_workflow_identity(run)
+                publication.lock_evidence(
+                    run.owner_sub, run.evidence, run.inputs['document_ids'],
+                )
 
                 evidence = registry(run.owner_sub, run.evidence, run.inputs['document_ids'], run.inputs['question'])
                 from .adapters import evaluate
@@ -130,8 +125,12 @@ def run_data(run, detail=False):
                     record, _ = artifact_execution.completed_artifact(run)
                     if record is not None: exported = artifact_execution.metadata(run, record)
 
-                if evaluate(run.answer, evidence)['status'] not in ('literal_match','abstained'):
+                evaluation = evaluate(run.answer, evidence)
+                if evaluation['status'] not in ('literal_match','abstained'):
                     raise ValueError('Grounding invalid.')
+                expected = evaluation if 'evaluate' in operations(spec) else {}
+                if run.evaluation != expected:
+                    raise ValueError('Evaluation changed.')
             except Exception:
                 result['output_unavailable'] = True
             else:

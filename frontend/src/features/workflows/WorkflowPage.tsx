@@ -82,11 +82,11 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
     });
     const action = (path: string,body:unknown) => mutate(async()=>{await api(root+'runs/'+runId+'/'+path,post(body));await refresh(runId);});
     return <section className="workflow-studio">
-        <h2>AI Workflow Studio</h2><p>Local Ollama · Owner-isolated · Bounded sequential workflows. Published versions are immutable.</p>
+        <h2>Automation</h2><p>Build, publish and run reusable workflows. Published versions cannot be edited.</p>
         {error&&<p className="error" role="alert">{error}</p>}
         <div className="workflow-panels">
           <article><h3>Workflow definitions</h3>
-            <label>Workflow schema<select value={schema} disabled={busy} onChange={e=>{const n=Number(e.target.value);setSchema(n);setTools(n===4?[{name:'calculator',transport:'native',expression:''}]:[]);}}>{[1,2,3,4,5].map((n,i)=><option key={n} value={n}>{n} — {['Basic','Framework binding','Configurable','Governed tools','Grounded export'][i]}</option>)}</select></label>
+            <label>Workflow type<select value={schema} disabled={busy} onChange={e=>{const n=Number(e.target.value);setSchema(n);setTools(n===4?[{name:'calculator',transport:'native',expression:''}]:[]);}}>{[1,2,3,4,5].map((n,i)=><option key={n} value={n}>{['Basic research','Custom AI framework','Configurable research','Approved tools','Document export'][i]}</option>)}</select></label>
             {schema>1&&<><label>Framework<select value={engine} disabled={busy} onChange={e=>setEngine(e.target.value as Engine)}>{engines.map(e=><option key={e}>{e}</option>)}</select></label><p>Provider: Local Ollama. Langflow is not an enterprise synthesis engine.</p></>}
             {schema<=2?<label>Template<select value={template} onChange={e=>setTemplate(e.target.value)} disabled={busy}>{Object.keys(templates).map(t=><option key={t}>{t}</option>)}</select></label>:<>
                 <label className="workflow-check"><input type="checkbox" checked={schema>=4||approval} disabled={busy||schema>=4} onChange={e=>setApproval(e.target.checked)}/>Human approval {schema>=4?'(required)':''}</label>
@@ -94,12 +94,12 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
                 {schema>=4&&<fieldset disabled={busy}><legend>Governed read-only tools (max 3)</legend>{tools.map((t,i)=><div className="workflow-tool" key={i}><label>Tool {i+1}<select value={t.name} onChange={e=>updateTool(i,{name:e.target.value as ToolConfig['name'],transport:'native'})}>{['calculator','knowledge_search','document_metadata'].map(n=><option key={n}>{n}</option>)}</select></label>{t.name==='calculator'&&<><label>Transport<select value={t.transport} onChange={e=>updateTool(i,{transport:e.target.value as ToolConfig['transport']})}><option>native</option><option>mcp</option></select></label><label>Arithmetic expression<input maxLength={200} value={t.expression} onChange={e=>updateTool(i,{expression:e.target.value})}/></label></>}<button onClick={()=>setTools(old=>old.filter((_,j)=>j!==i))} disabled={schema===4&&tools.length===1}>Remove tool</button></div>)}<button disabled={tools.length>=3} onClick={()=>setTools(old=>[...old,{name:'calculator',transport:'native',expression:''}])}>Add tool</button></fieldset>}
                 {schema===5&&<label>Export format<select value={format} disabled={busy} onChange={e=>setFormat(e.target.value as Format)}>{Object.entries(formats).map(([f,ext])=><option key={f} value={f}>{f} (.{ext})</option>)}</select></label>}
             </>}
-            <h4>Draft execution preview</h4>{preview?<ol>{preview.steps.map((s,i)=><li key={i}>{describe(s)}</li>)}</ol>:<p>Complete the required draft configuration.</p>}
+            <h4>Workflow steps</h4>{preview?<ol className="rag-flow-steps">{preview.steps.map((s,i)=><li key={i}>{describe(s)}</li>)}</ol>:<p>Complete the required draft configuration.</p>}
             <label>New workflow name<input maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
             <button disabled={busy||!name.trim()||!preview} onClick={create}>Create draft</button>
             <label>Workflow<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setVersion(workflows.find(x=>x.id===e.target.value)?.versions[0]?.number??0);}}><option value="">Select a workflow</option>{workflows.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label>Version<select value={version} disabled={busy||!w} onChange={e=>setVersion(Number(e.target.value))}><option value={0}>Select version</option>{w?.versions.map(x=><option key={x.number} value={x.number}>v{x.number} — {x.published?'Published':'Draft'}</option>)}</select></label>
-            {v&&<><h4>Selected version · schema {v.definition.schema}</h4><ol>{v.definition.steps.map((s,i)=><li key={i}>{describe(s)}</li>)}</ol>{v.definition.schema===2&&<p>{v.definition.engine} / {v.definition.provider}</p>}</>}
+            {v&&<><h4>Selected version</h4><ol>{v.definition.steps.map((s,i)=><li key={i}>{describe(s)}</li>)}</ol>{v.definition.schema===2&&<p>{v.definition.engine} / {v.definition.provider}</p>}</>}
             <div className="workflow-actions"><button disabled={busy||!w||!preview} onClick={revise}>Create new version</button><button disabled={busy||!v||v.published} onClick={publish}>Publish selected</button></div>
           </article>
           <article><h3>Start a run</h3><label>Question<textarea rows={4} maxLength={1000} value={question} onChange={e=>setQuestion(e.target.value)}/></label>
@@ -109,7 +109,7 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
             <label>Run<select value={runId} disabled={busy} onChange={e=>{revision.current++;setDetail(null);setDownloadNote('');setRunId(e.target.value);}}><option value="">Select run</option>{runs.map(r=><option key={r.id} value={r.id}>{r.created_at.slice(0,19)} · {r.status} · {r.id.slice(0,8)}</option>)}</select></label>
           </article>
         </div>
-        {detail&&detail.id===runId&&<article className="workflow-detail"><h3>Run detail</h3><p>{detail.status} · {detail.cursor}/{detail.steps.length} steps · v{detail.version}</p><p>{detail.question}</p>
+        {detail&&detail.id===runId&&<article className="workflow-detail"><h3>Run detail</h3><p>{detail.status} · {detail.cursor}/{detail.steps.length} steps · v{detail.version}</p>{detail.steps.length > 0 && <progress className="rag-workflow-progress" aria-label="Recorded workflow step progress" value={Math.max(0,Math.min(detail.cursor,detail.steps.length))} max={detail.steps.length}/>}<p>{detail.question}</p>
             <ol>{(detail.configurable_steps??detail.steps).map((s,i)=><li key={i}>{i<detail.cursor?'Done: ':i===detail.cursor?'Current: ':''}{describe(s)}</li>)}</ol>
             {detail.error_code&&<p role="status">{detail.error_code}</p>}
             {detail.approval&&<div><p>Review the local synthesis, tools and export target shown below when applicable. No external actions are authorized. Expires {detail.approval.expires_at}.</p>{detail.approval.target!==undefined&&<pre>{JSON.stringify(detail.approval.target,null,2)}</pre>}<button disabled={busy||((detail.schema??1)>=4&&!detail.approval.target)} onClick={()=>action('approvals/'+detail.approval!.id+'/',{decision:'approve'})}>Approve</button> <button disabled={busy} onClick={()=>action('approvals/'+detail.approval!.id+'/',{decision:'reject'})}>Reject</button></div>}

@@ -40,6 +40,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from knowledge.models import KnowledgeChunk
 from knowledge.embeddings import embed,config
+from .conversation_titles import conversation_title
 from .models import Conversation,ChatMessage,UserMemory,ConversationSummary,MemoryPreference
 from .providers import generate,chat_settings,ChatProviderError
 from config.secret_manager import is_openai_configured
@@ -136,7 +137,7 @@ def ask(request):
     # Save only after successful generation, avoiding empty turns on model failure.
     with transaction.atomic():
         if c is None:
-            c=Conversation.objects.create(owner_sub=request.user.sub,title=question[:120])
+            c=Conversation.objects.create(owner_sub=request.user.sub,title=conversation_title(question))
         user_msg=ChatMessage.objects.create(conversation=c,role='user',content=question)
         assistant_msg=ChatMessage.objects.create(conversation=c,role='assistant',content=answer,sources=sources,model=model)
         c.save(update_fields=['updated_at'])
@@ -678,7 +679,7 @@ def ask_stream(request):
             # Save only after complete generation.
             with transaction.atomic():
                 if c is None:
-                    c = Conversation.objects.create(owner_sub=owner_sub, title=question[:120])
+                    c = Conversation.objects.create(owner_sub=owner_sub, title=conversation_title(question))
                 user_msg = ChatMessage.objects.create(conversation=c, role='user',
                     content=question + (('\n\n[Attachments: ' + ', '.join(f['filename'] for f in chat_files) + ']') if chat_files else ''))
                 assistant_msg = ChatMessage.objects.create(
@@ -721,7 +722,7 @@ def ask_stream(request):
                 yield from execute_events(None)
                 return
             if conversation_id is None:
-                c = Conversation.objects.create(owner_sub=owner_sub, title=question[:120])
+                c = Conversation.objects.create(owner_sub=owner_sub, title=conversation_title(question))
                 new_graph_conversation = True
                 pk = c.pk
             else:

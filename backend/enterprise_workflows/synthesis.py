@@ -99,13 +99,16 @@ def bounded_evidence(evidence):
 def native_tokens(engine, question, prompt):
 
     from ai_frameworks.engine import stream_with_engine
+    from chat.prompt_security import split_grounded_prompt
+
+    policy, payload = split_grounded_prompt(prompt)
 
     yield from stream_with_engine(
-        question,
+        payload,
         [],
         [],
         provider_override='ollama',
-        system_override=prompt,
+        system_override=policy,
         memory_context='',
         engine=engine,
     )

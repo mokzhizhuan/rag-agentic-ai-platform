@@ -66,6 +66,7 @@ def get_langchain_model(provider=None):
         options = {
             "model": model,
             "api_key": key,
+            "base_url": "https://api.openai.com/v1",
             "timeout": 120,
             "max_retries": 0,
             "max_tokens": int(

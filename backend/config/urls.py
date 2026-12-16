@@ -48,3 +48,7 @@ urlpatterns += [
 ]
 
 urlpatterns += [path("api/observability/", include("ai_frameworks.observability.urls"))]
+
+# Candidate policy adapter retains existing DRF permissions.
+from core.rbac import install_candidate_permissions
+install_candidate_permissions(urlpatterns)

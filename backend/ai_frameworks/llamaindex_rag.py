@@ -18,6 +18,7 @@ from pgvector.django import CosineDistance
 from knowledge.models import KnowledgeChunk
 from knowledge.embeddings import config
 from knowledge.document_scope import apply_document_scope
+from knowledge.retrieval_security import validate_query, validate_vector, validate_search_options
 
 logger = logging.getLogger(__name__)
 
@@ -49,10 +50,10 @@ def get_embedding_model():
 def embed_query(query: str) -> list[float]:
     """Convert a search question into a validated embedding."""
 
-    if not isinstance(query, str) or not query.strip():
-        raise LlamaIndexRAGError(
-            "Embedding query cannot be empty."
-        )
+    try:
+        query = validate_query(query)
+    except ValueError as exc:
+        raise LlamaIndexRAGError(str(exc)) from None
 
     try:
         embeddings = get_embedding_model()
@@ -60,19 +61,7 @@ def embed_query(query: str) -> list[float]:
         with local_call():
             vector = embeddings.get_query_embedding(query.strip())
 
-        if not vector or not all(
-            math.isfinite(value) for value in vector
-        ):
-            raise LlamaIndexRAGError(
-                "Invalid embedding vector."
-            )
-
-        if not any(value != 0 for value in vector):
-            raise LlamaIndexRAGError(
-                "Embedding vector cannot be zero."
-            )
-
-        return vector
+        return validate_vector(vector)
 
     except LlamaIndexRAGError:
         raise
@@ -104,20 +93,15 @@ class DjangoLlamaIndexRetriever(BaseRetriever):
                 "Document owner is required."
             )
 
-        if not math.isfinite(min_similarity):
-            raise LlamaIndexRAGError(
-                "Invalid similarity threshold."
-            )
-
-        if not -1 <= min_similarity <= 1:
-            raise LlamaIndexRAGError(
-                "Similarity threshold must be between -1 and 1."
-            )
+        try:
+            validate_search_options(top_k, min_similarity)
+        except ValueError as exc:
+            raise LlamaIndexRAGError(str(exc)) from None
 
         self.owner_sub = owner_sub
-        self.top_k = max(1, min(int(top_k), 20))
+        self.top_k = top_k
         self.min_similarity = min_similarity
-        self.document_ids = document_ids
+        self.document_ids = tuple(document_ids) if isinstance(document_ids, (list, tuple)) else document_ids
 
         super().__init__()
 
@@ -128,10 +112,11 @@ class DjangoLlamaIndexRetriever(BaseRetriever):
 
         query = query_bundle.query_str
 
-        if not isinstance(query, str) or not query.strip():
-            raise LlamaIndexRAGError(
-                "Retrieval query cannot be empty."
-            )
+        try:
+            query = validate_query(query)
+            validate_search_options(self.top_k, self.min_similarity)
+        except ValueError as exc:
+            raise LlamaIndexRAGError(str(exc)) from None
 
         provider, model = config()
 
@@ -152,7 +137,10 @@ class DjangoLlamaIndexRetriever(BaseRetriever):
         if not base.exists():
             return []
 
-        vector = embed_query(query)
+        try:
+            vector = validate_vector(embed_query(query))
+        except ValueError as exc:
+            raise LlamaIndexRAGError(str(exc)) from None
 
         try:
             chunks = list(

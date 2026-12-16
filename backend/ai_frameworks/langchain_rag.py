@@ -19,6 +19,7 @@ from pgvector.django import CosineDistance
 
 from knowledge.models import KnowledgeChunk
 from knowledge.embeddings import config
+from knowledge.retrieval_security import validate_query, validate_vector, validate_search_options
 from config.secret_manager import get_openai_api_key
 
 
@@ -68,10 +69,10 @@ def get_embedding_model() -> Embeddings:
 def embed_query(query: str) -> list[float]:
     """Convert a search question into an embedding."""
 
-    if not isinstance(query, str) or not query.strip():
-        raise LangChainRAGError(
-            "Embedding query cannot be empty."
-        )
+    try:
+        query = validate_query(query)
+    except ValueError as exc:
+        raise LangChainRAGError(str(exc)) from None
 
     try:
 
@@ -80,14 +81,7 @@ def embed_query(query: str) -> list[float]:
         with local_call(config()[0]):
             vector = embeddings.embed_query(query.strip())
 
-        if not vector or not all(
-            math.isfinite(value) for value in vector
-        ):
-            raise LangChainRAGError(
-                "Invalid embedding vector."
-            )
-
-        return vector
+        return validate_vector(vector)
 
     except LangChainRAGError:
         raise
@@ -123,13 +117,19 @@ class DjangoPGVectorRetriever(BaseRetriever):
                 "Document owner is required."
             )
 
+        try:
+            query = validate_query(query)
+            validate_search_options(self.top_k, self.min_similarity)
+        except ValueError as exc:
+            raise LangChainRAGError(str(exc)) from None
         provider, model = config()
+        scope = tuple(self.document_ids) if isinstance(self.document_ids, (list, tuple)) else self.document_ids
 
         # Security: validate ownership and optional document scope.
         base = apply_document_scope(
             queryset=KnowledgeChunk.objects.all(),
             owner_sub=self.owner_sub,
-            document_ids=self.document_ids,
+            document_ids=scope,
             provider=provider,
             model=model,
         )
@@ -143,6 +143,10 @@ class DjangoPGVectorRetriever(BaseRetriever):
         vector = cached_embedding(query, provider, model,
                                   os.getenv('OLLAMA_BASE_URL', 'http://host.docker.internal:11434').rstrip('/'),
                                   embed_query)
+        try:
+            vector = validate_vector(vector)
+        except ValueError as exc:
+            raise LangChainRAGError(str(exc)) from None
 
         with measured('vector_query_ms'):
             chunks = list(
@@ -155,7 +159,7 @@ class DjangoPGVectorRetriever(BaseRetriever):
                     )
                 )
                 .order_by("distance", "pk")[
-                    :max(1, min(self.top_k, 20))
+                    :self.top_k
                 ]
             )
 

@@ -25,3 +25,12 @@ secrets/
 **/*.key
 **/*.bak*
 **/*.backup*
+
+# Additional private backup and credential container exclusions.
+**/.git/
+**/*.before*
+**/*.hc
+**/*.vhd
+**/*.vhdx
+**/*.pfx
+**/*.p12

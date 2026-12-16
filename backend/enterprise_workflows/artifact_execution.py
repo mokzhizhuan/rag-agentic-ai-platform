@@ -162,14 +162,22 @@ def process_job(job_id):
             status='failed',stage='Workflow export failed',error='Workflow export unavailable.',finished_at=timezone.now())
 
 
+def cleanup_identity(run, record, job):
+    """Validate relation and internal job identity without stale evidence access."""
+    return (record.run_id == run.pk and record.job_id == job.pk
+            and job.owner_sub == run.owner_sub and job.provider == INTERNAL_PROVIDER
+            and job.prompt == JOB_PROMPT and job.output_format == record.format
+            and job.parameters == job_parameters(run, record.source_digest)
+            and job.artifact_id is None and not job.uploads.exists())
+
+
 def cancel_or_withhold(run):
     """Called on terminal failure or cancellation under the run lock."""
     record = lock_record(run)
     if record is None: return
     job = GenerationJob.objects.select_for_update().get(pk=record.job_id)
     # Never cancel an unrelated owner's job even if a relation was corrupted.
-    marker = job.parameters.get(MARKER) if isinstance(job.parameters,dict) else None
-    if job.owner_sub == run.owner_sub and isinstance(marker,dict) and marker.get('run_id') == str(run.pk):
+    if cleanup_identity(run, record, job):
         if job.status in ('queued','running'):
             job.cancel_requested = True
             job.status = 'cancelled'; job.stage = 'Workflow export cancelled'; job.finished_at = timezone.now()
@@ -206,9 +214,7 @@ def delete_run(run):
     job = None
     if record is not None:
         job = GenerationJob.objects.select_for_update().get(pk=record.job_id)
-        marker = job.parameters.get(MARKER) if isinstance(job.parameters,dict) else None
-        if (job.owner_sub != run.owner_sub or not isinstance(marker,dict) or marker.get('run_id') != str(run.pk)
-                or job.status in ('queued','running') or job.artifact_id is not None or job.uploads.exists()):
+        if not cleanup_identity(run, record, job) or job.status in ('queued','running'):
             raise ValueError('Export cleanup unavailable.')
     run.delete()
     if job is not None: job.delete()

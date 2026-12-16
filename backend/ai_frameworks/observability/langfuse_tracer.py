@@ -13,9 +13,13 @@ def submit_langfuse_trace(metadata, started_at, ended_at):
     payload = {"metadata": sanitize_metadata(metadata),
                "started_at": started_at.isoformat(), "ended_at": ended_at.isoformat()}
     # Credentials stay in mounted files; no credentials or user content in argv.
-    proc = subprocess.run([sys.executable, "-m", __name__], input=json.dumps(payload),
-                          text=True, capture_output=True, timeout=90, check=True)
-    trace_id = proc.stdout.strip().splitlines()[-1]
+    try:
+        proc = subprocess.run([sys.executable, "-m", __name__], input=json.dumps(payload),
+                              text=True, capture_output=True, timeout=90, check=True)
+        lines = proc.stdout.strip().splitlines()
+        trace_id = lines[-1] if lines else ''
+    except (subprocess.SubprocessError, OSError, UnicodeError):
+        raise RuntimeError("Langfuse export failed.") from None
     if not re.fullmatch(r"[0-9a-f]{32}", trace_id):
         raise RuntimeError("Invalid Langfuse trace identifier")
     return trace_id

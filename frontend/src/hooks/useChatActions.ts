@@ -6,6 +6,7 @@ import { agentHttpError, chatSelectionError, retrievalProfileError, quotaHttpErr
 import type Keycloak from 'keycloak-js';
 import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
+import { safeApiError } from '../services/phase1610';
 import { readChatStream } from '../services/chatStream';
 import { validateChatAttachments } from '../services/chatAttachmentValidation';
 export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keycloak, refresh: ReturnType<typeof useWorkspaceRefresh>['refresh']) {
@@ -112,7 +113,8 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setQuestion('');
         let completed = false;
         try {
-            await keycloak.updateToken(30);
+            try { await keycloak.updateToken(30); } catch { throw new Error(safeApiError(401)); }
+            if (!keycloak.token) throw new Error(safeApiError(401));
             controller.signal.throwIfAborted();
             const form = new FormData();
             const effectiveProvider =
@@ -130,14 +132,18 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             requestFiles.forEach(f => form.append('files', f));
             const response = await fetch(API + '/api/chat/ask-stream/', {
                 method: 'POST', headers: { 'Accept': 'text/event-stream', 'Authorization': `Bearer ${keycloak.token}` },
-                body: form, signal: controller.signal
+                body: form, signal: controller.signal, redirect: 'error', cache: 'no-store'
             });
             if (!response.ok) {
                 if (response.status === 429) throw new Error(quotaHttpError(response.headers.get('Retry-After')));
-                const body = await response.json().catch(() => ({}));
-                if (mode === 'advanced') throw new Error(agentHttpError(response.status, body));
-                throw new Error(`${response.status}: ${typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail ?? body)}`);
+                if (mode === 'advanced' && response.status < 500) {
+                    const body = await response.json().catch(() => ({}));
+                    throw new Error(agentHttpError(response.status, body));
+                }
+                throw new Error(safeApiError(response.status));
             }
+            if (response.headers.get('Content-Type')?.toLowerCase().split(';')[0].trim() !== 'text/event-stream')
+                throw new Error('Invalid chat streaming response');
             if (!response.body)
                 throw new Error('Browser did not provide a streaming response');
             await readChatStream(response.body, ({ event, payload: validatedPayload }) => {

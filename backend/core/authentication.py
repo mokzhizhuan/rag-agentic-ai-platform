@@ -102,7 +102,7 @@ class KeycloakJWTAuthentication(BaseAuthentication):
             logger.warning("JWT validation failed: %s", type(exc).__name__)
             raise AuthenticationFailed(
                 'Invalid or expired access token'
-            ) from exc
+            ) from None
 
         return (user, payload)
 

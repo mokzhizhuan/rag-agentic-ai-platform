@@ -21,6 +21,7 @@ ABSTAIN = 'I could not find enough information in your uploaded documents to ans
 VERIFY_ERRORS = ('verification_missing_task', 'verification_missing_citation', 'verification_invalid_citation', 'verification_result_mismatch', 'verification_model_rejected', 'verification_invalid_verdict', 'routing_disallowed', 'verification_missing_evidence', 'verification_ambiguous_price')
 
 from ..security import safe_text
+from ..execution_security import authorize_evidence, cancellation_requested
 
 class MultiError(ValueError):
     pass
@@ -247,9 +248,19 @@ class Team:
     def check(self,s):
         validate(s,self.owner,self.run_id,self.objective)
         if s['status']!='running': return False
-        if self.cancelled(): s.update(status='cancelled',current=None);return False
+        try:
+            flag=cancellation_requested(self.cancelled)
+        except ValueError:
+            raise MultiError('invalid_state') from None
+        if flag: s.update(status='cancelled',current=None);return False
         return True
+    def authorize(self,s):
+        try:
+            authorize_evidence(s['evidence'],self.owner)
+        except Exception:
+            raise MultiError('verification_missing_evidence') from None
     def ask(self,s,prompt,context,shape=None):
+        self.authorize(s)
         if s['model_calls']>=MAX_MODELS: raise MultiError('budget_limit')
         s['model_calls']+=1
         try: return text(self.model(POLICY+prompt,deepcopy(context),shape),4000)
@@ -261,15 +272,19 @@ class Team:
         if node not in NODES: raise MultiError('invalid_state')
         if not self.check(s): return 'end'
         try:
+            self.authorize(s)
             nxt=self._step(s,node,prepared=prepared)
+            if s['status']=='completed':
+                self.authorize(s)
         except MultiError as e:
-            s.update(status='failed',error=str(e),current=None);nxt='end'
+            s.update(status='failed',error=str(e),current=None,answer='');nxt='end'
         if s['status']=='running' and not self.check(s): nxt='end'
         validate(s,self.owner,self.run_id,self.objective)
         return nxt
     def prepare_tool(self,s,node):
         """Resolve and validate exact arguments without dispatching a tool."""
         if not self.check(s): return None
+        self.authorize(s)
         c=s['current']; tool=ROLES.get(node)
         if not tool or c is None or c['role']!=node: raise MultiError('invalid_state')
         if node=='knowledge' and arithmetic_only(s['objective']): raise MultiError('routing_disallowed')
@@ -347,9 +362,25 @@ class Team:
                 result=text(self.ask(s,'General specialist: answer only the delegated task, using supplied results. Do not claim to use tools.',ctx),1200)
                 if not self.check(s):return 'end'
             else:
-                args=self.prepare_tool(s,node) if prepared is None else validate_arguments(tool,prepared)
+                try:
+                    args=self.prepare_tool(s,node) if prepared is None else validate_arguments(tool,prepared)
+                except MultiError:
+                    raise
+                except ValueError:
+                    raise MultiError('invalid_decision') from None
                 if args is None: return 'end'
                 if structured and (node != 'knowledge' or args != {'question':c['task']}): raise MultiError('invalid_state')
+                if plan is not None:
+                    expected=next_expression(plan,s['tasks'])
+                    if node!='calculation' or c['task']!=expected or args!={'expression':expected}:
+                        raise MultiError('invalid_state')
+                if node=='calculation' and mixed_required(s['objective']):
+                    expected=mixed_expression(s['objective']) or unit_total_handoff(s['objective'],s['evidence'])
+                    if expected is not None and (c['task']!=expected or args!={'expression':expected}):
+                        raise MultiError('invalid_state')
+                if not self.check(s): return 'end'
+                self.authorize(s)
+                if not self.check(s): return 'end'
                 if s['tool_calls']>=MAX_TOOLS: raise MultiError('budget_limit')
                 s['tool_calls']+=1
                 try: output=normalize_output(tool,self.tool(tool,args,self.owner))
@@ -361,6 +392,11 @@ class Team:
                 if not self.check(s):return 'end'
                 if node=='calculation':result=output
                 else:
+                    try:
+                        authorize_evidence(output,self.owner)
+                    except Exception:
+                        raise MultiError('verification_missing_evidence') from None
+                    if not self.check(s):return 'end'
                     existing={(p['document_id'],p['chunk_index']):p for p in s['evidence']}
                     for p in output:
                         k=(p['document_id'],p['chunk_index'])

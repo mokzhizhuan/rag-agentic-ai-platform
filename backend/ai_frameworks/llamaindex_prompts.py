@@ -16,27 +16,10 @@ def build_llamaindex_messages(
 ):
     """Convert shared RAG prompts into LlamaIndex messages."""
 
-    if system_override is not None:
-        messages = [
-            {
-                "role": "system",
-                "content": system_override,
-            },
-            {
-                "role": "user",
-                "content": question,
-            },
-        ]
-
-    else:
-        messages = build_messages(
-            question,
-            passages,
-            history,
-        )
-
-    if memory_context:
-        messages[0]["content"] += memory_context
+    messages = build_messages(
+        question, passages, history,
+        system_override=system_override, memory_context=memory_context,
+    )
 
     roles = {
         "system": MessageRole.SYSTEM,

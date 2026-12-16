@@ -37,6 +37,7 @@ app.conf.update(
     enable_utc=True,
     # One embedded scheduler in the optional worker. Messages are disposable
     # wake-ups, not job identities. Expired ticks never replay a specific job.
+    beat_scheduler='core.bounded_scheduler:BoundedScheduler',
     beat_schedule={
         'generation-tick': {
             'task': 'rag.phase13.generation_tick',

@@ -4,6 +4,8 @@ import io
 import json
 import re
 from pathlib import PurePath
+from itertools import islice
+from core.office_upload_security import validate_office_archive
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_FILES = 3
@@ -91,7 +93,12 @@ def _extract(filename, payload):
         try: raw=payload.decode('utf-8-sig')
         except UnicodeDecodeError: raise AttachmentError(f'{filename}: CSV/TSV must be UTF-8')
         reader=csv.reader(io.StringIO(raw), delimiter='\t' if suffix=='.tsv' else ',')
-        return '\n'.join(' | '.join(row[:30])[:1200] for i,row in enumerate(reader) if i<180)
+        return '\n'.join(' | '.join(row[:30])[:1200] for row in islice(reader, 180))
+    if suffix in ('.xlsx','.xlsm','.docx','.pptx'):
+        try:
+            validate_office_archive(payload)
+        except Exception as exc:
+            raise AttachmentError(f'{filename}: invalid or oversized Office archive') from exc
     if suffix in ('.xlsx','.xlsm'):
         from openpyxl import load_workbook
         try:
@@ -99,8 +106,7 @@ def _extract(filename, payload):
             lines=[]
             for ws in wb.worksheets[:8]:
                 lines.append('Sheet: '+ws.title)
-                for i,row in enumerate(ws.iter_rows(values_only=True)):
-                    if i>=120:break
+                for row in ws.iter_rows(max_row=min(ws.max_row or 120, 120), max_col=min(ws.max_column or 30, 30), values_only=True):
                     lines.append(' | '.join(str(v)[:200] if v is not None else '' for v in row[:30]))
             wb.close()
             return '\n'.join(lines)

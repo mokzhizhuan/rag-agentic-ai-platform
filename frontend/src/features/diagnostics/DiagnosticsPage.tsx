@@ -17,7 +17,7 @@ export function DiagnosticsPage({ workspace }: {
         setError 
     } = workspace;
     return (<section className="diagnostics-studio">
-      <h2>Diagnostics</h2>
+      <h2>System health</h2>
       <p className="diagnostics-intro">Account activity and artifact-generation status from existing API responses. The separate readiness check below is manual and does not execute generated code.</p>
       <SystemReadinessPanel api={workspace.api}/>
       <div className="diagnostics-actions">
@@ -42,6 +42,12 @@ export function DiagnosticsPage({ workspace }: {
             <strong>{generationJobs.filter(j => j.status === 'failed').length}</strong>
           </div>
       </div>
+      <article className="rag-job-chart"><h3>Generation jobs by status</h3><p className="muted">Loaded history only · {generationJobs.length} records</p>
+        {generationJobs.length ? Array.from(new Set(generationJobs.map(j => j.status))).sort().map(status => {
+          const count = generationJobs.filter(j => j.status === status).length;
+          return <div className="rag-chart-row" key={status}><span>{status}</span><progress aria-label={`${status}: ${count} jobs`} value={count} max={generationJobs.length}/><strong>{count}</strong></div>;
+        }) : <p className="muted">No jobs returned.</p>}
+      </article>
       <div className="diagnostics-cards">
         <article className="diagnostics-card">
             <div className="failed-cleanup-toolbar">

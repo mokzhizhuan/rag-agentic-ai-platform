@@ -11,6 +11,7 @@ from .embeddings import embed, config
 from .ingest import ingest_document
 from django.db import transaction
 from core.quotas import check_ingestion, enabled as quotas_enabled, limit_inflight
+from core.office_upload_security import validate_office_archive
 
 log=logging.getLogger(__name__)
 ALLOWED={'.pdf','.docx','.txt','.md','.csv','.xlsx'}
@@ -43,6 +44,11 @@ def _validate_uploaded_binary(filename, binary):
     extension = Path(filename).suffix.lower()
     if not binary:
         return 'The uploaded file is empty.'
+    if extension in ('.docx', '.xlsx'):
+        try:
+            validate_office_archive(binary)
+        except Exception:
+            return 'Invalid or oversized Office archive.'
     if extension in ('.csv', '.xlsx'):
         try:
             from .structured_ingestion import extract_structured
