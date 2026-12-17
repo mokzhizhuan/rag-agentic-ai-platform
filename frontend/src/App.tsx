@@ -20,6 +20,9 @@ import { WorkflowPage } from './features/workflows/WorkflowPage';
 import { useEffect, useMemo, useState } from 'react';
 import { createApi } from './services/api';
 import { parseRbac, permitsPage, type RbacProfile } from './services/rbacCandidate';
+import { useAuthenticators } from './features/account/useAuthenticators';
+import { AccountPage } from './features/account/AccountPage';
+import { AuthenticatorPrompt } from './features/account/AuthenticatorPrompt';
 import { OverviewPage } from './features/overview/OverviewPage';
 import './features/overview/overview.css';
 import './features/chat/conversationOrganization.css';
@@ -40,6 +43,18 @@ const paths: Record<string, string> = {
 };
 
 export default function App({ keycloak }: { keycloak: Keycloak }) {
+  const authenticators = useAuthenticators(keycloak);
+  if (window.location.pathname === '/account' || window.location.pathname === '/account/') {
+    return <AccountPage keycloak={keycloak} authenticators={authenticators} />;
+  }
+  return (
+    <AuthenticatorPrompt key={keycloak.subject} keycloak={keycloak} authenticators={authenticators}>
+      <WorkspaceSession keycloak={keycloak} />
+    </AuthenticatorPrompt>
+  );
+}
+
+function WorkspaceSession({ keycloak }: { keycloak: Keycloak }) {
   const api = useMemo(() => createApi(keycloak), [keycloak]);
   const [profile,setProfile] = useState<RbacProfile | null>(null);
   const [failed,setFailed] = useState(false);
@@ -80,7 +95,7 @@ function AuthorizedWorkspace({keycloak,profile}: {keycloak: Keycloak; profile:Rb
         <div className="rag-brand"><h1>RAG Workspace</h1><span>Knowledge &amp; AI automation</span></div>
         <div className="action rag-account">
           <button type="button" className="rag-menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-navigation" onClick={() => setMenuOpen(v => !v)}>{menuOpen ? 'Close menu' : 'Menu'}</button>
-          <details className="rag-account-menu"><summary aria-label="Account menu"><span className="rag-avatar" aria-hidden="true">{String(keycloak.tokenParsed?.preferred_username || 'U').slice(0, 1).toUpperCase()}</span><span className="rag-account-name">{keycloak.tokenParsed?.preferred_username || 'Account'}</span><span aria-hidden="true">⌄</span></summary><div className="rag-account-popover"><small>Signed in as</small><strong>{keycloak.tokenParsed?.preferred_username || 'Account'}</strong><small>{profile.roles.join(', ') || 'No application roles'}</small><small>{profile.mode === 'shadow' ? 'RBAC policy preview — enforcement pending' : 'Isolated permission test'}</small><button type="button" className="rag-logout" onClick={() => keycloak.logout({ redirectUri: 'http://localhost:5174/' })}>Sign out</button></div></details>
+          <details className="rag-account-menu"><summary aria-label="Account menu"><span className="rag-avatar" aria-hidden="true">{String(keycloak.tokenParsed?.preferred_username || 'U').slice(0, 1).toUpperCase()}</span><span className="rag-account-name">{keycloak.tokenParsed?.preferred_username || 'Account'}</span><span aria-hidden="true">⌄</span></summary><div className="rag-account-popover"><small>Signed in as</small><strong>{keycloak.tokenParsed?.preferred_username || 'Account'}</strong><small>{profile.roles.join(', ') || 'No application roles'}</small><small>{profile.mode === 'shadow' ? 'RBAC policy preview — enforcement pending' : 'Isolated permission test'}</small><button type="button" onClick={() => window.location.assign('/account')}>Account</button><button type="button" className="rag-logout" onClick={() => keycloak.logout({ redirectUri: 'http://localhost:5174/' })}>Sign out</button></div></details>
         </div>
       </header>
       <nav id="workspace-navigation" aria-label="Workspace navigation" className={`tabs rag-navigation${menuOpen ? ' rag-navigation-open' : ''}`}>

@@ -1,0 +1,151 @@
+.workspace-account {
+  --account-bg: #0b1425;
+  --account-card: #111c32;
+  --account-border: #2b3953;
+  --account-text: #f3f6ff;
+  --account-muted: #afbdd8;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  padding: clamp(20px, 3vw, 44px);
+  background: var(--account-bg);
+  color: var(--account-text);
+  color-scheme: dark;
+}
+
+.workspace-account-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 14px;
+}
+
+.workspace-account-heading h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.workspace-account-card {
+  max-width: 1200px;
+  padding: clamp(18px, 2.4vw, 32px);
+  margin: 0 0 18px;
+  border: 1px solid var(--account-border);
+  border-radius: 14px;
+  background: var(--account-card);
+}
+
+.workspace-account-card h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.35;
+}
+
+.workspace-account-fields {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.workspace-account-fields > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 14rem) minmax(0, 1fr);
+  gap: 6px 14px;
+}
+
+.workspace-account-fields dt,
+.workspace-account-security p {
+  color: var(--account-muted);
+}
+
+.workspace-account-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-account-profile-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.workspace-account-security {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  align-items: center;
+  gap: 20px 36px;
+}
+
+.workspace-account-security p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+
+.workspace-account-actions {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.workspace-account .workspace-account-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  min-width: min(100%, 200px);
+  padding: 10px 16px;
+  border: 1px solid #394a6f;
+  border-radius: 8px;
+  background: #1b2a4b;
+  color: var(--account-text);
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+
+.workspace-account .workspace-account-button:not(:disabled):hover {
+  background: #27385e;
+}
+
+.workspace-account .workspace-account-link {
+  color: #c4ceff;
+  text-underline-offset: 3px;
+}
+
+.workspace-account :is(a, button):focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+.workspace-account-error {
+  color: #fecaca;
+}
+
+@media (max-width: 600px) {
+  .workspace-account-security,
+  .workspace-account-fields > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-account-actions,
+  .workspace-account-profile-action {
+    display: grid;
+    justify-items: stretch;
+  }
+}
+
+.workspace-account-authenticators {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-account-authenticators li {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}

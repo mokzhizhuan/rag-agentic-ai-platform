@@ -1,0 +1,70 @@
+html.pf-v5-theme-dark {
+  color-scheme: dark;
+  --workspace-background: #0d1422;
+  --workspace-surface: #111827;
+  --workspace-raised: #232e50;
+  --workspace-border: #465571;
+  --workspace-text: #f8fafc;
+  --workspace-muted: #c1cde0;
+  --workspace-link: #b6c3ff;
+  --workspace-primary: #4438bd;
+  --workspace-primary-hover: #5146ce;
+
+  --pf-v5-global--BackgroundColor--100: var(--workspace-background);
+  --pf-v5-global--BackgroundColor--200: var(--workspace-surface);
+  --pf-v5-global--BackgroundColor--300: var(--workspace-raised);
+  --pf-v5-global--Color--100: var(--workspace-text);
+  --pf-v5-global--Color--200: var(--workspace-muted);
+  --pf-v5-global--BorderColor--100: var(--workspace-border);
+  --pf-v5-global--BorderColor--200: var(--workspace-border);
+  --pf-v5-global--Link--Color: var(--workspace-link);
+  --pf-v5-global--Link--Color--hover: var(--workspace-text);
+  --pf-v5-global--primary-color--100: var(--workspace-primary);
+  --pf-v5-global--primary-color--200: var(--workspace-primary-hover);
+}
+
+body[data-page-id="account"],
+body[data-page-id="account"] .keycloak__loading-container {
+  background-color: #0d1422;
+  color: #f8fafc;
+}
+
+.pf-v5-theme-dark .pf-v5-c-masthead {
+  --pf-v5-c-masthead--BackgroundColor: var(--workspace-surface);
+  border-bottom: 1px solid var(--workspace-border);
+}
+
+.pf-v5-theme-dark .pf-v5-c-page__sidebar {
+  --pf-v5-c-page__sidebar--BackgroundColor: var(--workspace-surface);
+}
+
+.pf-v5-theme-dark .pf-v5-c-page__main-section {
+  --pf-v5-c-page__main-section--BackgroundColor: var(--workspace-background);
+}
+
+.pf-v5-theme-dark .pf-v5-c-nav__link {
+  --pf-v5-c-nav__link--m-current--BackgroundColor: var(--workspace-raised);
+  --pf-v5-c-nav__link--m-current--Color: var(--workspace-text);
+}
+
+.pf-v5-theme-dark .pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--workspace-primary);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--workspace-primary-hover);
+  --pf-v5-c-button--m-primary--Color: var(--workspace-text);
+}
+
+.pf-v5-theme-dark .pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: var(--workspace-surface);
+}
+
+.pf-v5-theme-dark :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--workspace-link);
+  outline-offset: 2px;
+}
+
+.pf-v5-theme-dark .pf-v5-c-masthead .pf-v5-c-brand {
+  width: auto;
+  height: 36px;
+  max-width: 100%;
+  object-fit: contain;
+}

@@ -1,0 +1,4 @@
+[
+  { "label": "personalInfo", "path": "" },
+  { "label": "signingIn", "path": "account-security/signing-in" }
+]
