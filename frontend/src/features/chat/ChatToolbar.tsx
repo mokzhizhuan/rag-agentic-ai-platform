@@ -1,5 +1,6 @@
 
 import type { ChatEngine } from '../../types';
+import { hostedTextOptions, type TextProvider } from '../../services/textProviders';
 import type { Workspace } from '../../hooks/useWorkspace';
 
 export function ChatToolbar({
@@ -45,7 +46,8 @@ export function ChatToolbar({
 
         if (
             next === 'llamaindex' ||
-            next === 'langflow'
+            next === 'langflow' ||
+            (next !== 'custom' && hostedTextOptions.some(({ id }) => id === provider))
         ) {
             setProvider('ollama');
         }
@@ -73,7 +75,7 @@ export function ChatToolbar({
                     disabled={busy || localOnly}
                     onChange={e => {
                         setRetrievalProfile('standard');
-                        setProvider(e.target.value as 'ollama' | 'openai');
+                        setProvider(e.target.value as TextProvider);
                     }}
                 >
                     <option value="ollama">
@@ -85,6 +87,9 @@ export function ChatToolbar({
                             OpenAI &middot; API
                         </option>
                     )}
+                    {!localOnly && engine === 'custom' && hostedTextOptions.map(({ id, label }) => (
+                        <option key={id} value={id}>{label}</option>
+                    ))}
                 </select>
             </label>
 

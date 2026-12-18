@@ -17,6 +17,8 @@ from django.db.models import Sum
 from rest_framework.exceptions import APIException, PermissionDenied, Throttled
 from rest_framework.throttling import BaseThrottle
 
+from config.text_providers import EXTERNAL_TEXT_PROVIDERS
+
 
 class QuotaUnavailable(APIException):
     status_code = 503
@@ -42,6 +44,8 @@ RATES = {
     'retrieval': ('RETRIEVAL_PER_MINUTE', 20, 60),
     'paid': ('PAID_PER_DAY', 10, 86400),
     'paid_global': ('PAID_GLOBAL_PER_DAY', 50, 86400),
+    'paid_minute': ('PAID_PER_MINUTE', 10, 60),
+    'paid_global_minute': ('PAID_GLOBAL_PER_MINUTE', 50, 60),
 }
 CAPS = {
     'GENERATION_ACTIVE': 3,
@@ -82,8 +86,18 @@ def cap(name):
     return limit(name, CAPS[name], maximum)
 
 
+def paid_quota_scopes():
+    window = os.getenv('RAG_HOSTED_QUOTA_WINDOW_SECONDS', '86400')
+    if window == '60':
+        return 'paid_minute', 'paid_global_minute'
+    if window == '86400':
+        return 'paid', 'paid_global'
+    raise QuotaUnavailable()
+
+
 def validate_configuration():
     enabled()
+    paid_quota_scopes()
     for name, default, _ in RATES.values():
         limit(name, default)
     for name in CAPS:
@@ -178,11 +192,13 @@ def paid_admission(request, path):
     # external workflow internals are deliberately not represented as measured usage.
     embed_paid = os.getenv('EMBEDDING_PROVIDER', 'ollama').strip().lower() == 'openai'
     if path == '/api/chat/ask/':
-        return embed_paid or os.getenv('AI_PROVIDER', 'ollama').strip().lower() == 'openai'
+        return embed_paid or os.getenv('AI_PROVIDER', 'ollama').strip().lower() in EXTERNAL_TEXT_PROVIDERS
     if path in ('/api/chat/ask-stream/', '/api/artifacts/', '/api/artifacts/jobs/'):
         data = request.data
-        explicit = isinstance(data, Mapping) and data.get('provider', 'ollama') == 'openai'
-        return explicit or (path == '/api/chat/ask-stream/' and embed_paid)
+        provider = data.get('provider', 'ollama') if isinstance(data, Mapping) else 'ollama'
+        if path == '/api/chat/ask-stream/':
+            return provider in EXTERNAL_TEXT_PROVIDERS or embed_paid
+        return provider != 'openrouter' and provider in EXTERNAL_TEXT_PROVIDERS
     if path in ('/api/knowledge/documents/', '/api/knowledge/search/', '/api/knowledge/retrieval-comparison/',
                 '/api/benchmarks/compare/', '/api/langflow/rag/', '/api/chat/agent-runs/'):
         return embed_paid
@@ -206,8 +222,9 @@ class OwnerQuotaThrottle(BaseThrottle):
             for scope in scopes:
                 consume(key, scope)
             if scopes and paid_admission(request, path):
-                consume(key, 'paid')
-                consume(GLOBAL_KEY, 'paid_global')
+                owner_scope, global_scope = paid_quota_scopes()
+                consume(key, owner_scope)
+                consume(GLOBAL_KEY, global_scope)
         return True
 
 

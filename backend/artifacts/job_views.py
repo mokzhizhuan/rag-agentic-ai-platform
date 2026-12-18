@@ -16,6 +16,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from .jobs import GenerationJob, GenerationJobInput
 from core.quotas import check_generation
+from config.text_providers import TEXT_PROVIDERS
 from enterprise_workflows.artifact_execution import public_jobs
 
 def _with_artifact_name(jobs):
@@ -51,7 +52,7 @@ def generation_jobs(request):
     prompt = str(request.data.get('prompt','')).strip()
     provider = request.data.get('provider','')
     output_format = request.data.get('format','auto')
-    if not 5 <= len(prompt) <= 2500 or provider not in ('openai','ollama') or not isinstance(output_format, str) or output_format not in set(FORMAT_EXT)|{'auto','video','video_clip','video_reel'}:
+    if not 5 <= len(prompt) <= 2500 or provider not in TEXT_PROVIDERS or not isinstance(output_format, str) or output_format not in set(FORMAT_EXT)|{'auto','video','video_clip','video_reel'}:
         return Response({'detail':'Invalid prompt, provider or format.'},status=400)
     uploaded = request.FILES.getlist('files')
     if len(uploaded)>3 or any(f.size>20*1024*1024 for f in uploaded) or sum(f.size for f in uploaded)>45*1024*1024:

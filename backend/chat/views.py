@@ -44,6 +44,7 @@ from .conversation_titles import conversation_title
 from .models import Conversation,ChatMessage,UserMemory,ConversationSummary,MemoryPreference
 from .providers import generate,chat_settings,ChatProviderError
 from config.secret_manager import is_openai_configured
+from config.text_providers import HOSTED_TEXT_PROVIDERS, TEXT_PROVIDERS, hosted_text_key
 
 def serialize_conversation(c):
     return {'id':c.pk,'title':c.title,'created_at':c.created_at.isoformat(),'updated_at':c.updated_at.isoformat()}
@@ -253,7 +254,7 @@ def ask_stream(request):
         'provider',
         'ollama'
     )
-    if selected_provider not in ('ollama', 'openai'):
+    if selected_provider not in TEXT_PROVIDERS:
         return Response(
             {'detail': 'Unsupported AI provider'},
             status=400
@@ -274,6 +275,12 @@ def ask_stream(request):
             {'detail': 'Unsupported AI framework'},
             status=400
         )
+    if selected_provider in HOSTED_TEXT_PROVIDERS:
+        if selected_engine != 'custom' or mode == 'advanced':
+            return Response({'detail': 'This provider requires Custom Python chat.'}, status=400)
+        if not hosted_text_key(selected_provider):
+            label = HOSTED_TEXT_PROVIDERS[selected_provider].label
+            return Response({'detail': f'{label} is not configured on the backend'}, status=400)
     from knowledge.chat_grounding import validate_chat_profile
     retrieval_profile = request.data.get('retrieval_profile', 'standard')
     try:

@@ -1,0 +1,26 @@
+services:
+  backend:
+    environment:
+      RAG_HOSTED_QUOTA_WINDOW_SECONDS: "${RAG_HOSTED_QUOTA_WINDOW_SECONDS:-60}"
+    secrets:
+      - gemini_api_key
+      - groq_api_key
+      - openrouter_api_key
+  celery-worker:
+    secrets:
+      - gemini_api_key
+      - groq_api_key
+      - openrouter_api_key
+  generation-worker:
+    secrets:
+      - gemini_api_key
+      - groq_api_key
+      - openrouter_api_key
+
+secrets:
+  gemini_api_key:
+    file: ./secrets/gemini_api_key.txt
+  groq_api_key:
+    file: ./secrets/groq_api_key.txt
+  openrouter_api_key:
+    file: ./secrets/openrouter_api_key.txt

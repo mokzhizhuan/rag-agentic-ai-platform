@@ -1,14 +1,15 @@
 import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
 import type Keycloak from 'keycloak-js';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ReadGate, pollDelay, completionChanged } from '../services/requestPolling';
 import type { GenerationJob, ZipValidationReport, Artifact } from '../types';
 export function useArtifactActions(state: WorkspaceState, api: Api, _keycloak: Keycloak, allowReads = true) {
-    const { activeId, artifactBusy, artifactFiles, artifactFormat, artifactPrompt, artifactFilename, setArtifactFilename, characterLock, newCharacterDescription, newCharacterImage, newCharacterName, presetWeights, previewArtifactId, previewSrc, provider, referenceHandling, referencePreset, referenceWeights, selectedCharacter, setArtifactBusy, setArtifactStatus, setArtifacts, setCharacterBusy, setCharacters, setError, setGenerationJobs, setNewCharacterDescription, setNewCharacterImage, setNewCharacterName, setNotice, setPreviewArtifactId, setPreviewLoading, setPreviewNote, setPreviewSrc, setPreviewText, setPreviewType, setSelectedCharacter, setZipReports, setZipValidating, setZipValidationErrors, videoDuration, zipValidating } = state;
+    const { activeId, artifactBusy, artifactFiles, artifactFormat, artifactPrompt, artifactFilename, setArtifactFilename, characterLock, newCharacterDescription, newCharacterImage, newCharacterName, presetWeights, previewArtifactId, previewSrc, artifactProvider, referenceHandling, referencePreset, referenceWeights, selectedCharacter, setArtifactBusy, setArtifactStatus, setArtifacts, setCharacterBusy, setCharacters, setError, setGenerationJobs, setNewCharacterDescription, setNewCharacterImage, setNewCharacterName, setNotice, setPreviewArtifactId, setPreviewLoading, setPreviewNote, setPreviewSrc, setPreviewText, setPreviewType, setSelectedCharacter, setZipReports, setZipValidating, setZipValidationErrors, videoDuration, zipValidating } = state;
     const jobsGate = useRef(new ReadGate()).current;
     const artifactsGate = useRef(new ReadGate()).current;
     const activeJobs = useRef(false);
+    const [generationSubmissionError, setGenerationSubmissionError] = useState('');
     const mutation = useRef(false);
     const completed = useRef<Set<number> | null>(null);
     const artifactsDirty = useRef(false);
@@ -146,11 +147,12 @@ export function useArtifactActions(state: WorkspaceState, api: Api, _keycloak: K
             return;
         setArtifactBusy(true);
         setArtifactStatus('Queuing generation...');
+        setGenerationSubmissionError('');
         setError('');
         try {
             const body = new FormData();
             body.append('prompt', artifactPrompt.trim());
-            body.append('provider', provider);
+            body.append('provider', artifactProvider);
             body.append('format', artifactFormat);
             if (artifactFilename.trim()) body.append('filename', artifactFilename.trim());
             body.append('reference_handling', referenceHandling);
@@ -171,7 +173,7 @@ export function useArtifactActions(state: WorkspaceState, api: Api, _keycloak: K
         }
         catch (e) {
             setArtifactStatus('');
-            setError(String(e));
+            setGenerationSubmissionError(e instanceof Error ? e.message : String(e));
             setArtifactBusy(false);
         }
         finally {
@@ -386,5 +388,5 @@ export function useArtifactActions(state: WorkspaceState, api: Api, _keycloak: K
         void poll();
         return () => { disposed = true; reschedule.current = () => {}; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
     }, [api, state.tab, allowReads]);
-    return { refreshCharacters, saveCharacter, deleteCharacter, refreshArtifacts, refreshGenerationJobs, removeFailedGenerationJob, removeAllFailedGenerationJobs, generateArtifact, cancelGenerationJob, validateZipProject, downloadZipReport, downloadArtifact, closePreview, openPreview, renameArtifact, deleteArtifact };
+    return { refreshCharacters, saveCharacter, deleteCharacter, refreshArtifacts, refreshGenerationJobs, removeFailedGenerationJob, removeAllFailedGenerationJobs, generateArtifact, generationSubmissionError, cancelGenerationJob, validateZipProject, downloadZipReport, downloadArtifact, closePreview, openPreview, renameArtifact, deleteArtifact };
 }

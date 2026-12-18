@@ -87,12 +87,15 @@ export function OverviewPage({api,navigate,profile}: {api: Api; navigate: (page:
       </details>
     </div>
     <div className="rag-overview-columns">
-      <details className="rag-overview-panel rag-overview-actions rag-overview-toggle"><summary>Quick actions</summary><p className="rag-overview-hint">Open the existing workspace tools.</p>
-        {can('chat') && <button type="button" onClick={() => navigate('chat')}>AI Assistant <span>Ask questions and view conversations</span></button>}
-        {can('documents') && <button type="button" onClick={() => navigate('documents')}>Knowledge Library <span>Manage and index your documents</span></button>}
-        {can('create') && <button type="button" onClick={() => navigate('create')}>Create Studio <span>Generate and manage artifacts</span></button>}
-        {can('workflows') && <button type="button" onClick={() => navigate('workflows')}>Automation <span>Configure and run AI workflows</span></button>}
-        {can('retrieval') && <button type="button" onClick={() => navigate('retrieval')}>Retrieval Lab <span>Compare retrieval profiles</span></button>}
+      <details className="rag-overview-panel rag-overview-actions rag-overview-toggle">
+        <summary>Quick actions</summary>
+        <div className="rag-overview-action-grid">
+          {can('chat') && <button type="button" onClick={() => navigate('chat')}>AI Assistant <span>Ask questions and view conversations</span></button>}
+          {can('documents') && <button type="button" onClick={() => navigate('documents')}>Knowledge Library <span>Manage and index your documents</span></button>}
+          {can('create') && <button type="button" onClick={() => navigate('create')}>Create Studio <span>Generate and manage artifacts</span></button>}
+          {can('workflows') && <button type="button" onClick={() => navigate('workflows')}>Automation <span>Configure and run AI workflows</span></button>}
+          {can('retrieval') && <button type="button" onClick={() => navigate('retrieval')}>Retrieval Lab <span>Compare retrieval profiles</span></button>}
+        </div>
       </details>
       {permits(profile,'diagnostics.read') && <details className="rag-overview-readiness rag-technical-details"><summary>System readiness</summary><SystemReadinessPanel api={api}/></details>}
     </div>

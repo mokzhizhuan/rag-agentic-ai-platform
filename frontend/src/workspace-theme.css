@@ -50,7 +50,22 @@ main.rag-shell :is(.error,[role=alert]) {color:#fca5a5;}
 main.rag-shell .notice {color:#86efac;}
 /* Avoid global descendant color resets: semantic status, chart colors and SVGs stay intact. */
 
-/* Phase 16.11N: measured artifact progress, scoped to job cards. */
+/* Create Studio generation status. */
+main.rag-shell .rag-generation-jobs > section {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 18px);
+  background: var(--rag-surface);
+  color: var(--rag-text);
+  border: 1px solid var(--rag-border);
+  border-radius: 10px;
+}
+main.rag-shell .rag-generation-jobs > section > strong {
+  display: block;
+  margin-bottom: 10px;
+}
+main.rag-shell .generation-job-progress > button {
+  margin-top: 8px;
+}
 main.rag-shell .generation-job-progress {background:#172334;color:#f8fafc;border-color:#475569 !important;}
 main.rag-shell .generation-job-progress .generation-job-bar {display:block;width:100%;height:16px;margin:10px 0 6px;accent-color:#34d399;}
 main.rag-shell .generation-job-progress .generation-job-percent {font-size:14px;font-weight:650;color:#e2e8f0;font-variant-numeric:tabular-nums;}

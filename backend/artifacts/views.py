@@ -23,7 +23,9 @@ from .naming import FilenameError, generated_filename, validate_filename, captur
 from .video_builder import build_video, VideoBuildError
 from .models import CharacterProfile
 from .characters import ROLE_PROMPTS, LOCK_PROMPT
-from config.secret_manager import get_openai_api_key , is_openai_configured
+from config.secret_manager import is_openai_configured
+from config.text_providers import HOSTED_TEXT_PROVIDERS, TEXT_PROVIDERS
+from chat.providers import ChatProviderError
 logger = logging.getLogger(__name__)
 
 def _lock_owner_filenames(owner_sub):
@@ -80,8 +82,8 @@ def artifacts(request):
         anchor_prompt += '\nCharacter profile '+profile.name+': '+profile.description
     if not isinstance(prompt, str) or not 5 <= len(prompt.strip()) <= 2500:
         return Response({'detail': 'Prompt must be 5–2500 characters.'}, status=400)
-    if provider not in ('ollama', 'openai'):
-        return Response({'detail': 'Provider must be ollama or openai.'}, status=400)
+    if provider not in TEXT_PROVIDERS:
+        return Response({'detail': 'Unsupported artifact provider.'}, status=400)
     if not isinstance(output_format, str) or output_format not in set(FORMAT_EXT) | {'auto', 'video', 'video_clip', 'video_reel'}:
         return Response({'detail': 'Unknown artifact format.'}, status=400)
     if provider == 'openai' and not is_openai_configured() and not (output_format in {'video','video_clip','video_reel'} and (request.FILES.getlist('files') or profile)):
@@ -149,6 +151,11 @@ def artifacts(request):
         return Response({'detail': str(exc)}, status=400)
     except ArtifactGenerationError as exc:
         return Response({'detail': str(exc)}, status=422)
+    except ChatProviderError as exc:
+        if provider in HOSTED_TEXT_PROVIDERS:
+            return Response({'detail': str(exc)}, status=503)
+        logger.exception('Artifact generation failed')
+        return Response({'detail': 'Generation failed. See backend logs for details.'}, status=503)
     except Exception:
         logger.exception('Artifact generation failed')
         return Response({'detail': 'Generation failed. See backend logs for details.'}, status=503)

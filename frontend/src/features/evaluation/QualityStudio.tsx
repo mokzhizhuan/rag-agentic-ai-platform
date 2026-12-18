@@ -68,7 +68,7 @@ export function QualityStudio({api}:{api:Api}) {
     const eligible=jobs.filter(j=>j.status==='completed'&&j.gate_status==='pass'&&j.dataset_id===datasetId&&j.configuration.semantic===semantic&&
         JSON.stringify(j.configuration.engines)===JSON.stringify(engines.filter(e=>selectedEngines.includes(e))));
     return <article className="evaluation-card quality-studio">
-        <h3>Phase 15 — AI Quality Engineering</h3>
+        <h3>AI Quality Engineering</h3>
         <p>Local Ollama · Published dataset versions · Explicit document scopes · One background item at a time.</p>
         <p className="evaluation-muted">Deterministic checks measure expected phrases, refusal behaviour and numeric citation validity, not truth. Optional native RAGAS scores are experimental and separate from historical calibrated metrics.</p>
         {error&&<p className="evaluation-error" role="alert">{error}</p>}
