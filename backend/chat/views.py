@@ -148,6 +148,7 @@ def ask(request):
 # Restricted arithmetic parser: no names, calls, attributes or arbitrary evaluation.
 import ast
 import operator
+import re
 _CALC = {ast.Add:operator.add, ast.Sub:operator.sub, ast.Mult:operator.mul,
          ast.Div:operator.truediv, ast.Mod:operator.mod, ast.Pow:operator.pow}
 def safe_calculate(expression):
@@ -172,6 +173,16 @@ def safe_calculate(expression):
         raise ValueError('Only arithmetic expressions are allowed')
     return visit(ast.parse(expression,mode='eval'))
 
+
+def standalone_calculation(question):
+    match = re.fullmatch(
+        r'(?:\b(?:calculate|compute|what is|evaluate)\s*:?\s+)?([0-9.()+*/% \t-]{1,80}?)[?.]?',
+        question.strip(), re.IGNORECASE,
+    )
+    if match and re.search(r'[0-9]', match[1]) and re.search(r'[+*/%-]', match[1]):
+        return match[1]
+    return None
+
 # Streamed alternative to ask() — original endpoint retained for compatibility.
 import json
 import logging
@@ -190,7 +201,7 @@ stream_log = logging.getLogger(__name__)
 
 # Resolve short document follow-ups only within the currently selected conversation.
 # Never use history from another conversation or another account.
-def _contextual_document_question(question, conversation):
+def _contextual_document_question(question, conversation, *, before_message_id=None):
     """Return a source-backed earlier user/assistant pair for an ambiguous follow-up.
 
     The caller has already scoped conversation to the authenticated owner.
@@ -208,7 +219,10 @@ def _contextual_document_question(question, conversation):
     )
     if not reference:
         return None
-    recent = list(conversation.messages.order_by('-id')[:20])
+    messages = conversation.messages.order_by('-id')
+    if before_message_id is not None:
+        messages = messages.filter(pk__lt=before_message_id)
+    recent = list(messages[:20])
     grounded_idx = next(
         (i for i, m in enumerate(recent)
          if m.role == 'assistant' and bool(m.sources)), None
@@ -285,7 +299,7 @@ def ask_stream(request):
     retrieval_profile = request.data.get('retrieval_profile', 'standard')
     try:
         validate_chat_profile(retrieval_profile, mode, selected_engine, selected_provider, bool(incoming), question)
-        if retrieval_profile != 'standard' and set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id', 'retrieval_profile'}:
+        if retrieval_profile != 'standard' and set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id', 'retrieval_profile', 'edit_message_id'}:
             raise ValueError('Unsupported advanced retrieval request fields.')
     except ValueError as exc:
         return Response({'detail': str(exc)}, status=400)
@@ -297,7 +311,7 @@ def ask_stream(request):
         except ValueError: return Response({'detail':'Invalid advanced agent objective.'},status=400)
         if selected_engine != 'langgraph' or selected_provider != 'ollama':
             return Response({'detail': 'Advanced agent requires LangGraph and local Ollama.'}, status=400)
-        if set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id'}:
+        if set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id', 'edit_message_id'}:
             return Response({'detail': 'Unsupported advanced agent request fields.'}, status=400)
     # Phase 10.8 - LlamaIndex currently supports
     # local Ollama generation only.
@@ -323,12 +337,21 @@ def ask_stream(request):
     conversation_id = None
     if cid is not None:
         conversation_id = get_object_or_404(Conversation, pk=cid, owner_sub=owner_sub).pk
+    edit_id = request.data.get('edit_message_id')
+    if 'edit_message_id' in request.data:
+        if isinstance(edit_id, str) and len(edit_id) <= 19 and edit_id.isdecimal():
+            edit_id = int(edit_id)
+        if conversation_id is None or type(edit_id) is not int or not 1 <= edit_id < 2**63:
+            return Response({'detail': 'A valid conversation and user message are required to edit.'}, status=400)
+        get_object_or_404(ChatMessage, pk=edit_id, conversation_id=conversation_id, role='user')
     principal = request.user  # Capture trusted authenticated principal before lazy streaming.
     # Do not use request inside the lazy generator; it runs after the view returns.
     telemetry = {}
     graph_nodes = []
+    saved_exchange = False
 
-    def execute_events(c, thread_id=None):
+    def execute_events(c, thread_id=None, *, edited_turn=None):
+        nonlocal saved_exchange
         try:
             stream_log.info(
                 "AI engine=%s provider=%s mode=%s",
@@ -336,13 +359,31 @@ def ask_stream(request):
                 selected_provider,
                 mode,
             )
-            prior_grounded = _contextual_document_question(question, c) if not chat_files and mode != 'advanced' and retrieval_profile == 'standard' else None
+            arithmetic = None
+            if not chat_files and mode in ('auto', 'agent') and retrieval_profile == 'standard' and selected_engine != 'langgraph':
+                arithmetic = standalone_calculation(question)
+            prior_grounded = None
+            if arithmetic is None and not chat_files and mode != 'advanced' and retrieval_profile == 'standard':
+                prior_grounded = _contextual_document_question(question, c, before_message_id=edit_id)
             document_followup = prior_grounded is not None
             resolved_question = question
             if document_followup and mode in ('auto', 'rag'):
                 yield _sse('status', {'stage': 'resolving', 'message': 'Resolving document follow-up...'} )
                 resolved_question = rewrite_followup(question, *prior_grounded, selected_provider)
-            if retrieval_profile != 'standard':
+            if arithmetic is not None:
+                telemetry['route'] = 'calculator'
+                try:
+                    result = safe_calculate(arithmetic)
+                    if not isinstance(result, (int, float)):
+                        raise ValueError('Unsupported calculation result')
+                except (ValueError, SyntaxError, ArithmeticError):
+                    yield _sse('error', {'code': 'invalid_calculation', 'detail': 'Unable to calculate this expression.'})
+                    return
+                answer = f'{result:g}' if isinstance(result, float) else str(result)
+                sources, model = [], 'calculator'
+                yield _sse('tool', {'name': 'calculator', 'status': 'completed'})
+                yield _sse('token', {'text': answer})
+            elif retrieval_profile != 'standard':
                 from contextlib import closing
                 from knowledge.chat_grounding import prepare_chat, evidence_sufficient, checked_answer, chat_sources, fallback_excerpts
                 from knowledge.grounding import ABSTENTION
@@ -428,7 +469,7 @@ def ask_stream(request):
                 yield _sse('sources', {'sources': sources})
                 yield _sse('token', {'text': answer})
             elif selected_engine == 'langgraph':
-                history, conversation_summary = conversation_context(c)
+                history, conversation_summary = conversation_context(c, before_message_id=edit_id)
                 if chat_files or (document_followup and mode in ('auto', 'rag')):
                     history = []
                 if chat_files:
@@ -446,7 +487,8 @@ def ask_stream(request):
                 yield _sse('status', {'stage': 'graph', 'message': 'Executing LangGraph...'})
                 for event in stream_graph_events(graph_question, owner_sub, selected_provider, mode,
                         history=history, memory_context=extra_context, attachment_passages=attachment_passages,
-                        force_knowledge=document_followup and mode in ('auto', 'rag'), thread_id=thread_id):
+                        force_knowledge=document_followup and mode in ('auto', 'rag'),
+                        thread_id=None if edited_turn else thread_id):
                     kind, payload = event['type'], event['payload']
                     if kind == 'graph_node':
                         graph_nodes.append(payload.get('node'))
@@ -624,7 +666,7 @@ def ask_stream(request):
                 yield _sse('sources', {'sources': sources})
                 # A newly attached file is the authoritative input for this request.
                 # Old turns may refer to different filenames and must not contaminate analysis.
-                history, conversation_summary = conversation_context(c)
+                history, conversation_summary = conversation_context(c, before_message_id=edit_id)
                 # The current attachment is authoritative: don't mix preceding file discussions.
                 if chat_files:
                     history, conversation_summary = [], ''
@@ -684,17 +726,28 @@ def ask_stream(request):
                     answer += footer
                     yield _sse('token', {'text':footer})
             # Save only after complete generation.
+            user_content = question + (('\n\n[Attachments: ' + ', '.join(f['filename'] for f in chat_files) + ']') if chat_files else '')
             with transaction.atomic():
-                if c is None:
-                    c = Conversation.objects.create(owner_sub=owner_sub, title=conversation_title(question))
-                user_msg = ChatMessage.objects.create(conversation=c, role='user',
-                    content=question + (('\n\n[Attachments: ' + ', '.join(f['filename'] for f in chat_files) + ']') if chat_files else ''))
-                assistant_msg = ChatMessage.objects.create(
-                    conversation=c, role='assistant', content=answer, sources=sources, model=model,
-                )
+                if edited_turn:
+                    user_msg, assistant_msg = edited_turn
+                    user_msg.content = user_content
+                    user_msg.save(update_fields=['content'])
+                    assistant_msg.content, assistant_msg.sources, assistant_msg.model = answer, sources, model
+                    assistant_msg.save(update_fields=['content', 'sources', 'model'])
+                    ConversationSummary.objects.filter(conversation=c).delete()
+                    if thread_id is not None:
+                        delete_checkpoints(thread_id)
+                else:
+                    if c is None:
+                        c = Conversation.objects.create(owner_sub=owner_sub, title=conversation_title(question))
+                    user_msg = ChatMessage.objects.create(conversation=c, role='user', content=user_content)
+                    assistant_msg = ChatMessage.objects.create(
+                        conversation=c, role='assistant', content=answer, sources=sources, model=model,
+                    )
                 c.save(update_fields=['updated_at'])
                 if mode != 'advanced':
                     update_summary(c)
+            saved_exchange = True
             # Saving chat history must succeed even if memory extraction has a problem.
             try:
                 added_memories = [] if mode == 'advanced' or retrieval_profile != 'standard' else auto_remember(owner_sub, question, has_attachments=bool(chat_files))
@@ -709,7 +762,12 @@ def ask_stream(request):
             })
         except GeneratorExit:
             raise
-        except (LlamaIndexRAGError, ChatProviderError) as exc:
+        except ChatProviderError:
+            yield _sse('error', {
+                'code': 'provider_unavailable',
+                'detail': 'The selected AI provider could not complete the request.',
+            })
+        except LlamaIndexRAGError as exc:
             yield _sse('error', {
                 'detail': str(exc)
             })
@@ -722,15 +780,14 @@ def ask_stream(request):
                 yield _sse('error', {'detail': 'Streaming failed on the server. Check docker compose logs --tail=100 backend for the exact exception.'})
 
     def events():
-        new_graph_conversation = False
-        c = None
+        new_conversation = False
         try:
             if conversation_id is None and (selected_engine != 'langgraph' or mode == 'advanced'):
                 yield from execute_events(None)
                 return
-            if conversation_id is None:
+            elif conversation_id is None:
                 c = Conversation.objects.create(owner_sub=owner_sub, title=conversation_title(question))
-                new_graph_conversation = True
+                new_conversation = True
                 pk = c.pk
             else:
                 pk = conversation_id
@@ -739,18 +796,27 @@ def ask_stream(request):
                 if c is None:
                     yield _sse('error', {'detail': 'Conversation no longer exists.'})
                     return
+                edited_turn = None
+                if edit_id is not None:
+                    user_msg = c.messages.filter(pk=edit_id, role='user').first()
+                    assistant_msg = c.messages.filter(pk__gt=edit_id).order_by('pk').first()
+                    if user_msg is None or assistant_msg is None or assistant_msg.role != 'assistant':
+                        yield _sse('error', {'code': 'edit_unavailable', 'detail': 'This message no longer has a reply to replace.'})
+                        return
+                    edited_turn = (user_msg, assistant_msg)
                 try:
-                    yield from execute_events(c, thread_id if selected_engine == 'langgraph' and mode != 'advanced' else None)
+                    graph_thread = thread_id if selected_engine == 'langgraph' and mode != 'advanced' else None
+                    yield from execute_events(c, thread_id if edited_turn else graph_thread, edited_turn=edited_turn)
                 finally:
                     # Preserve existing save-on-success semantics for new graph chats.
                     # Existing conversations may retain incomplete workflow metadata.
-                    if new_graph_conversation and not c.messages.exists():
+                    if new_conversation and not saved_exchange:
                         delete_checkpoints(thread_id)
                         c.delete()
         except GeneratorExit:
             raise
         except ThreadBusy as exc:
-            yield _sse('error', {'detail': str(exc)})
+            yield _sse('error', {'code': 'conversation_busy', 'detail': str(exc)})
         except Exception:
             if mode=='advanced':
                 stream_log.warning('Advanced agent persistence failed.')

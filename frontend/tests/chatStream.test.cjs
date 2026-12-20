@@ -17,12 +17,22 @@ test('invalid token type rejected',()=>assert.throws(()=>parse([bytes(frame('tok
 test('invalid done rejected',()=>assert.throws(()=>parse([bytes(frame('done',{conversation:{id:1}}))]),/Invalid done/));
 test('truncated done rejected',()=>assert.throws(()=>parse([bytes(frame('done',done).slice(0,-1))]),/Incomplete/));
 test('oversized frame rejected',()=>{const p=new ChatSseParser(()=>{},10);assert.throws(()=>p.push(bytes('data: 123456789')),/size limit/);});
-test('SSE error rejected despite successful HTTP transport',async()=>{const s=stream(frame('error',{detail:'synthetic failure'}));await assert.rejects(readChatStream(s,()=>{}),/synthetic failure/);assert.equal(s.locked,false);});
+test('SSE error rejected despite successful HTTP transport',async()=>{const s=stream(frame('error',{detail:'synthetic failure'}));await assert.rejects(readChatStream(s,()=>{}),/Chat streaming failed/);assert.equal(s.locked,false);});
+test('recognized SSE error codes show safe messages', async () => {
+    for (const [code, expected] of [
+        ['provider_unavailable', /selected AI provider could not respond/],
+        ['invalid_calculation', /Unable to calculate/],
+        ['conversation_busy', /conversation is still generating/],
+    ]) {
+        const body = stream(frame('error', {code, detail: 'private upstream detail'}));
+        await assert.rejects(readChatStream(body, () => {}), expected);
+    }
+});
 test('EOF without done rejected',async()=>{await assert.rejects(readChatStream(stream(frame('token',{text:'a'})),()=>{}),/before the answer was saved/);});
 test('done dispatched once and reader released',async()=>{const s=stream(frame('done',done)+frame('done',done));let n=0;await readChatStream(s,()=>n++);assert.equal(n,1);assert.equal(s.locked,false);});
 test('known graph, source and memory events accepted',()=>{const data=[['graph_node',{node:'generate'}],['graph_route',{route:'general'}],['graph_tool_error',{message:'x'}],['sources',{sources:[{filename:'a'}]}],['memory_saved',{memories:[{id:1,content:'x'}]}],['status',{message:'working'}],['tool',{name:'general',status:'selected'}]];assert.equal(parse([bytes(data.map(([e,p])=>frame(e,p)).join(''))]).length,data.length);});
 test('unknown future object event accepted',()=>assert.equal(parse([bytes(frame('future_event',{value:1}))])[0].event,'future_event'));
-test('reader cancelled after error',async()=>{let cancelled=false;const s=new ReadableStream({start(c){c.enqueue(bytes(frame('error',{detail:'x'})));},cancel(){cancelled=true;}});await assert.rejects(readChatStream(s,()=>{}),/x/);assert.equal(cancelled,true);});
+test('reader cancelled after error',async()=>{let cancelled=false;const s=new ReadableStream({start(c){c.enqueue(bytes(frame('error',{detail:'x'})));},cancel(){cancelled=true;}});await assert.rejects(readChatStream(s,()=>{}),/Chat streaming failed/);assert.equal(cancelled,true);});
 
 
 test('pre-aborted signal rejects and releases reader', async()=>{const c=new AbortController();c.abort();const s=stream(frame('done',done));await assert.rejects(readChatStream(s,()=>assert.fail('event delivered'),c.signal),{name:'AbortError'});assert.equal(s.locked,false);});

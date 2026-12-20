@@ -3,6 +3,7 @@ import { AgentWorkflowPanel } from './AgentWorkflowPanel';
 import { PipelinePanel } from './PipelinePanel';
 import { GraphMemoryPanel } from './GraphMemoryPanel';
 import { AdvancedWorkflowPanel } from './AdvancedWorkflowPanel';
+import { EditableChatPrompt } from './EditableChatPrompt';
 export function MessageList({ workspace }: {
     workspace: Workspace;
 }) {
@@ -17,7 +18,9 @@ export function MessageList({ workspace }: {
         </details>
     {messages.length ? messages.map(m => <div className={`message ${m.role}`} key={m.id}>
           <div className="message-label">{m.role === 'assistant' ? 'AI Assistant' : 'You'}{m.model && <small> · {m.model}</small>}</div>
-          <p>{m.content}</p>
+          {m.role === 'user'
+            ? <EditableChatPrompt content={m.content} busy={busy} onResend={text => workspace.editChatMessage(text, m.id)} />
+            : <p>{m.content}</p>}
           {m.sources?.length > 0 && <details>
             <summary>Sources ({m.sources.length})</summary>
             {m.sources.map((s, i) => <div className="source" key={`${s.document_id}-${s.chunk_index}-${i}`}>

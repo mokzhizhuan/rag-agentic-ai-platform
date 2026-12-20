@@ -111,7 +111,17 @@ export async function readChatStream(body: ReadableStream<Uint8Array>, onEvent: 
     const parser = new ChatSseParser(event => {
         if (completed) return;
         signal?.throwIfAborted();
-        if (event.event === 'error') throw new Error('Chat streaming failed. Check service availability.');
+        if (event.event === 'error') {
+            if (event.payload.code === 'provider_unavailable')
+                throw new Error('The selected AI provider could not respond. Try again or choose another provider.');
+            if (event.payload.code === 'invalid_calculation')
+                throw new Error('Unable to calculate this expression. Check the numbers and operators.');
+            if (event.payload.code === 'conversation_busy')
+                throw new Error('This conversation is still generating. Try again after it finishes.');
+            if (event.payload.code === 'edit_unavailable')
+                throw new Error('This message no longer has a reply to replace.');
+            throw new Error('Chat streaming failed. Check service availability.');
+        }
         onEvent(event);
         if (event.event === 'done') completed = true;
     });

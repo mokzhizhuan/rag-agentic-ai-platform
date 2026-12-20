@@ -2,6 +2,7 @@
 import type { Workspace } from '../../hooks/useWorkspace';
 
 import { PipelinePanel } from './PipelinePanel';
+import { EditableChatPrompt } from './EditableChatPrompt';
 
 export function LangflowMessageList({
     workspace
@@ -61,7 +62,8 @@ export function LangflowMessageList({
                             You
                         </div>
 
-                        <p>{langflowResult.question}</p>
+                        <EditableChatPrompt key={langflowResult.question} content={langflowResult.question}
+                            busy={busy} maxLength={1000} onResend={text => workspace.editChatMessage(text)} />
 
                     </div>
 
