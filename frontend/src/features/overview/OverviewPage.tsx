@@ -1,3 +1,4 @@
+import { ragText, ragUpdatedAt } from './../../ragLanguage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
 import { readOverview } from './dashboardData';
@@ -10,9 +11,9 @@ function Count({ title, value, detail, onOpen }: { title: string; value: Metric 
   return <article className="rag-overview-stat">
     <span className="rag-overview-label">{title}</span>
     <strong className="rag-overview-number">{value?.count ?? '—'}</strong>
-    <span className="rag-overview-hint">{value ? 'Records returned' : 'No snapshot available'}</span>
+    <span className="rag-overview-hint">{value ? ragText('Records returned') : ragText('No snapshot available')}</span>
     {detail && <span className="rag-overview-detail">{detail}</span>}
-    <button type="button" className="rag-overview-link" onClick={onOpen}>Open {title.toLowerCase()} <span aria-hidden="true">→</span></button>
+    <button type="button" className="rag-overview-link" onClick={onOpen}>{ragText("Open")} {title} <span aria-hidden="true">→</span></button>
   </article>;
 }
 export function OverviewPage({api,navigate,profile}: {api: Api; navigate: (page: Destination) => void; profile?: RbacProfile}) {
@@ -46,58 +47,68 @@ export function OverviewPage({api,navigate,profile}: {api: Api; navigate: (page:
   const jobs = snapshot?.jobs?.matched;
   return <section className="rag-overview" aria-labelledby="overview-title">
     <div className="rag-overview-heading">
-      <div><p className="rag-overview-eyebrow">WORKSPACE / OVERVIEW</p><h2 id="overview-title">Your workspace</h2><p>Manage your knowledge, AI conversations, artifacts and automated workflows.</p></div>
+      <div><p className="rag-overview-eyebrow">{ragText("WORKSPACE / OVERVIEW")}</p><h2 id="overview-title">{ragText("Your workspace")}</h2><p>{ragText("Manage your knowledge, AI conversations, artifacts and automated workflows.")}</p></div>
       <div className="rag-overview-controls">
-        <button type="button" onClick={() => void load()} disabled={busy}>{busy ? 'Loading snapshot…' : snapshot ? 'Refresh overview' : 'Load overview'}</button>
-        {busy && <button type="button" className="rag-overview-link" onClick={() => current.current?.abort()}>Stop loading</button>}
+        <button type="button" onClick={() => void load()} disabled={busy}>{busy ? ragText('Loading snapshot…') : snapshot ? ragText('Refresh overview') : ragText('Load overview')}</button>
+        {busy && <button type="button" className="rag-overview-link" onClick={() => current.current?.abort()}>{ragText("Stop loading")}</button>}
       </div>
     </div>
-    <p className="rag-overview-status" role="status" aria-live="polite">{busy ? 'Reading account data through the authenticated API.' : stopped ? 'Snapshot stopped. Load overview to try again.' : snapshot ? `Snapshot: ${new Date(snapshot.refreshedAt).toLocaleString()}${failed ? ` · ${failed} sections unavailable` : ''}. Counts describe returned records, not necessarily account totals.` : 'Preparing your workspace statistics…'}</p>
+    <p className="rag-overview-status" role="status" aria-live="polite">
+      {busy ? ragText('Refreshing your workspace statistics…') : stopped ? ragText("Refresh stopped. Load overview to try again.") : snapshot ? (
+        <>
+          <strong>{ragText("Last updated:")} <time dateTime={snapshot.refreshedAt}>
+            {ragUpdatedAt(snapshot.refreshedAt)}
+          </time></strong>
+          <br />
+          {failed > 0 && <> {failed} {failed === 1 ? ragText("section") : ragText("sections")} {ragText("unavailable.")}</>}
+        </>
+      ) : ragText('Preparing your workspace statistics…')}
+    </p>
     <div className="rag-overview-stats">
-      {can('documents') && <Count title="Documents" value={snapshot?.documents ?? null} detail={typeof ready === 'number' ? `${ready} ready` : undefined} onOpen={() => navigate('documents')}/>}
-      {can('chat') && <Count title="Conversations" value={snapshot?.conversations ?? null} onOpen={() => navigate('chat')}/>}
-      {can('create') && <Count title="Artifacts" value={snapshot?.artifacts ?? null} onOpen={() => navigate('create')}/>}
-      {can('workflows') && <Count title="Workflow runs" value={snapshot?.workflows ?? null} detail={typeof active === 'number' ? `${active} active in returned runs` : undefined} onOpen={() => navigate('workflows')}/>}
+      {can('documents') && <Count title={ragText("Documents")} value={snapshot?.documents ?? null} detail={typeof ready === 'number' ? `${ready} ${ragText("ready")}` : undefined} onOpen={() => navigate('documents')}/>}
+      {can('chat') && <Count title={ragText("Conversations")} value={snapshot?.conversations ?? null} onOpen={() => navigate('chat')}/>}
+      {can('create') && <Count title={ragText("Artifacts")} value={snapshot?.artifacts ?? null} onOpen={() => navigate('create')}/>}
+      {can('workflows') && <Count title={ragText("Workflow runs")} value={snapshot?.workflows ?? null} detail={typeof active === 'number' ? `${active} ${ragText("active in returned runs")}` : undefined} onOpen={() => navigate('workflows')}/>}
     </div>
     <details open className="rag-overview-panel rag-activity-chart rag-overview-toggle">
-      <summary>Workspace activity</summary><p className="rag-overview-hint">Counts in the loaded collections, not necessarily account totals.</p>
+      <summary>{ragText("Workspace activity")}</summary><p className="rag-overview-hint">{ragText("Counts in the loaded collections, not necessarily account totals.")}</p>
       {snapshot ? (() => {
         const rows = [['Documents', snapshot.documents], ['Conversations', snapshot.conversations], ['Artifacts', snapshot.artifacts], ['Workflow runs', snapshot.workflows]] as const;
         const max = Math.max(1, ...rows.map(([, value]) => value?.count ?? 0));
-        return rows.map(([label, value]) => <div className="rag-chart-row" key={label}><span>{label}</span>{value ? <progress aria-label={`${label}: ${value.count} returned records`} value={value.count} max={max}/> : <span className="muted">Unavailable</span>}<strong>{value?.count ?? '—'}</strong></div>);
-      })() : <p className="rag-overview-hint">Load overview to display activity.</p>}
+        return rows.map(([label, value]) => <div className="rag-chart-row" key={label}><span>{ragText(label)}</span>{value ? <progress aria-label={`${label}: ${value.count} returned records`} value={value.count} max={max}/> : <span className="muted">{ragText("Unavailable")}</span>}<strong>{value?.count ?? '—'}</strong></div>);
+      })() : <p className="rag-overview-hint">{ragText("Load overview to display activity.")}</p>}
     </details>
     <div className="rag-overview-columns">
       <details className="rag-overview-panel rag-overview-toggle">
-        <summary>Knowledge &amp; activity</summary><p className="rag-overview-hint">Activity in the latest loaded records.</p>
-        <div className="rag-overview-line"><span>Ready documents</span><strong>{typeof ready === 'number' ? `${ready} / ${snapshot?.documents?.count}` : 'Unavailable'}</strong></div>
-        {typeof ready === 'number' && snapshot?.documents && snapshot.documents.count > 0 && <progress aria-label="Ready documents in returned collection" value={ready} max={snapshot.documents.count}/>}
-        <div className="rag-overview-line"><span>Queued / running generation jobs</span><strong>{jobs ?? 'Unavailable'}</strong></div>
-        <div className="rag-overview-line"><span>Returned generation job records</span><strong>{snapshot?.jobs?.count ?? 'Unavailable'}</strong></div>
-        <div className="rag-overview-line"><span>Active workflow runs returned</span><strong>{active ?? 'Unavailable'}</strong></div>
-        {can('diagnostics') && <button className="rag-overview-link" type="button" onClick={() => navigate('diagnostics')}>Open diagnostics →</button>}
+        <summary>{ragText("Knowledge & activity")}</summary><p className="rag-overview-hint">{ragText("Activity in the latest loaded records.")}</p>
+        <div className="rag-overview-line"><span>{ragText("Ready documents")}</span><strong>{typeof ready === 'number' ? `${ready} / ${snapshot?.documents?.count}` : ragText('Unavailable')}</strong></div>
+        {typeof ready === 'number' && snapshot?.documents && snapshot.documents.count > 0 && <progress aria-label={ragText("Ready documents in returned collection")} value={ready} max={snapshot.documents.count}/>}
+        <div className="rag-overview-line"><span>{ragText("Queued / running generation jobs")}</span><strong>{jobs ?? 'Unavailable'}</strong></div>
+        <div className="rag-overview-line"><span>{ragText("Returned generation job records")}</span><strong>{snapshot?.jobs?.count ?? 'Unavailable'}</strong></div>
+        <div className="rag-overview-line"><span>{ragText("Active workflow runs returned")}</span><strong>{active ?? 'Unavailable'}</strong></div>
+        {can('diagnostics') && <button className="rag-overview-link" type="button" onClick={() => navigate('diagnostics')}>{ragText("Open diagnostics →")}</button>}
       </details>
       <details className="rag-overview-panel rag-overview-toggle">
-        <summary>AI settings</summary>
-        <p className="rag-overview-hint">Configured model and provider.</p>
-        <div className="rag-overview-line"><span>Provider</span><strong>{snapshot?.provider?.provider ?? 'Unavailable'}</strong></div>
-        <div className="rag-overview-line"><span>Model</span><strong>{snapshot?.provider?.model ?? 'Unavailable'}</strong></div>
-        <div className="rag-overview-line"><span>Connectivity</span><strong>Not tested by overview</strong></div>
-        {can('observability') && <button className="rag-overview-link" type="button" onClick={() => navigate('observability')}>View system details →</button>}
+        <summary>{ragText("AI settings")}</summary>
+        <p className="rag-overview-hint">{ragText("Configured model and provider.")}</p>
+        <div className="rag-overview-line"><span>{ragText("Provider")}</span><strong>{snapshot?.provider?.provider ?? 'Unavailable'}</strong></div>
+        <div className="rag-overview-line"><span>{ragText("Model")}</span><strong>{snapshot?.provider?.model ?? 'Unavailable'}</strong></div>
+        <div className="rag-overview-line"><span>{ragText("Connectivity")}</span><strong>{ragText("Not tested by overview")}</strong></div>
+        {can('observability') && <button className="rag-overview-link" type="button" onClick={() => navigate('observability')}>{ragText("View system details →")}</button>}
       </details>
     </div>
     <div className="rag-overview-columns">
       <details className="rag-overview-panel rag-overview-actions rag-overview-toggle">
-        <summary>Quick actions</summary>
+        <summary>{ragText("Quick actions")}</summary>
         <div className="rag-overview-action-grid">
-          {can('chat') && <button type="button" onClick={() => navigate('chat')}>AI Assistant <span>Ask questions and view conversations</span></button>}
-          {can('documents') && <button type="button" onClick={() => navigate('documents')}>Knowledge Library <span>Manage and index your documents</span></button>}
-          {can('create') && <button type="button" onClick={() => navigate('create')}>Create Studio <span>Generate and manage artifacts</span></button>}
-          {can('workflows') && <button type="button" onClick={() => navigate('workflows')}>Automation <span>Configure and run AI workflows</span></button>}
-          {can('retrieval') && <button type="button" onClick={() => navigate('retrieval')}>Retrieval Lab <span>Compare retrieval profiles</span></button>}
+          {can('chat') && <button type="button" onClick={() => navigate('chat')}>{ragText("AI Assistant")} <span>{ragText("Ask questions and view conversations")}</span></button>}
+          {can('documents') && <button type="button" onClick={() => navigate('documents')}>{ragText("Knowledge Library")} <span>{ragText("Manage and index your documents")}</span></button>}
+          {can('create') && <button type="button" onClick={() => navigate('create')}>{ragText("Create Studio")} <span>{ragText("Generate and manage artifacts")}</span></button>}
+          {can('workflows') && <button type="button" onClick={() => navigate('workflows')}>{ragText("Automation")} <span>{ragText("Configure and run AI workflows")}</span></button>}
+          {can('retrieval') && <button type="button" onClick={() => navigate('retrieval')}>{ragText("Retrieval Lab")} <span>{ragText("Compare retrieval profiles")}</span></button>}
         </div>
       </details>
-      {permits(profile,'diagnostics.read') && <details className="rag-overview-readiness rag-technical-details"><summary>System readiness</summary><SystemReadinessPanel api={api}/></details>}
+      {permits(profile,'diagnostics.read') && <details className="rag-overview-readiness rag-technical-details"><summary>{ragText("System readiness")}</summary><SystemReadinessPanel api={api}/></details>}
     </div>
   </section>;
 }

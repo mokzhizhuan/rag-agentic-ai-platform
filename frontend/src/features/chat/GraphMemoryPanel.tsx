@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { Workspace } from '../../hooks/useWorkspace';
 import '../../langgraph.css';
@@ -36,24 +37,24 @@ export function GraphMemoryPanel({ workspace }: { workspace: Workspace }) {
     }
     const latest = data?.checkpoints[0];
     return <section className="agent-workflow-panel graph-memory-panel">
-        <div className="agent-workflow-heading"><strong>LangGraph State &amp; Memory</strong><small>PostgreSQL · conversation-scoped</small></div>
-        <p className="muted">Workflow metadata only. Chat history and AI Memory remain in Django.</p>
-        {activeId === null ? <p className="muted">Send a message to create a persistent thread.</p> : <>
+        <div className="agent-workflow-heading"><strong>{ragText("LangGraph State & Memory")}</strong><small>{ragText("PostgreSQL · conversation-scoped")}</small></div>
+        <p className="muted">{ragText("Workflow metadata only. Chat history and AI Memory remain in Django.")}</p>
+        {activeId === null ? <p className="muted">{ragText("Send a message to create a persistent thread.")}</p> : <>
             <div className="graph-memory-actions">
-                <span>Checkpoints: {data ? `${data.checkpoint_count}${data.count_capped ? '+' : ''}` : '—'}</span>
-                <button type="button" disabled={busy || loading || resetting} onClick={() => setRevision(v => v + 1)}>Refresh</button>
-                <button type="button" disabled={busy || loading || resetting || !data?.checkpoint_count} onClick={() => void reset()}>Reset checkpoints</button>
+                <span>{ragText("Checkpoints:")} {data ? `${data.checkpoint_count}${data.count_capped ? '+' : ''}` : '—'}</span>
+                <button type="button" disabled={busy || loading || resetting} onClick={() => setRevision(v => v + 1)}>{ragText("Refresh")}</button>
+                <button type="button" disabled={busy || loading || resetting || !data?.checkpoint_count} onClick={() => void reset()}>{ragText("Reset checkpoints")}</button>
             </div>
-            {busy ? <p className="muted">Executing; saved history refreshes after completion.</p> : loading ? <p className="muted">Loading checkpoints…</p> : null}
+            {busy ? <p className="muted">{ragText("Executing; saved history refreshes after completion.")}</p> : loading ? <p className="muted">{ragText("Loading checkpoints…")}</p> : null}
             {error && <p className="agent-workflow-error" role="alert">{error}</p>}
-            {latest && <><div className="agent-workflow-route">Latest route: {latest.route || 'Not routed'} · {latest.completed ? 'Graph completed' : 'Incomplete graph'}</div>
+            {latest && <><div className="agent-workflow-route">{ragText("Latest route:")} {latest.route || 'Not routed'} · {latest.completed ? ragText("Graph completed") : ragText("Incomplete graph")}</div>
                 <div className="agent-workflow-path">{latest.execution_path.join(' → ') || 'Initial state'}</div></>}
-            {data && <details><summary>Checkpoint history (latest {data.checkpoints.length})</summary>
+            {data && <details><summary>{ragText("Checkpoint history (latest")} {data.checkpoints.length})</summary>
                 {data.checkpoints.map(item => <div key={item.id} className="graph-checkpoint-row">
-                    <small>{new Date(item.created_at).toLocaleString()} · {item.route || 'initial'} · {item.completed ? 'completed' : 'in progress'}</small>
+                    <small>{new Date(item.created_at).toLocaleString()} · {item.route || 'initial'} · {item.completed ? ragText("completed") : ragText("in progress")}</small>
                     <div>{item.execution_path.join(' → ') || 'Initial state'}</div>
                 </div>)}
-                {!data.checkpoints.length && <p className="muted">No saved checkpoints.</p>}
+                {!data.checkpoints.length && <p className="muted">{ragText("No saved checkpoints.")}</p>}
             </details>}
         </>}
     </section>;

@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 
 import type { ChatEngine } from '../../types';
 import { hostedTextOptions, type TextProvider } from '../../services/textProviders';
@@ -68,9 +69,7 @@ export function ChatToolbar({
         <div className="action">
 
             <label>
-                Provider
-
-                <select
+                {ragText("Provider")} <select
                     value={localOnly ? 'ollama' : provider}
                     disabled={busy || localOnly}
                     onChange={e => {
@@ -79,8 +78,7 @@ export function ChatToolbar({
                     }}
                 >
                     <option value="ollama">
-                        Ollama &middot; Local
-                    </option>
+                        {ragText("Ollama · Local")} </option>
 
                     {!localOnly && (
                         <option value="openai">
@@ -94,9 +92,7 @@ export function ChatToolbar({
             </label>
 
             <label>
-                Framework
-
-                <select
+                {ragText("Framework")} <select
                     value={engine}
                     disabled={busy}
                     onChange={e =>
@@ -106,8 +102,7 @@ export function ChatToolbar({
                     }
                 >
                     <option value="custom">
-                        Custom Python
-                    </option>
+                        {ragText("Custom Python")} </option>
 
                     <option value="langchain">
                         LangChain
@@ -128,9 +123,7 @@ export function ChatToolbar({
             </label>
 
             <label>
-                Mode
-
-                <select
+                {ragText("Mode")} <select
                     value={isLangflow ? 'rag' : mode}
                     disabled={busy || isLangflow}
                     onChange={e => {
@@ -148,46 +141,39 @@ export function ChatToolbar({
 
                     {!isLangflow && (
                         <option value="auto">
-                            Auto &middot; Smart routing
-                        </option>
+                            {ragText("Auto · Smart routing")} </option>
                     )}
 
                     <option value="rag">
-                        Standard RAG
-                    </option>
+                        {ragText("Standard RAG")} </option>
 
                     {!isLangflow && (
                         <option value="agent">
-                            Agentic &middot; Read-only
-                        </option>
+                            {ragText("Agentic · Read-only")} </option>
                     )}
 
-                    {engine === 'langgraph' && <option value="advanced">Advanced Agent · Experimental</option>}
+                    {engine === 'langgraph' && <option value="advanced">{ragText("Advanced Agent · Experimental")}</option>}
                 </select>
             </label>
 
             <label>
-                Retrieval profile
-                <select value={retrievalProfile} disabled={busy}
+                {ragText("Retrieval profile")} <select value={retrievalProfile} disabled={busy}
                     onChange={e => setRetrievalProfile(e.target.value as typeof retrievalProfile)}>
-                    <option value="standard">Standard (existing)</option>
-                    <option value="advanced" disabled={mode !== 'rag' || provider !== 'ollama' || !!chatFiles.length || !['custom','langchain','llamaindex'].includes(engine)}>Advanced (grounded)</option>
-                    <option value="deep" disabled={mode !== 'rag' || provider !== 'ollama' || !!chatFiles.length || !['custom','langchain','llamaindex'].includes(engine)}>Deep (grounded)</option>
+                    <option value="standard">{ragText("Standard (existing)")}</option>
+                    <option value="advanced" disabled={mode !== 'rag' || provider !== 'ollama' || !!chatFiles.length || !['custom','langchain','llamaindex'].includes(engine)}>{ragText("Advanced (grounded)")}</option>
+                    <option value="deep" disabled={mode !== 'rag' || provider !== 'ollama' || !!chatFiles.length || !['custom','langchain','llamaindex'].includes(engine)}>{ragText("Deep (grounded)")}</option>
                 </select>
             </label>
-            {retrievalProfile !== 'standard' && <small className="muted">Owner-wide indexed documents only. Standalone questions; answer buffered until literal validation. Select Standard for attachments or other modes.</small>}
+            {retrievalProfile !== 'standard' && <small className="muted">{ragText("Owner-wide indexed documents only. Standalone questions; answer buffered until literal validation. Select Standard for attachments or other modes.")}</small>}
             {isLlamaIndex && (
                 <small className="muted">
-                    LlamaIndex currently supports
-                    local Ollama inference only.
+                    {ragText("LlamaIndex currently supports local Ollama inference only.")}
                 </small>
             )}
 
             {isLangflow && (
                 <small className="muted">
-                    Langflow uses local Ollama inference
-                    and authorized Knowledge Base documents.
-                    Responses are temporary and non-streaming.
+                    {ragText("Langflow uses local Ollama inference and authorized Knowledge Base documents. Responses are temporary and non-streaming.")}
                 </small>
             )}
 

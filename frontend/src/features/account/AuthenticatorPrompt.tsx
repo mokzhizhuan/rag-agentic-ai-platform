@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 import { useState, type ReactNode } from 'react';
 import type Keycloak from 'keycloak-js';
 import { authenticatorPreferenceKey, configureAuthenticatorAction, type AuthenticatorStatus } from './useAuthenticators';
@@ -30,7 +31,7 @@ export function AuthenticatorPrompt({ keycloak, authenticators, children }: {
   const [failed, setFailed] = useState(false);
 
   if (authenticators === undefined && visible) {
-    return <main className="authenticator-screen"><p role="status">Checking sign-in methods…</p></main>;
+    return <main className="authenticator-screen"><p role="status">{ragText("Checking sign-in methods…")}</p></main>;
   }
   if (!visible || authenticators?.length) return children;
 
@@ -67,14 +68,14 @@ export function AuthenticatorPrompt({ keycloak, authenticators, children }: {
   return (
     <main className="authenticator-screen">
       <section className="authenticator-card" aria-labelledby="authenticator-title">
-        <p className="authenticator-brand">RAG Workspace</p>
-        <h1 id="authenticator-title">Set up an authenticator app</h1>
-        <p>Add a verification code to future sign-ins. You can also set this up later from your account menu.</p>
+        <p className="authenticator-brand">{ragText("RAG Workspace")}</p>
+        <h1 id="authenticator-title">{ragText("Set up an authenticator app")}</h1>
+        <p>{ragText("Add a verification code to future sign-ins. You can also set this up later from your account menu.")}</p>
         <div className="authenticator-actions">
-          <button type="button" disabled={opening} onClick={() => void setUp()}>Set up authenticator</button>
-          <button type="button" className="authenticator-skip" disabled={opening} onClick={skip}>Skip for now</button>
+          <button type="button" disabled={opening} onClick={() => void setUp()}>{ragText("Set up authenticator")}</button>
+          <button type="button" className="authenticator-skip" disabled={opening} onClick={skip}>{ragText("Skip for now")}</button>
         </div>
-        {failed && <p role="alert">Could not open authenticator setup. Try again.</p>}
+        {failed && <p role="alert">{ragText("Could not open authenticator setup. Try again.")}</p>}
       </section>
     </main>
   );

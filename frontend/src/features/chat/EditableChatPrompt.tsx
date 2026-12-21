@@ -1,3 +1,5 @@
+import { OptionalTranslation } from './../../OptionalTranslation';
+import { ragText } from './../../ragLanguage';
 import { useState } from 'react';
 
 export function EditableChatPrompt({ content, busy, maxLength = 1500, onResend }: {
@@ -16,8 +18,8 @@ export function EditableChatPrompt({ content, busy, maxLength = 1500, onResend }
         <button type="button" disabled={busy} onClick={() => {
             setDraft(original);
             setEditing(true);
-        }}>Edit message</button>
-    </>;
+        }}>{ragText("Edit message")}</button>
+    <OptionalTranslation text={original} disabled={busy} /></>;
 
     const length = Array.from(draft.trim()).length;
     return <form onSubmit={async event => {
@@ -25,13 +27,12 @@ export function EditableChatPrompt({ content, busy, maxLength = 1500, onResend }
         if (busy || length < 2 || length > maxLength) return;
         if (await onResend(draft)) setEditing(false);
     }}>
-        <label>Edit message
-            <textarea autoFocus rows={3} value={draft} disabled={busy} onChange={event => setDraft(event.target.value)} />
+        <label>{ragText("Edit message")} <textarea autoFocus rows={3} value={draft} disabled={busy} onChange={event => setDraft(event.target.value)} />
         </label>
-        {attachmentNote && <small>Add any original files again using the attachment picker.</small>}
+        {attachmentNote && <small>{ragText("Add any original files again using the attachment picker.")}</small>}
         <div className="action">
-            <button type="submit" disabled={busy || length < 2 || length > maxLength}>Save and resend</button>
-            <button type="button" disabled={busy} onClick={() => setEditing(false)}>Cancel edit</button>
+            <button type="submit" disabled={busy || length < 2 || length > maxLength}>{ragText("Save and resend")}</button>
+            <button type="button" disabled={busy} onClick={() => setEditing(false)}>{ragText("Cancel edit")}</button>
         </div>
     </form>;
 }

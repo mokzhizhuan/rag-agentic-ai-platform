@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 
 import type { Workspace } from '../../hooks/useWorkspace';
 
@@ -47,7 +48,7 @@ export function ChatPage({
 
                 <aside className="sidebar">
 
-                    <h3>Langflow Session</h3>
+                    <h3>{ragText("Langflow Session")}</h3>
 
                     <button
                         disabled={busy}
@@ -57,16 +58,15 @@ export function ChatPage({
                             setError('');
                         }}
                     >
-                        + New Session
+                        {ragText("+ New Session")}
                     </button>
 
                     <p className="muted">
-                        Temporary RAG session.
+                        {ragText("Temporary RAG session.")}
                     </p>
 
                     <p className="muted">
-                        Conversation history and AI memory
-                        are not enabled for Langflow.
+                        {ragText("Conversation history and AI memory are not enabled for Langflow.")}
                     </p>
 
                 </aside>
@@ -82,8 +82,8 @@ export function ChatPage({
 
                 <h2>
                     {isLangflow
-                        ? 'Langflow Knowledge Chat'
-                        : 'Conversation History & AI Memory'}
+                        ? ragText("Langflow Knowledge Chat")
+                        : ragText('Conversation History & AI Memory')}
                 </h2>
 
                 <ChatToolbar
@@ -91,7 +91,7 @@ export function ChatPage({
                 />
 
                 <p className="muted">
-                    {modeDescription}
+                    {ragText(modeDescription)}
                 </p>
 
                 {isLangflow ? (

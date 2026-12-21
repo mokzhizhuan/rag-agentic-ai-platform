@@ -1,3 +1,5 @@
+import { OptionalTranslation } from './../../OptionalTranslation';
+import { ragText } from './../../ragLanguage';
 
 import type { Workspace } from '../../hooks/useWorkspace';
 
@@ -40,13 +42,12 @@ export function LangflowMessageList({
 
                 <div className="chat-empty">
 
-                    Ask a question about your authorized
-                    Knowledge Base documents.
+                    {ragText("Ask a question about your authorized Knowledge Base documents.")}
 
                     <br />
 
                     <em>
-                        Which database does Project Bluebird use?
+                        {ragText("Which database does Project Bluebird use?")}
                     </em>
 
                 </div>
@@ -59,8 +60,7 @@ export function LangflowMessageList({
                     <div className="message user">
 
                         <div className="message-label">
-                            You
-                        </div>
+                            {ragText("You")} </div>
 
                         <EditableChatPrompt key={langflowResult.question} content={langflowResult.question}
                             busy={busy} maxLength={1000} onResend={text => workspace.editChatMessage(text)} />
@@ -70,18 +70,16 @@ export function LangflowMessageList({
                     <div className="message assistant">
 
                         <div className="message-label">
-                            Langflow Assistant
+                            {ragText("Langflow Assistant")}
                             <small> &middot; Ollama RAG</small>
                         </div>
 
-                        <p>{result.answer}</p>
+                        <p>{result.answer}</p><OptionalTranslation text={result.answer} disabled={busy} />
 
                         {!result.generation_performed && (
 
                             <p className="muted">
-                                Model generation was skipped
-                                because no usable document
-                                evidence was available.
+                                {ragText("Model generation was skipped because no usable document evidence was available.")}
                             </p>
                         )}
 
@@ -90,7 +88,7 @@ export function LangflowMessageList({
                             <details>
 
                                 <summary>
-                                    Sources ({result.sources.length})
+                                    {ragText("Sources (")}{result.sources.length})
                                 </summary>
 
                                 {result.sources.map(source => (
@@ -104,17 +102,17 @@ export function LangflowMessageList({
                                             [{source.citation}]
                                             {' '}
                                             {source.filename}
-                                        </strong>
+                                        </strong><OptionalTranslation text={source.filename} file />
 
                                         <small>
-                                            {' '}&middot; chunk
+                                            {' '}{ragText("· chunk")}
                                             {' '}{source.chunk_index}
 
                                             {source.page !== null
                                                 ? ` · page ${source.page}`
                                                 : ''}
 
-                                            {' '}&middot; similarity
+                                            {' '}{ragText("· similarity")}
                                             {' '}
                                             {source.similarity.toFixed(4)}
                                         </small>
@@ -131,12 +129,12 @@ export function LangflowMessageList({
 
                             <p className="muted">
 
-                                Citation indices:
+                                {ragText("Citation indices:")}
                                 {' '}
 
                                 {result.citations.all_citations_valid
-                                    ? 'Valid'
-                                    : 'Missing or invalid citations'}
+                                    ? ragText("Valid")
+                                    : ragText("Missing or invalid citations")}
 
                             </p>
                         )}
@@ -145,7 +143,7 @@ export function LangflowMessageList({
 
                             <p className="muted">
 
-                                Invalid citation references:
+                                {ragText("Invalid citation references:")}
                                 {' '}
                                 {result.citations.invalid_indices.join(', ')}
 
@@ -155,13 +153,13 @@ export function LangflowMessageList({
                         <div className="ai-pipeline-panel">
 
                             <div className="ai-pipeline-title">
-                                Langflow Execution Metrics
+                                {ragText("Langflow Execution Metrics")}
                             </div>
 
                             <div className="ai-pipeline-grid">
 
                                 <div>
-                                    <small>Retrieval</small>
+                                    <small>{ragText("Retrieval")}</small>
 
                                     <strong>
                                         {formatDuration(
@@ -171,7 +169,7 @@ export function LangflowMessageList({
                                 </div>
 
                                 <div>
-                                    <small>Generation</small>
+                                    <small>{ragText("Generation")}</small>
 
                                     <strong>
                                         {formatDuration(
@@ -181,7 +179,7 @@ export function LangflowMessageList({
                                 </div>
 
                                 <div>
-                                    <small>Total execution</small>
+                                    <small>{ragText("Total execution")}</small>
 
                                     <strong>
                                         {formatDuration(
@@ -191,7 +189,7 @@ export function LangflowMessageList({
                                 </div>
 
                                 <div>
-                                    <small>Retrieved chunks</small>
+                                    <small>{ragText("Retrieved chunks")}</small>
 
                                     <strong>
                                         {result.metrics.retrieved_chunks}
@@ -199,7 +197,7 @@ export function LangflowMessageList({
                                 </div>
 
                                 <div>
-                                    <small>Supplied chunks</small>
+                                    <small>{ragText("Supplied chunks")}</small>
 
                                     <strong>
                                         {result.metrics.supplied_chunks}
@@ -207,12 +205,12 @@ export function LangflowMessageList({
                                 </div>
 
                                 <div>
-                                    <small>Generation performed</small>
+                                    <small>{ragText("Generation performed")}</small>
 
                                     <strong>
                                         {result.generation_performed
-                                            ? 'Yes'
-                                            : 'No'}
+                                            ? ragText("Yes")
+                                            : ragText("No")}
                                     </strong>
                                 </div>
 
@@ -222,8 +220,7 @@ export function LangflowMessageList({
 
                         <small className="muted">
 
-                            Temporary response. Not saved
-                            to conversation history.
+                            {ragText("Temporary response. Not saved to conversation history.")}
 
                         </small>
 
@@ -237,8 +234,7 @@ export function LangflowMessageList({
                 <div className="message user">
 
                     <div className="message-label">
-                        You
-                    </div>
+                        {ragText("You")} </div>
 
                     <p>{pendingQuestion}</p>
 
@@ -253,7 +249,7 @@ export function LangflowMessageList({
                 >
 
                     <div className="message-label">
-                        Langflow Assistant
+                        {ragText("Langflow Assistant")}
                     </div>
 
                     <p>
@@ -261,8 +257,7 @@ export function LangflowMessageList({
                     </p>
 
                     <small className="muted">
-                        The first request may take longer
-                        while Ollama loads its models.
+                        {ragText("The first request may take longer while Ollama loads its models.")}
                     </small>
 
                 </div>

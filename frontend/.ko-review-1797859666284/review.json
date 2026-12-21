@@ -1,0 +1,457 @@
+[
+  {
+    "key": "Agentic mode chooses a read-only tool: knowledge search or calculator.",
+    "value": "Agentic 모드는 읽기 전용 도구를 선택합니다: 지식 검색 또는 계산기.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Semantic",
+    "value": "Semantic",
+    "reason": "same as English"
+  },
+  {
+    "key": "Edit profile",
+    "value": "profiel 수정",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Set up authenticator",
+    "value": "아uthenticator 설정",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Set up an authenticator app",
+    "value": "아uthenticator 앱 설정",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Remove authenticator",
+    "value": "아uthenticator 제거",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Manage authenticators and backup codes",
+    "value": "아uthenticator 및 백업 코드 관리",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Artifacts",
+    "reason": "missing"
+  },
+  {
+    "key": "Open the existing workspace tools.",
+    "value": "existing 작업 공간 도구 열기",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Generate and manage artifacts",
+    "value": "artifacts 생성 및 관리",
+    "reason": "mixed text"
+  },
+  {
+    "key": "· private to your account",
+    "value": "· 자신의 계정에 Private",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Manual only saves memories when you click Remember.",
+    "value": "수동 모드는 Remember를 클릭할 때만 메모를 저장합니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Test semantic retrieval",
+    "value": "semantic 검색 테스트",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Durable Agent Observability",
+    "value": "디버그gable 애제이트 관찰",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Retrieved chunks",
+    "value": "chunks 확인",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Up to 3 files: documents 5 MB, images 8 MB, audio/video 20 MB each. OpenAI supports reference images, speech transcription and video frame analysis. Motion clips/reels use uploaded still images (or one AI-generated still) and require FFmpeg in Docker. Originals are not stored.",
+    "value": "최대 3개의 파일: 문서 5MB, 이미지 8MB, 오디오/비디오 20MB 각각. 오픈AI는 참조 이미지, 음성 텍스트 전환 및 비디오 프레임 분석을 지원합니다. 동영상 클립/리els는 업로드된 여백 이미지(또는 하나의 AI 생성 이미지)를 사용하며 Docker에서 FFmpeg이 필요합니다. 원본은 저장되지 않습니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Chunk",
+    "value": "Chunk",
+    "reason": "same as English"
+  },
+  {
+    "key": "Local Ollama · PostgreSQL",
+    "value": "지역 오라lama · PostgreSQL",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Multi-Agent · Experimental",
+    "value": "멀티-agent · 실험적",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Agent objective",
+    "value": "Agent 목표",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Describe the task for your durable agent…",
+    "value": "고정형 아 gent에 대한 작업 설명...",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Request backend cancellation",
+    "value": "Backend 취소 요청",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Supplied chunks",
+    "value": "제공된 챕 chunks",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Displayed data is a snapshot of the latest successful requests.",
+    "value": "보여지는 데이터는 최신 성공한 요청의 시napshot입니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Hide fixture evaluation",
+    "value": "fixture 평가 숨기기",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Show fixture evaluation",
+    "value": "fixture 평가 표시",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Refresh fixture evaluation",
+    "value": "fixture 평가 새로고침",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Scoring saved fixtures…",
+    "value": "데이터셋: 점수 저장 fixture…",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Unable to retrieve agent fixture evaluation.",
+    "value": "fixture 평가 가져오기 실패",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Fixture objective:",
+    "value": "목표 fixture:",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Matched run:",
+    "value": "맞힌 run:",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Mean generation pipeline latency",
+    "value": "평균 생성 퍼블리케이션 시간 latency",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Local evaluation results (native RAGAS and integrated metrics). Imported experiments are read-only.",
+    "value": "지역 평가 결과 (native RAGAS 및 통합 지표). 임포트된 실험은 읽기 전용입니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Semantic evaluation results",
+    "value": "Semantic 평가 결과",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Precision / recall",
+    "value": "정확도 / recall",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Local Ollama · Published dataset versions · Explicit document scopes · One background item at a time.",
+    "value": "지역 오라 linking · 로컬 데이터 세트 버전 · 명시적 문서 범위 · 한 번에 하나의 배경 항목",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Deterministic checks measure expected phrases, refusal behaviour and numeric citation validity, not truth. Optional native RAGAS scores are experimental and separate from historical calibrated metrics.",
+    "value": "단계적 검사은 예상 문장, 거부 행동 및 숫자 인증의 유효성을 측정하며, 진실은 측정하지 않습니다. Native RAGAS 점수는 실험적이며 역사적으로 정량화된 지표와 분리됩니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Replace example document ID 15 with your own ready document ID. For an unanswerable case use expected_behavior “abstain”, empty reference and expected_phrases, and require_citations false. Categories: normal, unanswerable, injection, conflicting.",
+    "value": "예제 문서 ID 15을 사용하여 자신의 준비된 문서 ID로 대체하세요. 답변 불가 상자에는 예상 행동 'abstain', 공용 참조 및 예상 문장이 없고 require_citations을 false로 설정하세요. 카테고리: 정상, 답변 불가, 인젝션, 충돌.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Experimental native RAGAS (five metrics, slower)",
+    "value": "실험적 Native RAGAS (다섯 지표, 느리게)",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Quality gate and regression details",
+    "value": "질리어스 게이트 및 리gress리니언 세부사항",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Raw model answers and source text are not stored by these jobs. Failed phrase indices refer to the published dataset. Cancellation is best effort during inference; uncertain items are not replayed.",
+    "value": "이 작업들은 원본 모델 답변과 원문을 저장하지 않습니다. 실패한 문장 인덱스는 공개 데이터셋에 대한 것입니다. 인ference 중에는 취소 작업이 최선의 노력을 다하지만 불확실한 항목은 재실행되지 않습니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Hide diagnostics",
+    "value": "디agnostics 숨기기",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Load diagnostics",
+    "value": "디agnostics 로드",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Ingestion:",
+    "value": "인gestion:",
+    "reason": "mixed text"
+  },
+  {
+    "key": "· Chunking:",
+    "value": "부Chunking: ·",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Terminal runs:",
+    "value": "Terminal 실행:",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Quotas are per provider, UTC, shared across users. Only allowlisted metadata is exported; SDK runtime information may accompany it. Submitted means SDK call completed, not confirmed cloud ingestion.",
+    "value": "쿼otas는 제공자, UTC 기준으로 사용자 간 공유됩니다. 허가된 메타데이터만 엑스포트되며, SDK 런타임 정보가 동반될 수 있습니다. 제출은 SDK 호출이 완료되었음을 의미하지만 클라우드 인식이 확인되지 않았음을 의미합니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Checks supplied text only against each advanced profile's own citation registry. Citation numbers may refer to different chunks. No model is called; literal matching is not factual verification.",
+    "value": "각 전문 프로필의 자체 참조 레지스트리만을 검사합니다. 참조 수는 다른 셀 Chunk을 참조할 수 있습니다. 모델 호출이 없으며, 문장 일치는 사실 검증이 아닙니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "· chunk ID",
+    "value": "· 챕 Chunk ID",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Relevant chunk IDs (comma or space separated)",
+    "value": "관련된 chunk ID (콤마 또는 공백으로 구분)",
+    "reason": "mixed text"
+  },
+  {
+    "key": "native",
+    "value": "native",
+    "reason": "same as English"
+  },
+  {
+    "key": ", chunk",
+    "value": "부Chunk",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Published artifact",
+    "value": "발행.artifact",
+    "reason": "mixed text"
+  },
+  {
+    "key": "bytes",
+    "value": "바이tes",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Lifecycle",
+    "value": "Lifecycle",
+    "reason": "same as English"
+  },
+  {
+    "key": "Enterprise engines",
+    "value": "enterprise 엔진",
+    "reason": "mixed text"
+  },
+  {
+    "key": "benchmark",
+    "value": "benchmark",
+    "reason": "same as English"
+  },
+  {
+    "key": "enterprise synthesis",
+    "value": "enterprise synthesis",
+    "reason": "same as English"
+  },
+  {
+    "key": "Lifecycle contract",
+    "value": "Lifecycle 계약",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Plain Text .txt",
+    "value": "기본 텍스트 .txt",
+    "reason": "mixed text"
+  },
+  {
+    "key": "ZIP Project .zip",
+    "value": "프로젝트 압축 파일 .zip",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Image .png",
+    "value": "이미지 .png",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Uses token-based sentence splitting with the shared embedding and PostgreSQL storage pipeline.",
+    "value": "토큰 기반 문장 분리와 공유 벡터 임베딩, PostgreSQL 저장 시프트 패ipeline을 사용합니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Identity, visual style, composition and scene are used together. Adjust the blend, or leave the Balanced preset.",
+    "value": "적합한 혼합을 설정하거나 균형 preset을 사용하세요. 인식, 스타일, 구성 및 배경이 함께 사용됩니다. 각 이미지 아래 액세스터리에서 고유의 인식, 스타일, 구성 및 배경 강조를 설정하세요.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "All four roles are active together. The identity toggle prioritizes character continuity when appropriate; your prompt can still change outfit, pose and background. Motion MP4 uses FFmpeg camera movement from still images.",
+    "value": "모델이 활성화되어 모든 역할이 동시에 활성화됩니다. 인식 토글은 적절한 경우 캐릭터 연속성을 우선시합니다. Motion MP4는 여전히 여전히 이미지에서 카메라 움직임을 사용합니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Graph node timings exclude scheduling gaps; total latency includes them. First token means first nonempty text chunk. Langflow is non-streaming, so first-token metrics are N/A. Missing supplied counts are not treated as zero.",
+    "reason": "missing"
+  },
+  {
+    "key": "Workflow metadata only. Chat history and AI Memory remain in Django.",
+    "value": "작업 흐름 메타데이터만. 채팅 기록과 AI 메모는 Django에 남아 있습니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Owner-filtered retrieval using LlamaIndex BaseRetriever and NodeWithScore. Retrieval is used when the selected mode and request require it.",
+    "value": "LlamaIndex BaseRetriever와 NodeWithScore를 사용한 사용자 필터링된 검색을 사용합니다. 선택된 모드와 요청이 필요한 경우 사용합니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Dismiss error",
+    "value": "에러dismiss",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Dismiss notice",
+    "value": "알림 dismiss",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Structured agentic RAG example: Search my knowledge base for Project Atlas's database, authentication service and equipment unit price. Supports up to three of these fields or verification code; missing fields trigger focused searches.",
+    "reason": "missing"
+  },
+  {
+    "key": "Which database does Project Bluebird use?",
+    "value": "Project Bluebird가 사용하는 데이터베이스는?",
+    "reason": "mixed text"
+  },
+  {
+    "key": "LangGraph StateGraph",
+    "value": "LangGraph StateGraph",
+    "reason": "same as English"
+  },
+  {
+    "key": "Deterministic checks of saved Multi-Agent runs against a versioned synthetic dataset. Separate from RAGAS; does not execute agents, contact models or verify semantic citation entailment. Atlas and Unknown987 cases assume your synthetic fixture data is unchanged.",
+    "value": "저장된 다중제품 실험 결과를 기반으로 한 정의 가능한 실험 데이터 세트와 버전을 비교합니다. RAGAS와는 분리되어 실행되지 않으며 모델, 상세 내용 인터리브 확인을 수행하지 않습니다. Atlas와 Unknown987 케이스는 당신의 실험 데이터 세트가 변경되지 않았음을 가정합니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Corpus identity was not recorded. Matching settings do not prove that the underlying documents were identical.",
+    "value": "Corpus 식별이 기록되지 않았습니다. 매칭 설정은 기반 문서가 동일하지 않았음을 증명하지 않습니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Bundle versions describe evaluation methods, not generation prompt versions. Different metric protocols are not interchangeable.",
+    "value": "배니언 버전은 평가 방법을 설명하며, 생성 패rompt 버전은 설명하지 않습니다. 다를 매트릭 프로토콜은 교환할 수 없습니다.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Undefined, failed and not-applicable results are not treated as zero.",
+    "reason": "missing"
+  },
+  {
+    "key": "No comparable prompt pairs yet. Import a run containing both prompt profiles.",
+    "value": "비교할 피드백 쌍이 아직 없습니다. 두 피드백 프로필을 모두 포함하는 런닝을 import하세요.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "across",
+    "value": "across",
+    "reason": "same as English"
+  },
+  {
+    "key": "runs with counters. Missing counters are not zero.",
+    "reason": "missing"
+  },
+  {
+    "key": "schema",
+    "value": "schema",
+    "reason": "same as English"
+  },
+  {
+    "key": "scope",
+    "value": "scope",
+    "reason": "same as English"
+  },
+  {
+    "key": "pooled metrics",
+    "value": "pooled metrics",
+    "reason": "same as English"
+  },
+  {
+    "key": "Artifact export",
+    "value": "artifacts 엑스포트",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Answer relevancy",
+    "value": "답이 relevancy에 대한 관련성",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Completed — artifact available below.",
+    "value": "완료 — 아래에 액터ifact 이용가능",
+    "reason": "mixed text"
+  },
+  {
+    "key": "elapsed ms",
+    "value": "elapsed ms",
+    "reason": "same as English"
+  },
+  {
+    "key": "Local translation failed. Check Ollama and the selected model.",
+    "value": "지역 번역 실패. 오llama와 선택된 모델을 확인하십시오.",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Translate this text with local Ollama",
+    "value": "local Ollama로 이 텍스트 번역",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Prompt profile",
+    "value": "promot 프로필",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Selected passages",
+    "value": "선택된 passages",
+    "reason": "mixed text"
+  },
+  {
+    "key": "Retrieval time (ms)",
+    "value": "재 retrieval 시간 (ms)",
+    "reason": "mixed text"
+  }
+]

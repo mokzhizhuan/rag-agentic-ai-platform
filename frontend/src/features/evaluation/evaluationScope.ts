@@ -86,22 +86,22 @@ export function datasetLabel(
 }
 
 export function retrievalDescription(
-    row: EvaluationResponse,
+    row: EvaluationResponse, ragText:(s:string)=>string=s=>s,
 ): string {
 
     const metadata = retrievalMetadata(row);
 
     return [
-        scopeLabels[metadata.retrieval_scope_profile],
+        ragText(scopeLabels[metadata.retrieval_scope_profile]),
 
         metadata.dataset_sha256
-            ? `Dataset ${metadata.dataset_sha256.slice(0, 12)}`
-            : 'Dataset not recorded',
+            ? `${ragText("Dataset")} ${metadata.dataset_sha256.slice(0, 12)}`
+            : ragText("Dataset not recorded"),
 
-        `Retrieval embeddings: ${
-            metadata.embedding_model ?? 'Not recorded'
+        `${ragText("Retrieval embeddings")}: ${
+            metadata.embedding_model ?? ragText("Not recorded")
         }`,
 
-        `Abstention: ${abstentionProfile(row)}`,
+        `${ragText("Abstention")}: ${abstentionProfile(row)}`,
     ].join(' | ');
 }

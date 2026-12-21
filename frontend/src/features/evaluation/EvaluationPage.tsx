@@ -1,3 +1,5 @@
+import { ragDisplay } from '../../ragLanguage';
+import { ragText } from './../../ragLanguage';
 
 import { useMemo, useState } from 'react';
 
@@ -48,21 +50,21 @@ function EvaluationDatasetDetails({
 
         <details className="evaluation-dataset-details">
 
-            <summary>Retrieval dataset information</summary>
+            <summary>{ragText("Retrieval dataset information")}</summary>
 
             <dl className="evaluation-dataset-grid">
 
                 <div>
-                    <dt>Retrieval scope</dt>
+                    <dt>{ragText("Retrieval scope")}</dt>
                     <dd>
-                        {scopeLabels[
+                        {ragText(scopeLabels[
                             metadata.retrieval_scope_profile
-                        ]}
+                        ])}
                     </dd>
                 </div>
 
                 <div>
-                    <dt>Embedding provider</dt>
+                    <dt>{ragText("Embedding provider")}</dt>
                     <dd>
                         {metadata.embedding_provider
                             ?? 'Not recorded'}
@@ -70,7 +72,7 @@ function EvaluationDatasetDetails({
                 </div>
 
                 <div>
-                    <dt>Retrieval embedding model</dt>
+                    <dt>{ragText("Retrieval embedding model")}</dt>
                     <dd>
                         {metadata.embedding_model
                             ?? 'Not recorded'}
@@ -78,12 +80,12 @@ function EvaluationDatasetDetails({
                 </div>
 
                 <div>
-                    <dt>Abstention profile</dt>
+                    <dt>{ragText("Abstention profile")}</dt>
                     <dd>{abstentionProfile(response)}</dd>
                 </div>
 
                 <div>
-                    <dt>Dataset SHA-256</dt>
+                    <dt>{ragText("Dataset SHA-256")}</dt>
                     <dd className="evaluation-dataset-hash">
                         {metadata.dataset_sha256
                             ?? 'Not recorded'}
@@ -100,8 +102,8 @@ function EvaluationDatasetDetails({
 
                         <thead>
                             <tr>
-                                <th>Document</th>
-                                <th>Indexed chunks</th>
+                                <th>{ragText("Document")}</th>
+                                <th>{ragText("Indexed chunks")}</th>
                             </tr>
                         </thead>
 
@@ -134,9 +136,7 @@ function EvaluationDatasetDetails({
             ) : (
 
                 <p className="evaluation-muted">
-                    Corpus identity was not recorded.
-                    Matching settings do not prove that
-                    the underlying documents were identical.
+                    {ragText("Corpus identity was not recorded. Matching settings do not prove that the underlying documents were identical.")}
                 </p>
 
             )}
@@ -182,25 +182,24 @@ export function EvaluationPage({
 
         <section className="evaluation-page">
 
-            <h2>AI Evaluation</h2>
+            <h2>{ragText("AI Evaluation")}</h2>
             <QualityStudio api={api}/>
             <AgentEvaluationPanel api={api}/>
 
             <p className="evaluation-muted">
-                Local evaluation results (native RAGAS and integrated metrics).
-                Imported experiments are read-only.
+                {ragText("Local evaluation results (native RAGAS and integrated metrics). Imported experiments are read-only.")}
             </p>
 
 
             <article className="evaluation-card">
 
-                <h3>Evaluation experiment</h3>
+                <h3>{ragText("Evaluation experiment")}</h3>
 
                 <div className="evaluation-controls">
 
                     <label>
 
-                        <span>Evaluation run</span>
+                        <span>{ragText("Evaluation run")}</span>
 
                         <select
                             value={selectedRunId ?? ''}
@@ -222,7 +221,7 @@ export function EvaluationPage({
 
                             {!overview?.runs.length && (
                                 <option value="">
-                                    No evaluation runs
+                                    {ragText("No evaluation runs")}
                                 </option>
                             )}
 
@@ -245,14 +244,13 @@ export function EvaluationPage({
                         disabled={loading}
                         onClick={refresh}
                     >
-                        Refresh
-                    </button>
+                        {ragText("Refresh")} </button>
 
                 </div>
 
                 <p className="evaluation-muted">
 
-                    Available runs:
+                    {ragText("Available runs:")}
                     {' '}
                     {overview?.total_runs ?? '—'}
 
@@ -264,7 +262,7 @@ export function EvaluationPage({
             {loading && (
 
                 <p role="status">
-                    Loading evaluation results...
+                    {ragText("Loading evaluation results...")}
                 </p>
 
             )}
@@ -288,11 +286,10 @@ export function EvaluationPage({
 
                     <article className="evaluation-card">
 
-                        <h3>No evaluation history</h3>
+                        <h3>{ragText("No evaluation history")}</h3>
 
                         <p>
-                            Import a local evaluation bundle
-                            to populate this dashboard.
+                            {ragText("Import a local evaluation bundle to populate this dashboard.")}
                         </p>
 
                     </article>
@@ -326,23 +323,22 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
                 <>
 
                     <article className="evaluation-card">
-                        <h3>{integrated ? 'Integrated evaluator (Bundle V2)' : 'Evaluation bundle: ' + detail.run.schema_version}</h3>
-                        <p className="evaluation-muted">Bundle versions describe evaluation methods, not generation prompt versions. Different metric protocols are not interchangeable.</p>
-                        <p>Numeric scores included: {audit.included} / {audit.numeric} | Metric records: {audit.total} | Failed: {audit.failed}</p>
+                        <h3>{integrated ? ragText("Integrated evaluator (Bundle V2)") : 'Evaluation bundle: ' + detail.run.schema_version}</h3>
+                        <p className="evaluation-muted">{ragText("Bundle versions describe evaluation methods, not generation prompt versions. Different metric protocols are not interchangeable.")}</p>
+                        <p>{ragText("Numeric scores included:")} {audit.included} / {audit.numeric} {ragText("| Metric records:")} {audit.total} {ragText("| Failed:")} {audit.failed}</p>
                         {integrated ? <>
-                            <p>Provisional numeric scores: {audit.provisional} | Review-required metrics: {audit.reviewRequired}</p>
-                            <label><input type="checkbox" checked={excludeProvisional} onChange={event => setExcludeProvisional(event.target.checked)} /> Exclude provisional scores from averages and prompt pairs</label>
-                            <p className="evaluation-muted">Counts reflect response filters. Exclusion affects semantic averages and prompt pairs only; all recorded scores, statuses and application quality remain visible. Unflagged does not mean manually verified.</p>
-                            {typeof manifest === 'string' && <p className="evaluation-dataset-hash">Reference manifest: {manifest}</p>}
-                        </> : <p className="evaluation-muted">Legacy runs do not record the new provisional flags.</p>}
+                            <p>{ragText("Provisional numeric scores:")} {audit.provisional} {ragText("| Review-required metrics:")} {audit.reviewRequired}</p>
+                            <label><input type="checkbox" checked={excludeProvisional} onChange={event => setExcludeProvisional(event.target.checked)} /> {ragText("Exclude provisional scores from averages and prompt pairs")}</label>
+                            <p className="evaluation-muted">{ragText("Counts reflect response filters. Exclusion affects semantic averages and prompt pairs only; all recorded scores, statuses and application quality remain visible. Unflagged does not mean manually verified.")}</p>
+                            {typeof manifest === 'string' && <p className="evaluation-dataset-hash">{ragText("Reference manifest:")} {manifest}</p>}
+                        </> : <p className="evaluation-muted">{ragText("Legacy runs do not record the new provisional flags.")}</p>}
                     </article>
                     <EvaluationFilters rows={detail.responses} filters={filters} onChange={setFilters} shown={responses.length} />
 
                     {groups.length === 0 ? (
 
                         <p role="status">
-                            No matching responses.
-                            Reset or change filters.
+                            {ragText("No matching responses. Reset or change filters.")}
                         </p>
 
                     ) : (
@@ -350,10 +346,7 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
                         <>
 
                             <p className="evaluation-muted">
-                                {groups.length} recorded comparison
-                                configuration{groups.length === 1 ? '' : 's'}.
-                                Incompatible configurations are summarized
-                                separately.
+                                {groups.length} {ragText("recorded comparison configuration")}{groups.length === 1 ? '' : 's'}{ragText(". Incompatible configurations are summarized separately.")}
                             </p>
 
                             {groups.map(([key, group], index) => (
@@ -366,20 +359,20 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
                                     <article className="evaluation-card">
 
                                         <h3>
-                                            Evaluation configuration {index + 1}
+                                            {ragText("Evaluation configuration")} {index + 1}
                                         </h3>
 
                                         <p className="evaluation-muted">
-                                            {retrievalDescription(group[0])}
+                                            {retrievalDescription(group[0],ragText)}
                                         </p>
 
                                         <p>
                                             {group[0].prompt_profile}
                                             {' | '}
                                             {group[0].generation_model}
-                                            {' | Top K '}
+                                            {ragText(" | Top K ")}
                                             {group[0].top_k}
-                                            {' | Threshold '}
+                                            {ragText(" | Threshold ")}
                                             {group[0].threshold}
                                         </p>
 
@@ -411,7 +404,7 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
 
                     <article className="evaluation-card">
 
-                        <h3>Semantic evaluation results</h3>
+                        <h3>{ragText("Semantic evaluation results")}</h3>
 
                         <div className="evaluation-table-wrapper">
 
@@ -421,17 +414,17 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
 
                                     <tr>
 
-                                        <th>Case</th>
+                                        <th>{ragText("Case")}</th>
 
-                                        <th>Framework</th>
+                                        <th>{ragText("Framework")}</th>
 
-                                        <th>Prompt</th>
-                                        <th>Details</th>
+                                        <th>{ragText("Prompt")}</th>
+                                        <th>{ragText("Details")}</th>
 
                                         {metricNames.map(metric => (
 
                                             <th key={metric.key}>
-                                                {metric.label}
+                                                {ragDisplay(metric.label)}
                                             </th>
 
                                         ))}
@@ -464,7 +457,7 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
                                                 }
                                             </td>
 
-                                            <td><details className="evaluation-response-details"><summary>Inspect</summary><pre className="evaluation-json">{JSON.stringify(response,null,2)}</pre></details></td>
+                                            <td><details className="evaluation-response-details"><summary>{ragText("Inspect")}</summary><pre className="evaluation-json">{JSON.stringify(response,null,2)}</pre></details></td>
                                             {metricNames.map(metric => {
 
                                                 const result =
@@ -492,12 +485,12 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
                                                                 : result?.status
                                                                     ?? 'N/A'
                                                         }
-                                                        {isProvisional(result) && <span className="evaluation-warning"> *{excludeProvisional ? ' (excluded)' : ' provisional'}</span>}
-                                                        {isReviewRequired(result) && !isProvisional(result) && <span className="evaluation-warning"> (review required)</span>}
+                                                        {isProvisional(result) && <span className="evaluation-warning"> *{excludeProvisional ? ragText(" (excluded)") : ragText(" provisional")}</span>}
+                                                        {isReviewRequired(result) && !isProvisional(result) && <span className="evaluation-warning"> {ragText("(review required)")}</span>}
                                                         {metric.key === 'factual_correctness' && result && integrated && <details>
-                                                            <summary>Precision / recall</summary>
-                                                            <div>Precision: {finite(result.execution_metadata.precision) ? result.execution_metadata.precision.toFixed(4) : 'N/A'}</div>
-                                                            <div>Recall: {finite(result.execution_metadata.recall) ? result.execution_metadata.recall.toFixed(4) : 'N/A'}</div>
+                                                            <summary>{ragText("Precision / recall")}</summary>
+                                                            <div>{ragText("Precision:")} {finite(result.execution_metadata.precision) ? result.execution_metadata.precision.toFixed(4) : 'N/A'}</div>
+                                                            <div>{ragText("Recall:")} {finite(result.execution_metadata.recall) ? result.execution_metadata.recall.toFixed(4) : 'N/A'}</div>
                                                         </details>}
 
                                                     </td>
@@ -517,8 +510,7 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
 
                         <p className="evaluation-muted">
 
-                            Undefined, failed and not-applicable
-                            results are not treated as zero.
+                            {ragText("Undefined, failed and not-applicable results are not treated as zero.")}
 
                         </p>
 
@@ -527,11 +519,11 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
 
                     <article className="evaluation-card">
 
-                        <h3>Experiment information</h3>
+                        <h3>{ragText("Experiment information")}</h3>
 
                         <p>
 
-                            Schema:
+                            {ragText("Schema:")}
                             {' '}
                             {detail.run.schema_version}
 
@@ -539,7 +531,7 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
 
                         <p>
 
-                            Imported:
+                            {ragText("Imported:")}
                             {' '}
                             {
                                 new Date(
@@ -552,7 +544,7 @@ function EvaluationRunContent({detail}:{detail:EvaluationDetailData}) {
                         <details>
 
                             <summary>
-                                Evaluation configuration
+                                {ragText("Evaluation configuration")}
                             </summary>
 
                             <pre className="evaluation-json">

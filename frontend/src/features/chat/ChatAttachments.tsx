@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 import { useState } from 'react';
 import { CHAT_ATTACHMENT_ACCEPT, appendChatAttachments } from '../../services/chatAttachmentValidation';
 import type { Workspace } from '../../hooks/useWorkspace';
@@ -23,10 +24,8 @@ export function ChatAttachments({ workspace }: {
                 fontSize: 13,
                 color: '#e2e8f0'
             }}>
-                📎 Add files ({chatFiles.length}/3; max 5 MiB each, 10 MiB total)
-
-                <input
-                    aria-label="Attach chat files"
+                {ragText("📎 Add files (")}{chatFiles.length}{ragText("/3; max 5 MiB each, 10 MiB total)")} <span className="rag-file-local"><span className="rag-file-trigger"><span aria-hidden="true">{ragText("Choose Files")}</span><input
+                    aria-label={ragText("Attach chat files")}
                     type="file"
                     multiple
                     accept={CHAT_ATTACHMENT_ACCEPT}
@@ -42,12 +41,12 @@ export function ChatAttachments({ workspace }: {
                         setAttachmentError(error || '');
                         if (!error) setChatFiles(files);
                     }}
-                />
+                /></span><span className="rag-file-names" aria-live="polite">{chatFiles.map(f=>f.name).join(", ") || ragText("No file chosen")}</span></span>
             </label>
 
             {attachmentError && (
                 <p role="alert" style={{ color: '#f87171', fontSize: 13, margin: '6px 0' }}>
-                    {attachmentError} Previous selection retained.
+                    {attachmentError} {ragText("Previous selection retained.")}
                 </p>
             )}
 
@@ -142,11 +141,7 @@ export function ChatAttachments({ workspace }: {
                 color: '#94a3b8',
                 lineHeight: 1.5
             }}>
-                Chat attachments are temporary. Original uploaded
-                files are not stored; source excerpts may remain
-                in saved messages. Use Knowledge Base for
-                persistent document indexing.
-            </small>
+                {ragText("Chat attachments are temporary. Original uploaded files are not stored; source excerpts may remain in saved messages. Use Knowledge Base for persistent document indexing.")} </small>
 
             <MemoryPanel workspace={workspace} />
         </div>

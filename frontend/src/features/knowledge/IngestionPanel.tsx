@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 
 import type { Workspace } from '../../hooks/useWorkspace';
 import type { IngestionEngine, ChunkingStrategy } from '../../types';
@@ -54,15 +55,13 @@ export function IngestionPanel({
         <div className="ai-pipeline-panel">
 
             <div className="ai-pipeline-title">
-                Document Ingestion Framework
+                {ragText("Document Ingestion Framework")}
             </div>
 
             {/* Framework selection */}
             <div className="r7-ingestion-control">
                 <label>
-                    Framework
-
-                    <select
+                    {ragText("Framework")} <select
                         value={ingestionEngine}
                         disabled={busy}
                         onChange={e =>
@@ -72,8 +71,7 @@ export function IngestionPanel({
                         }
                     >
                         <option value="custom">
-                            Custom Python
-                        </option>
+                            {ragText("Custom Python")} </option>
 
                         <option value="langchain">
                             LangChain
@@ -87,14 +85,14 @@ export function IngestionPanel({
             </div>
 
             <label className="r7-ingestion-control">
-                Chunking strategy
+                {ragText("Chunking strategy")}
                 <select value={strategy} disabled={busy || ingestionEngine !== 'custom'} onChange={e=>setChunkingStrategy(e.target.value as ChunkingStrategy)}>
-                    <option value="standard">Standard</option>
-                    <option value="semantic">Semantic</option>
-                    <option value="hierarchical">Hierarchical</option>
+                    <option value="standard">{ragText("Standard")}</option>
+                    <option value="semantic">{ragText("Semantic")}</option>
+                    <option value="hierarchical">{ragText("Hierarchical")}</option>
                 </select>
             </label>
-            {ingestionEngine !== 'custom' && <small className="muted">Advanced chunking requires Custom Python ingestion.</small>}
+            {ingestionEngine !== 'custom' && <small className="muted">{ragText("Advanced chunking requires Custom Python ingestion.")}</small>}
 
             {/* Pipeline configuration */}
             <div
@@ -102,50 +100,50 @@ export function IngestionPanel({
                 style={{ marginTop: 12 }}
             >
                 <div>
-                    <small>Text splitter</small>
-                    <strong>{config.splitter}</strong>
+                    <small>{ragText("Text splitter")}</small>
+                    <strong>{ragText(String(config.splitter ?? ""))}</strong>
                 </div>
 
                 <div>
-                    <small>Default chunk size</small>
-                    <strong>{config.chunkSize}</strong>
+                    <small>{ragText("Default chunk size")}</small>
+                    <strong>{ragText(String(config.chunkSize ?? ""))}</strong>
                 </div>
 
                 <div>
-                    <small>Default overlap</small>
-                    <strong>{config.overlap}</strong>
+                    <small>{ragText("Default overlap")}</small>
+                    <strong>{ragText(String(config.overlap ?? ""))}</strong>
                 </div>
 
                 <div>
-                    <small>Vector database</small>
+                    <small>{ragText("Vector database")}</small>
                     <strong>PostgreSQL + pgvector</strong>
                 </div>
             </div>
 
             {/* Ingestion workflow */}
             <div className="ai-pipeline-flow">
-                <span>Extract</span>
+                <span>{ragText("Extract")}</span>
                 <b>&rarr;</b>
 
                 {config.clean && (
                     <>
-                        <span>Clean</span>
+                        <span>{ragText("Clean")}</span>
                         <b>&rarr;</b>
                     </>
                 )}
 
-                <span>Split</span>
+                <span>{ragText("Split")}</span>
                 <b>&rarr;</b>
 
-                <span>Embed</span>
+                <span>{ragText("Embed")}</span>
                 <b>&rarr;</b>
 
-                <span>Store</span>
+                <span>{ragText("Store")}</span>
             </div>
 
             {/* Framework description */}
             <small className="ai-pipeline-note">
-                {config.description}
+                {ragText(String(config.description ?? ""))}
             </small>
 
         </div>

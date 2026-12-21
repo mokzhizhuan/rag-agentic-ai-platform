@@ -1,3 +1,5 @@
+import { ragDisplay } from '../../ragLanguage';
+import { ragText } from './../../ragLanguage';
 import { useEffect, useState } from 'react';
 import { Pagination, usePagination } from '../shared/Pagination';
 import type { Workspace } from '../../hooks/useWorkspace';
@@ -30,26 +32,26 @@ export function GenerationJobs({ workspace }: {
               return <div className="generation-job-progress" key={job.id} style={{ border: '1px solid #dbe5f2', borderRadius: 8, padding: 10, marginTop: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                 <strong className="generation-job-title">#{job.id} — {job.title || 'Generated artifact'}</strong>
-            <span>Elapsed {displayElapsed(job.started_at || job.created_at, job.finished_at)}</span>
+            <span>{ragText("Elapsed")} {displayElapsed(job.started_at || job.created_at, job.finished_at)}</span>
               </div>
-              <div className="generation-job-stage">{job.status} · {job.stage}</div>
+              <div className="generation-job-stage">{ragText(String(job.status ?? ""))} · {ragText(String(job.stage ?? ""))}</div>
               <progress className="generation-job-bar" value={percent} max={100} aria-label={`Generation job ${job.id} completed milestones`}/>
-              <div className="generation-job-percent">{percent === undefined ? 'Progress unavailable' : `${percent}%`}{job.status === 'running' ? ' — completed generation milestones' : ''}</div>
-              {job.error && <div style={{ color: '#fca5a5', overflowWrap: 'anywhere' }}>Error: {job.error}</div>}
-              {['queued', 'running'].includes(job.status) && <button type="button" onClick={() => void cancelGenerationJob(job.id)}>Request cancel</button>}
-              {job.status === 'completed' && <span> File ready in My generated files.</span>}
+              <div className="generation-job-percent">{percent === undefined ? ragText("Progress unavailable") : `${percent}%`}{job.status === 'running' ? ragText(" — completed generation milestones") : ''}</div>
+              {job.error && <div style={{ color: '#fca5a5', overflowWrap: 'anywhere' }}>{ragText("Error:")} {ragDisplay(job.error)}</div>}
+              {['queued', 'running'].includes(job.status) && <button type="button" onClick={() => void cancelGenerationJob(job.id)}>{ragText("Request cancel")}</button>}
+              {job.status === 'completed' && <span> {ragText("File ready in My generated files.")}</span>}
             </div>;
     };
     return <div className="rag-generation-jobs" style={{ marginTop: 12 }}>
-        {active && <section aria-label="Active generation jobs" aria-live="polite"><strong>Active generation ({activeJobs.length})</strong>{activeJobs.map(renderJob)}</section>}
+        {active && <section aria-label={ragText("Active generation jobs")} aria-live="polite"><strong>{ragText("Active generation (")}{activeJobs.length})</strong>{activeJobs.map(renderJob)}</section>}
         <details className="rag-technical-details rag-overview-toggle">
-            <summary>Generation history ({history.length}) · {activeJobs.length} active · {history.filter(j => j.status === 'failed').length} failed</summary>
-            <label>Job status <select value={historyStatus} onChange={e => {setHistoryStatus(e.target.value); pagination.setPage(1);}}>
-                <option value="all">All history</option>
+            <summary>{ragText("Generation history (")}{history.length}) · {activeJobs.length} {ragText("active ·")} {history.filter(j => j.status === 'failed').length} {ragText("failed")}</summary>
+            <label>{ragText("Job status")} <select value={historyStatus} onChange={e => {setHistoryStatus(e.target.value); pagination.setPage(1);}}>
+                <option value="all">{ragText("All history")}</option>
                 {Array.from(new Set(history.map(j => j.status))).sort().map(status => <option key={status} value={status}>{status}</option>)}
             </select></label>
             <Pagination label="Generation history" pagination={pagination}/>
-            {pagination.rows.length === 0 && <p className="muted">No matching generation jobs.</p>}
+            {pagination.rows.length === 0 && <p className="muted">{ragText("No matching generation jobs.")}</p>}
             {pagination.rows.map(renderJob)}
         </details>
     </div>;

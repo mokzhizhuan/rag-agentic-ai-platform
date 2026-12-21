@@ -1,3 +1,5 @@
+import './ragLanguageLayout.css';
+import { ragText, useRagLanguage, LanguageMenu } from './ragLanguage';
 import './failed-job-cleanup.css';
 import './diagnostics.css';
 import './shell.css';
@@ -43,6 +45,7 @@ const paths: Record<string, string> = {
 };
 
 export default function App({ keycloak }: { keycloak: Keycloak }) {
+  useRagLanguage();
   const authenticators = useAuthenticators(keycloak);
   if (window.location.pathname === '/account' || window.location.pathname === '/account/') {
     return <AccountPage keycloak={keycloak} authenticators={authenticators} />;
@@ -66,7 +69,7 @@ function WorkspaceSession({ keycloak }: { keycloak: Keycloak }) {
     }).catch(()=>{if (!controller.signal.aborted) setFailed(true);});
     return ()=>controller.abort();
   },[api,retry]);
-  if (!profile) return <main><h1>RAG Workspace</h1><p role="status">{failed?'Unable to load account permissions.':'Loading account permissions…'}</p>{failed && <button onClick={()=>setRetry(v=>v+1)}>Retry</button>}<button onClick={()=>keycloak.logout({redirectUri:'http://localhost:5174/'})}>Sign out</button></main>;
+  if (!profile) return <main><h1>{ragText("RAG Workspace")}</h1><p role="status">{failed?ragText("Unable to load account permissions."):ragText('Loading account permissions…')}</p>{failed && <button onClick={()=>setRetry(v=>v+1)}>{ragText("Retry")}</button>}<button onClick={()=>keycloak.logout({redirectUri:'http://localhost:5174/'})}>{ragText("Sign out")}</button></main>;
   return <AuthorizedWorkspace keycloak={keycloak} profile={profile}/>;
 }
 
@@ -92,33 +95,34 @@ function AuthorizedWorkspace({keycloak,profile}: {keycloak: Keycloak; profile:Rb
   return (
     <main className={`rag-shell rag-dashboard-shell rag-unified-shell${navCollapsed ? ' rag-nav-collapsed' : ''}`}>
       <header>
-        <div className="rag-brand"><h1>RAG Workspace</h1><span>Knowledge &amp; AI automation</span></div>
+        <div className="rag-brand"><h1>{ragText("RAG Workspace")}</h1><span>{ragText("Knowledge & AI automation")}</span></div>
         <div className="action rag-account">
-          <button type="button" className="rag-menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-navigation" onClick={() => setMenuOpen(v => !v)}>{menuOpen ? 'Close menu' : 'Menu'}</button>
-          <details className="rag-account-menu"><summary aria-label="Account menu"><span className="rag-avatar" aria-hidden="true">{String(keycloak.tokenParsed?.preferred_username || 'U').slice(0, 1).toUpperCase()}</span><span className="rag-account-name">{keycloak.tokenParsed?.preferred_username || 'Account'}</span><span aria-hidden="true">⌄</span></summary><div className="rag-account-popover"><small>Signed in as</small><strong>{keycloak.tokenParsed?.preferred_username || 'Account'}</strong><small>{profile.roles.join(', ') || 'No application roles'}</small><small>{profile.mode === 'shadow' ? 'RBAC policy preview — enforcement pending' : 'Isolated permission test'}</small><button type="button" onClick={() => window.location.assign('/account')}>Account</button><button type="button" className="rag-logout" onClick={() => keycloak.logout({ redirectUri: 'http://localhost:5174/' })}>Sign out</button></div></details>
+          <button type="button" className="rag-menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-navigation" onClick={() => setMenuOpen(v => !v)}>{menuOpen ? ragText('Close menu') : ragText('Menu')}</button>
+          <LanguageMenu />
+          <details className="rag-account-menu"><summary aria-label={ragText("Account menu")}><span className="rag-avatar" aria-hidden="true">{String(keycloak.tokenParsed?.preferred_username || 'U').slice(0, 1).toUpperCase()}</span><span className="rag-account-name">{keycloak.tokenParsed?.preferred_username || 'Account'}</span><span aria-hidden="true">⌄</span></summary><div className="rag-account-popover"><small>{ragText("Signed in as")}</small><strong>{keycloak.tokenParsed?.preferred_username || 'Account'}</strong><small>{profile.roles.join(', ') || 'No application roles'}</small><small>{profile.mode === 'shadow' ? ragText("RBAC policy preview — enforcement pending") : ragText("Isolated permission test")}</small><button type="button" onClick={() => window.location.assign('/account')}>{ragText("Account")}</button><button type="button" className="rag-logout" onClick={() => keycloak.logout({ redirectUri: 'http://localhost:5174/' })}>{ragText("Sign out")}</button></div></details>
         </div>
       </header>
-      <nav id="workspace-navigation" aria-label="Workspace navigation" className={`tabs rag-navigation${menuOpen ? ' rag-navigation-open' : ''}`}>
-        <div className="rag-nav-top"><span>Workspace</span><button type="button" className="rag-nav-collapse" title={navCollapsed ? 'Expand navigation' : 'Collapse navigation'} aria-label={navCollapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!navCollapsed} onClick={() => setNavCollapsed(v => !v)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d={navCollapsed ? "M9 4v16m4-7 3-3-3-3" : "M9 4v16m7-7-3-3 3-3"}/></svg></button></div>
+      <nav id="workspace-navigation" aria-label={ragText("Workspace navigation")} className={`tabs rag-navigation${menuOpen ? ' rag-navigation-open' : ''}`}>
+        <div className="rag-nav-top"><span>{ragText("Workspace")}</span><button type="button" className="rag-nav-collapse" title={navCollapsed ? ragText('Expand navigation') : ragText('Collapse navigation')} aria-label={navCollapsed ? ragText('Expand navigation') : ragText('Collapse navigation')} aria-expanded={!navCollapsed} onClick={() => setNavCollapsed(v => !v)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d={navCollapsed ? "M9 4v16m4-7 3-3-3-3" : "M9 4v16m7-7-3-3 3-3"}/></svg></button></div>
         <div className="rag-nav-group rag-main-nav">
-          {navigation[0].items.filter(([id])=>canPage(id)).map(([id, label, icon]) => <button key={id} type="button" title={label} aria-label={label} aria-current={active === id ? 'page' : undefined} className={active === id ? 'selected' : ''} onClick={() => navigate(id)}>
-            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={paths[icon]}/></svg><span>{label}</span>
+          {navigation[0].items.filter(([id])=>canPage(id)).map(([id, label, icon]) => <button key={id} type="button" title={ragText(label)} aria-label={ragText(label)} aria-current={active === id ? 'page' : undefined} className={active === id ? 'selected' : ''} onClick={() => navigate(id)}>
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={paths[icon]}/></svg><span>{ragText(label)}</span>
           </button>)}
         </div>
-        {navigation.slice(1).some(group=>group.items.some(([id])=>canPage(id))) && <button type="button" className="rag-engineering-toggle" title="Engineering tools" aria-label="Engineering tools" aria-expanded={engineering} aria-controls="rag-engineering-group" onClick={() => setEngineering(v => !v)}><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6"/></svg><span>Engineering tools</span><i aria-hidden="true">{engineering ? '⌄' : '›'}</i></button>}
+        {navigation.slice(1).some(group=>group.items.some(([id])=>canPage(id))) && <button type="button" className="rag-engineering-toggle" title={ragText("Engineering tools")} aria-label={ragText("Engineering tools")} aria-expanded={engineering} aria-controls="rag-engineering-group" onClick={() => setEngineering(v => !v)}><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6"/></svg><span>{ragText("Engineering tools")}</span><i aria-hidden="true">{engineering ? '⌄' : '›'}</i></button>}
         <div id="rag-engineering-group" hidden={!engineering}>
           {navigation.slice(1).filter(group=>group.items.some(([id])=>canPage(id))).map(group => <div className="rag-nav-group" key={group.label}>
-            <p className="rag-nav-heading">{group.label}</p>
-            {group.items.filter(([id])=>canPage(id)).map(([id, label, icon]) => <button key={id} type="button" title={label} aria-label={label} aria-current={active === id ? 'page' : undefined} className={active === id ? 'selected' : ''} onClick={() => navigate(id)}>
-              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={paths[icon]}/></svg><span>{label}</span>
+            <p className="rag-nav-heading">{ragText(group.label)}</p>
+            {group.items.filter(([id])=>canPage(id)).map(([id, label, icon]) => <button key={id} type="button" title={ragText(label)} aria-label={ragText(label)} aria-current={active === id ? 'page' : undefined} className={active === id ? 'selected' : ''} onClick={() => navigate(id)}>
+              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={paths[icon]}/></svg><span>{ragText(label)}</span>
             </button>)}
           </div>)}
         </div>
-        <div className="rag-nav-foot" title="Private workspace"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z M8 12l3 3 5-6"/></svg><span>Private workspace</span></div>
+        <div className="rag-nav-foot" title={ragText("Private workspace")}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z M8 12l3 3 5-6"/></svg><span>{ragText("Private workspace")}</span></div>
       </nav>
       <div className="rag-page-messages">
-        {!overview && error && <div className="error" role="alert">{error} <button type="button" onClick={() => setError('')}>Dismiss error</button></div>}
-        {!overview && notice && <div className="notice" role="status">{notice} <button type="button" onClick={() => setNotice('')}>Dismiss notice</button></div>}
+        {!overview && error && <div className="error" role="alert">{error} <button type="button" onClick={() => setError('')}>{ragText("Dismiss error")}</button></div>}
+        {!overview && notice && <div className="notice" role="status">{notice} <button type="button" onClick={() => setNotice('')}>{ragText("Dismiss notice")}</button></div>}
       </div>
       {(overview || !canPage(tab)) ? <OverviewPage api={workspace.api} navigate={navigate} profile={profile} />
       : tab === 'chat' ? <ChatPage workspace={workspace} />
@@ -131,7 +135,7 @@ function AuthorizedWorkspace({keycloak,profile}: {keycloak: Keycloak; profile:Rb
       : tab === 'integration' ? <IntegrationPage keycloak={keycloak} />
       : tab === 'diagnostics' ? <DiagnosticsPage workspace={workspace} />
       : <KnowledgePage workspace={workspace} />}
-      <p className="muted">RAG Workspace · Your knowledge, conversations and automation</p>
+      <p data-rag-footer="true" className="muted">{ragText("RAG Workspace ·")} {ragText("Your knowledge, conversations and automation")}</p>
     </main>
   );
 }

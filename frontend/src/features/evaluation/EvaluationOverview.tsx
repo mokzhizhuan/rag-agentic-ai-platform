@@ -1,3 +1,4 @@
+import {ragText} from '../../ragLanguage';
 import type { EvaluationResponse } from '../../types';
 import { summarize, percent, ratio } from './evaluationMetrics';
 export function EvaluationOverview({ responses, runId }: { responses: EvaluationResponse[]; runId: number }) {
@@ -11,5 +12,5 @@ export function EvaluationOverview({ responses, runId }: { responses: Evaluation
         ['Correct abstention rate', percent(ratio(s.correctAbstentions,s.unanswerable))],
         ['Mean pipeline latency', s.latency === null ? 'N/A' : `${(s.latency/1000).toFixed(2)} s`],
     ];
-    return <div className="evaluation-stat-grid">{cards.map(([label,value]) => <article className="evaluation-stat" key={label}><small>{label}</small><strong>{value}</strong></article>)}</div>;
+    return <div className="evaluation-stat-grid">{cards.map(([label,value]) => <article className="evaluation-stat" key={label}><small>{ragText(label)}</small><strong>{value}</strong></article>)}</div>;
 }
