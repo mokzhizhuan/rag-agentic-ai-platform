@@ -9,7 +9,7 @@ Install Docker Engine with Compose v2 and Python 3. Point a DNS hostname at the 
 From the repository root:
 
 ```bash
-install -m 600 .env.cloud.example .env.cloud
+install -m 600 deploy/.env.example .env.cloud
 ```
 
 Run the copy command for a new installation. Set the real `CEDAR_HOST`, a random Django secret, a database password, and a Keycloak bootstrap admin password in `.env.cloud`. Keep these values on the VM. Use the same hostname in the renderer:
