@@ -1,5 +1,6 @@
 import './ragLanguageLayout.css';
 import { ragText, useRagLanguage, LanguageMenu } from './ragLanguage';
+import { workspaceName } from './workspace';
 import './failed-job-cleanup.css';
 import './diagnostics.css';
 import './shell.css';
@@ -69,7 +70,7 @@ function WorkspaceSession({ keycloak }: { keycloak: Keycloak }) {
     }).catch(()=>{if (!controller.signal.aborted) setFailed(true);});
     return ()=>controller.abort();
   },[api,retry]);
-  if (!profile) return <main><h1>{ragText("RAG Workspace")}</h1><p role="status">{failed?ragText("Unable to load account permissions."):ragText('Loading account permissions…')}</p>{failed && <button onClick={()=>setRetry(v=>v+1)}>{ragText("Retry")}</button>}<button onClick={()=>keycloak.logout({redirectUri:'http://localhost:5174/'})}>{ragText("Sign out")}</button></main>;
+  if (!profile) return <main><h1>{ragText(workspaceName)}</h1><p role="status">{failed?ragText("Unable to load account permissions."):ragText('Loading account permissions…')}</p>{failed && <button onClick={()=>setRetry(v=>v+1)}>{ragText("Retry")}</button>}<button onClick={()=>keycloak.logout({redirectUri:window.location.origin + '/'})}>{ragText("Sign out")}</button></main>;
   return <AuthorizedWorkspace keycloak={keycloak} profile={profile}/>;
 }
 
@@ -95,11 +96,11 @@ function AuthorizedWorkspace({keycloak,profile}: {keycloak: Keycloak; profile:Rb
   return (
     <main className={`rag-shell rag-dashboard-shell rag-unified-shell${navCollapsed ? ' rag-nav-collapsed' : ''}`}>
       <header>
-        <div className="rag-brand"><h1>{ragText("RAG Workspace")}</h1><span>{ragText("Knowledge & AI automation")}</span></div>
+        <div className="rag-brand"><h1>{ragText(workspaceName)}</h1><span>{ragText("Knowledge & AI automation")}</span></div>
         <div className="action rag-account">
           <button type="button" className="rag-menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-navigation" onClick={() => setMenuOpen(v => !v)}>{menuOpen ? ragText('Close menu') : ragText('Menu')}</button>
           <LanguageMenu />
-          <details className="rag-account-menu"><summary aria-label={ragText("Account menu")}><span className="rag-avatar" aria-hidden="true">{String(keycloak.tokenParsed?.preferred_username || 'U').slice(0, 1).toUpperCase()}</span><span className="rag-account-name">{keycloak.tokenParsed?.preferred_username || 'Account'}</span><span aria-hidden="true">⌄</span></summary><div className="rag-account-popover"><small>{ragText("Signed in as")}</small><strong>{keycloak.tokenParsed?.preferred_username || 'Account'}</strong><small>{profile.roles.join(', ') || 'No application roles'}</small><small>{profile.mode === 'shadow' ? ragText("RBAC policy preview — enforcement pending") : ragText("Isolated permission test")}</small><button type="button" onClick={() => window.location.assign('/account')}>{ragText("Account")}</button><button type="button" className="rag-logout" onClick={() => keycloak.logout({ redirectUri: 'http://localhost:5174/' })}>{ragText("Sign out")}</button></div></details>
+          <details className="rag-account-menu"><summary aria-label={ragText("Account menu")}><span className="rag-avatar" aria-hidden="true">{String(keycloak.tokenParsed?.preferred_username || 'U').slice(0, 1).toUpperCase()}</span><span className="rag-account-name">{keycloak.tokenParsed?.preferred_username || 'Account'}</span><span aria-hidden="true">⌄</span></summary><div className="rag-account-popover"><small>{ragText("Signed in as")}</small><strong>{keycloak.tokenParsed?.preferred_username || 'Account'}</strong><small>{profile.roles.join(', ') || 'No application roles'}</small><small>{profile.mode === 'shadow' ? ragText("RBAC policy preview — enforcement pending") : ragText("Isolated permission test")}</small><button type="button" onClick={() => window.location.assign('/account')}>{ragText("Account")}</button><button type="button" className="rag-logout" onClick={() => keycloak.logout({ redirectUri: window.location.origin + '/' })}>{ragText("Sign out")}</button></div></details>
         </div>
       </header>
       <nav id="workspace-navigation" aria-label={ragText("Workspace navigation")} className={`tabs rag-navigation${menuOpen ? ' rag-navigation-open' : ''}`}>
@@ -135,7 +136,7 @@ function AuthorizedWorkspace({keycloak,profile}: {keycloak: Keycloak; profile:Rb
       : tab === 'integration' ? <IntegrationPage keycloak={keycloak} />
       : tab === 'diagnostics' ? <DiagnosticsPage workspace={workspace} />
       : <KnowledgePage workspace={workspace} />}
-      <p data-rag-footer="true" className="muted">{ragText("RAG Workspace ·")} {ragText("Your knowledge, conversations and automation")}</p>
+      <p data-rag-footer="true" className="muted">{ragText(workspaceName)} · {ragText("Your knowledge, conversations and automation")}</p>
     </main>
   );
 }

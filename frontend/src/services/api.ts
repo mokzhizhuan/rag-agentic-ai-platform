@@ -1,4 +1,5 @@
 import type Keycloak from 'keycloak-js';
+import { apiOrigin } from '../workspace';
 import { agentHttpError, quotaHttpError } from './integration';
 import { safeApiError, retryDelay } from './requestPolling';
 
@@ -7,7 +8,7 @@ import type {
     LangflowRagResponse,
 } from '../types';
 
-export const API = 'http://localhost:8200';
+export const API = apiOrigin;
 
 export function createApi(keycloak: Keycloak) {
 

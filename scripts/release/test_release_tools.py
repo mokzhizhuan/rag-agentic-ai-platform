@@ -19,11 +19,11 @@ from common import ReleaseError
 
 class SourceGuardTests(unittest.TestCase):
     def test_private_filenames_and_template(self):
-        for name in ('.env','backend/.env.local','secrets/a.txt','backend/media/knowledge/a.pdf',
+        for name in ('.env','.env.cloud','backend/.env.local','secrets/a.txt','backend/media/knowledge/a.pdf',
                      'ragdb.dump','backup.7z','private.pem','config.tar','private.db','a/b/data.zip'):
             with self.subTest(name=name):
                 self.assertTrue(common.private_path(name))
-        for name in ('.env.example','backend/core/integration.py','docs/README.md','postgres/init-keycloak.sql'):
+        for name in ('.env.example','deploy/.env.example','backend/core/integration.py','docs/README.md','postgres/init-keycloak.sql'):
             self.assertFalse(common.private_path(name))
 
     def test_credentials_only_report_location(self):
