@@ -1161,5 +1161,14 @@
   "Citation index validity (occurrences)": "Citation index validity (occurrences)",
   "Classification coverage": "Classification coverage",
   "No local text model found": "No local text model found",
-  "Some titles could not be translated.": "Some titles could not be translated."
+  "Some titles could not be translated.": "Some titles could not be translated.",
+  "Status update failed. Retrying automatically.": "Status update failed. Retrying automatically.",
+  "Evaluation history full. Remove an unused finished job.": "Evaluation history full. Remove an unused finished job.",
+  "Queue full. Waiting for a free slot.": "Queue full. Waiting for a free slot.",
+  "Request limit reached. Please wait.": "Request limit reached. Please wait.",
+  "Evaluation completed": "Evaluation completed",
+  "Evaluation progress": "Evaluation progress",
+  "Workflow history full. Remove an unused finished run.": "Workflow history full. Remove an unused finished run.",
+  "Workflow completed": "Workflow completed",
+  "Workflow progress": "Workflow progress"
 }

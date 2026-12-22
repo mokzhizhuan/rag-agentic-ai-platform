@@ -29,16 +29,35 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
     const [busy,setBusy] = useState(false), [error,setError] = useState('');
     const revision = useRef(0), working = useRef(false), pending = useRef<{fingerprint:string; id:string}|null>(null);
     const pollingActive=useRef(false);
-    const refresh = useCallback(async (id: string, signal?: AbortSignal) => {
+    const [workflowCapacity,setCapacity]=useState<{full:boolean;history_full:boolean}|null>(null);
+    const [offline,setOffline]=useState(false);
+    const [retryAt,setRetryAt]=useState(0);
+    const [notice,setNotice]=useState('');
+    const watched=useRef(new Set<string>());
+    useEffect(()=>{
+        if(!retryAt)return;
+        const timer=setTimeout(()=>setRetryAt(0),Math.max(0,retryAt-Date.now()));
+        return ()=>clearTimeout(timer);
+    },[retryAt]);
+    const refresh = useCallback(async (id: string, signal?: AbortSignal, definitions=true) => {
         const rev = ++revision.current;
-        const [defs, history, item] = await Promise.all([api(root+'definitions/',{signal}),api(root+'runs/',{signal}),id ? api(root+'runs/'+id+'/',{signal}) : Promise.resolve(null)]);
+        const [defs, history, item] = await Promise.all([definitions?api(root+'definitions/',{signal}):Promise.resolve(null),api(root+'runs/?capacity=1',{signal}),id ? api(root+'runs/'+id+'/',{signal}) : Promise.resolve(null)]);
         if (rev !== revision.current || signal?.aborted) return;
-        pollingActive.current=history.runs.some(active)||!!(item&&active(item));
-        setWorkflows(defs.workflows); setTemplates(defs.templates); setRuns(history.runs); setDetail(item);
+        const rows:Run[]=history.runs;
+        const cap=history.capacity;
+        if(!cap)throw new Error("Workflow capacity unavailable");
+        setCapacity(cap);
+        setOffline(false);
+        pollingActive.current=cap.full||rows.some(active)||!!(item&&active(item));
+        for(const j of (item?[item,...rows.filter(x=>x.id!==item.id)]:rows)){
+            if(active(j)) watched.current.add(j.id);
+            else if(watched.current.delete(j.id)&&j.status==='completed') setNotice(j.id);
+        }
+        if(defs){setWorkflows(defs.workflows); setTemplates(defs.templates);} setRuns(history.runs); setDetail(item);
     },[api]);
     useEffect(() => {
-        const controller = new AbortController();
-        const stop=startVisiblePoll({read:()=>refresh(runId,controller.signal),active:()=>pollingActive.current,busy:()=>working.current,activeMs:5000,onError:()=>{if(!controller.signal.aborted)setError('Could not refresh workflows. Check the connection and refresh.');}});
+        const controller = new AbortController(); let initial=true;
+        const stop=startVisiblePoll({read:async()=>{await refresh(runId,controller.signal,initial);initial=false;},active:()=>pollingActive.current,busy:()=>working.current,activeMs:3000,onError:()=>{if(!controller.signal.aborted)setOffline(true);}});
         return () => { stop(); controller.abort(); revision.current++; };
     },[refresh,runId]);
     const mutate = async (fn:()=>Promise<void>) => {
@@ -73,14 +92,32 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
         const item: Version = await api(root+'definitions/'+selected+'/versions/',post(spec()));setVersion(item.number);await refresh(runId);
     });
     const publish = () => mutate(async()=>{await api(root+'definitions/'+selected+'/versions/'+version+'/publish/',post({}));await refresh(runId);});
+    const blocked=offline||!workflowCapacity||workflowCapacity.full||workflowCapacity.history_full||!!retryAt;
     const start = () => mutate(async()=>{
+        if(blocked)return;
         setDownloadNote('');
         const document_ids=documentScope(ids,v?.definition.schema??1);
         const body={workflow_id:selected,version,inputs:{question:question.trim(),document_ids}};
         const fingerprint=JSON.stringify(body);
         if(pending.current?.fingerprint!==fingerprint) pending.current={fingerprint,id:crypto.randomUUID()};
-        const item: Run=await api(root+'runs/',post({...body,request_id:pending.current.id}));
-        pending.current=null;setRunId(item.id);await refresh(item.id);
+        let item:Run;
+        try{item=await api(root+'runs/',post({...body,request_id:pending.current.id}));}
+        catch(e){
+            if(!(e instanceof Error && (e.message.startsWith('429')||'retryAfterMs' in e)))throw e;
+            const wait=Number((e as {retryAfterMs?:number}).retryAfterMs);
+            setRetryAt(Date.now()+Math.max(3000,Number.isFinite(wait)?wait:0));
+            pollingActive.current=true;
+            try{await refresh(runId);}catch{setOffline(true);}
+            return;
+        }
+        pending.current=null;
+        watched.current.add(item.id);
+        pollingActive.current=true;
+        setNotice('');
+        setDetail(item);
+        setRuns(old=>[item,...old.filter(j=>j.id!==item.id)]);
+        if(item.id===runId)await refresh(item.id);
+        else setRunId(item.id);
     });
     const action = (path: string,body:unknown) => mutate(async()=>{await api(root+'runs/'+runId+'/'+path,post(body));await refresh(runId);});
     return <section className="workflow-studio">
@@ -106,7 +143,18 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
           </article>
           <article><h3>{ragText("Start a run")}</h3><label>{ragText("Question")}<textarea rows={4} maxLength={1000} value={question} onChange={e=>setQuestion(e.target.value)}/></label>
             <label>{(v?.definition.schema??1)>=3?ragText("Required document IDs"):ragText("Optional document IDs")} {ragText("(comma-separated)")}<input value={ids} onChange={e=>setIds(e.target.value)} placeholder={(v?.definition.schema??1)>=3?ragDisplay('1–20 authorized document IDs'):ragDisplay('Blank = all my ready documents')}/></label>
-            <button disabled={busy||!v?.published||question.trim().length<2||((v?.definition.schema??1)>=3&&!ids.trim())} onClick={start}>{ragText("Start local workflow")}</button>
+                <div role="status" aria-live="polite">
+                    {offline&&<p>{ragText("Status update failed. Retrying automatically.")}</p>}
+                    {workflowCapacity?.history_full?<p>{ragText("Workflow history full. Remove an unused finished run.")}</p>:
+                     workflowCapacity?.full?<p>{ragText("Queue full. Waiting for a free slot.")}</p>:
+                     !!retryAt&&<p>{ragText("Request limit reached. Please wait.")}</p>}
+                    {notice&&<p>{ragText("Workflow completed")} · {notice.slice(0,8)}</p>}
+                </div>
+                {detail&&detail.id===runId&&active(detail)&&<div>
+                    {ragDisplay(detail.status)} · {detail.cursor}/{detail.steps.length}
+                    <progress aria-label={ragText("Workflow progress")} style={{display:'block',width:'100%'}} max={Math.max(1,detail.steps.length)} value={detail.cursor}/>
+                </div>}
+            <button disabled={busy||blocked||!v?.published||question.trim().length<2||((v?.definition.schema??1)>=3&&!ids.trim())} onClick={start}>{ragText("Start local workflow")}</button>
             <h3>{ragText("Run history")}</h3><button disabled={busy} onClick={()=>mutate(()=>refresh(runId))}>{ragText("Refresh")}</button>
             <label>{ragText("Run")}<select value={runId} disabled={busy} onChange={e=>{revision.current++;setDetail(null);setDownloadNote('');setRunId(e.target.value);}}><option value="">{ragText("Select run")}</option>{runs.map(r=><option key={r.id} value={r.id}>{r.created_at.slice(0,19)} · {ragDisplay(r.status)} · {r.id.slice(0,8)}</option>)}</select></label>
           </article>

@@ -1161,5 +1161,14 @@
   "Citation index validity (occurrences)": "引用有效性（出现次数）",
   "Classification coverage": "分类覆盖",
   "No local text model found": "未找到本地文本模型",
-  "Some titles could not be translated.": "某些标题无法翻译"
+  "Some titles could not be translated.": "某些标题无法翻译",
+  "Status update failed. Retrying automatically.": "状态更新失败，正在自动重试。",
+  "Evaluation history full. Remove an unused finished job.": "评估历史已满，请删除不再使用的已结束任务。",
+  "Queue full. Waiting for a free slot.": "队列已满，正在等待空位。",
+  "Request limit reached. Please wait.": "已达到请求上限，请稍候。",
+  "Evaluation completed": "评估已完成",
+  "Evaluation progress": "评估进度",
+  "Workflow history full. Remove an unused finished run.": "工作流历史已满，请删除不再使用的已结束任务。",
+  "Workflow completed": "工作流已完成",
+  "Workflow progress": "工作流进度"
 }

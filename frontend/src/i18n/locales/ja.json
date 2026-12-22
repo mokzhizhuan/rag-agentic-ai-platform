@@ -1161,5 +1161,14 @@
   "Citation index validity (occurrences)": "引用の有効性（出現回数）",
   "Classification coverage": "分類のカバー",
   "No local text model found": "ローカルテキストモデルが見つかりません",
-  "Some titles could not be translated.": "一部のタイトルが翻訳できません"
+  "Some titles could not be translated.": "一部のタイトルが翻訳できません",
+  "Status update failed. Retrying automatically.": "更新に失敗しました。自動で再試行します。",
+  "Evaluation history full. Remove an unused finished job.": "評価履歴が上限に達しました。不要な終了済みジョブを削除してください。",
+  "Queue full. Waiting for a free slot.": "キューが満杯です。空きを待っています。",
+  "Request limit reached. Please wait.": "リクエスト上限に達しました。お待ちください。",
+  "Evaluation completed": "評価が完了しました",
+  "Evaluation progress": "評価の進捗",
+  "Workflow history full. Remove an unused finished run.": "ワークフロー履歴が上限に達しました。不要な終了済みジョブを削除してください。",
+  "Workflow completed": "ワークフローが完了しました",
+  "Workflow progress": "ワークフローの進捗"
 }

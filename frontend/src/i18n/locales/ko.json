@@ -1156,5 +1156,14 @@
   "Citation index validity (occurrences)": "참조 인덱스의 유효성 (발생)",
   "Classification coverage": "분류 포괄성",
   "No local text model found": "지역 텍스트 모델이 없음",
-  "Some titles could not be translated.": "부적절한 제목이 번역되지 않았음"
+  "Some titles could not be translated.": "부적절한 제목이 번역되지 않았음",
+  "Status update failed. Retrying automatically.": "상태 업데이트 실패. 자동으로 다시 시도합니다.",
+  "Evaluation history full. Remove an unused finished job.": "평가 기록이 가득 찼습니다. 사용하지 않는 종료된 작업을 삭제하세요.",
+  "Queue full. Waiting for a free slot.": "대기열이 가득 차서 빈자리를 기다리고 있습니다.",
+  "Request limit reached. Please wait.": "요청 한도에 도달했습니다. 잠시 기다려 주세요.",
+  "Evaluation completed": "평가 완료",
+  "Evaluation progress": "평가 진행률",
+  "Workflow history full. Remove an unused finished run.": "워크플로 기록이 가득 찼습니다. 사용하지 않는 종료된 작업을 삭제하세요.",
+  "Workflow completed": "워크플로 완료",
+  "Workflow progress": "워크플로 진행률"
 }

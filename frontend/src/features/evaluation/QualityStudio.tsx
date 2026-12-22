@@ -29,16 +29,34 @@ export function QualityStudio({api}:{api:Api}) {
     const [reviewRuns,setReviewRuns]=useState<ReviewRun[]>([]),[review,setReview]=useState<Record<string,unknown>|null>(null);
     const revision=useRef(0),working=useRef(false),pending=useRef<{fingerprint:string;id:string}|null>(null);
     const pollingActive=useRef(false);
+    const [liveCapacity,setCapacity]=useState<{full:boolean;history_full:boolean}|null>(null);
+    const [offline,setOffline]=useState(false);
+    const [retryAt,setRetryAt]=useState(0);
+    const [notice,setNotice]=useState('');
+    const watched=useRef(new Set<string>());
+    useEffect(()=>{
+        if(!retryAt)return;
+        const timer=setTimeout(()=>setRetryAt(0),Math.max(0,retryAt-Date.now()));
+        return ()=>clearTimeout(timer);
+    },[retryAt]);
     const refresh=useCallback(async (id:string,signal?:AbortSignal,includeDatasets=true)=>{
         const rev=++revision.current;
-        const [d,h,item]=await Promise.all([includeDatasets?api(root+'datasets/',{signal}):Promise.resolve(null),api(root+'jobs/',{signal}),id?api(root+'jobs/'+id+'/',{signal}):Promise.resolve(null)]);
+        const [d,h,item]=await Promise.all([includeDatasets?api(root+'datasets/',{signal}):Promise.resolve(null),api(root+'jobs/?capacity=1',{signal}),id?api(root+'jobs/'+id+'/',{signal}):Promise.resolve(null)]);
         if(signal?.aborted||rev!==revision.current)return;
-        pollingActive.current=h.jobs.some(active)||!!(item&&active(item));
+        const rows:Job[]=h.jobs;
+        const cap=h.capacity??{full:rows.filter(active).length>=2,history_full:rows.length>=100};
+        setCapacity(cap);
+        setOffline(false);
+        pollingActive.current=cap.full||rows.some(active)||!!(item&&active(item));
+        for(const j of rows){
+            if(active(j)) watched.current.add(j.id);
+            else if(watched.current.delete(j.id)&&j.status==='completed') setNotice(j.id);
+        }
         if(d)setDatasets(d.datasets);setJobs(h.jobs);setDetail(item);
     },[api]);
     useEffect(()=>{
         const controller=new AbortController();let first=true;
-        const stop=startVisiblePoll({read:async()=>{await refresh(jobId,controller.signal,first);first=false;},active:()=>pollingActive.current,busy:()=>working.current,activeMs:6000,onError:()=>{if(!controller.signal.aborted)setError('Could not refresh quality jobs. Check connectivity and refresh.');}});
+        const stop=startVisiblePoll({read:async()=>{await refresh(jobId,controller.signal,first);first=false;},active:()=>pollingActive.current,busy:()=>working.current,activeMs:3000,onError:()=>{if(!controller.signal.aborted)setOffline(true);}});
         return()=>{stop();controller.abort();revision.current++;};
     },[refresh,jobId]);
     const mutate=async(fn:()=>Promise<void>)=>{
@@ -53,12 +71,30 @@ export function QualityStudio({api}:{api:Api}) {
         const item:Dataset=await api(root+'datasets/',post({name:name.trim(),cases,previous_id:next?datasetId:null}));
         load(item);await refresh(jobId);
     });
+    const blocked=!liveCapacity||liveCapacity.full||liveCapacity.history_full||!!retryAt;
     const start=()=>mutate(async()=>{
+        if(blocked)return;
         const body={dataset_id:datasetId,engines:engines.filter(e=>selectedEngines.includes(e)),semantic,baseline_id:baseline||null};
         const fingerprint=JSON.stringify(body);
         if(pending.current?.fingerprint!==fingerprint)pending.current={fingerprint,id:crypto.randomUUID()};
-        const item:Job=await api(root+'jobs/',post({...body,request_id:pending.current.id}));
-        pending.current=null;setJobId(item.id);await refresh(item.id);
+        let item:Job;
+        try{item=await api(root+'jobs/',post({...body,request_id:pending.current.id}));}
+        catch(e){
+            if(!(e instanceof Error && (e.message.startsWith('429')||'retryAfterMs' in e)))throw e;
+            const wait=Number((e as {retryAfterMs?:number}).retryAfterMs);
+            setRetryAt(Date.now()+Math.max(3000,Number.isFinite(wait)?wait:0));
+            pollingActive.current=true;
+            try{await refresh(jobId,undefined,false);}catch{setOffline(true);}
+            return;
+        }
+        pending.current=null;
+        watched.current.add(item.id);
+        pollingActive.current=true;
+        setNotice('');
+        setDetail(item);
+        setJobs(old=>[item,...old.filter(j=>j.id!==item.id)]);
+        if(item.id===jobId)await refresh(item.id);
+        else setJobId(item.id);
     });
     const selectJob=(id:string)=>{revision.current++;setDetail(null);setJobId(id);};
     const loadReviews=(kind:'workflow'|'agent')=>mutate(async()=>{
@@ -76,7 +112,7 @@ export function QualityStudio({api}:{api:Api}) {
         <div className="quality-grid">
             <section><h4>{ragText("Evaluation datasets")}</h4>
                 <label>{ragText("Published version")}<select disabled={busy} value={datasetId} onChange={e=>{const d=datasets.find(x=>x.id===e.target.value);if(d)load(d);else{setDatasetId('');setBaseline('');}}}>
-                    <option value="">{ragText("Select a dataset")}</option>{datasets.map(d=><option key={d.id} value={d.id}>{d.name} · v{d.number} · {d.id.slice(0,8)}</option>)}
+                    <option value="">{ragText("Select a dataset")}</option>{datasets.filter(d=>!d.id.startsWith('a2792225')).map(d=><option key={d.id} value={d.id}>{d.name} · v{d.number} · {d.id.slice(0,8)}</option>)}
                 </select></label>
                 <label>{ragText("Dataset name")}<input maxLength={100} value={name} onChange={e=>setName(e.target.value)} disabled={busy}/></label>
                 <label>{ragText("Cases (JSON, 1–10)")}<textarea rows={15} maxLength={50000} spellCheck={false} value={draft} onChange={e=>setDraft(e.target.value)} disabled={busy}/></label>
@@ -90,7 +126,18 @@ export function QualityStudio({api}:{api:Api}) {
                 <label className="quality-checkbox"><input type="checkbox" disabled={busy} checked={semantic} onChange={e=>{setSemantic(e.target.checked);setBaseline('');}}/>{ragText("Experimental native RAGAS (five metrics, slower)")}</label>
                 <label>{ragText("Approved comparison reference (optional)")}<select disabled={busy} value={baseline} onChange={e=>setBaseline(e.target.value)}><option value="">{ragText("No baseline")}</option>{eligible.map(j=><option key={j.id} value={j.id}>{j.created_at.slice(0,19)} · {j.id.slice(0,8)}</option>)}</select></label>
                 <p className="evaluation-muted">{ragText("Selected baseline must match dataset version, corpus fingerprint and configured models/settings. Langflow model is a configured label, not attestation.")}</p>
-                <button disabled={busy||!datasetId||!selectedEngines.length} onClick={start}>{ragText("Queue")} {selected?selected.cases.length*selectedEngines.length:0} {ragText("evaluation items")}</button>
+                <div role="status" aria-live="polite">
+                    {offline&&<p>{ragText("Status update failed. Retrying automatically.")}</p>}
+                    {liveCapacity?.history_full?<p>{ragText("Evaluation history full. Remove an unused finished job.")}</p>:
+                     liveCapacity?.full?<p>{ragText("Queue full. Waiting for a free slot.")}</p>:
+                     !!retryAt&&<p>{ragText("Request limit reached. Please wait.")}</p>}
+                    {notice&&<p>{ragText("Evaluation completed")} · {notice.slice(0,8)}</p>}
+                </div>
+                {detail&&detail.id===jobId&&active(detail)&&<div>
+                    {ragText(detail.status)} · {detail.cursor}/{detail.total}
+                    <progress aria-label={ragText("Evaluation progress")} style={{display:'block',width:'100%'}} max={Math.max(1,detail.total)} value={detail.cursor}/>
+                </div>}
+                <button disabled={busy||blocked||!datasetId||!selectedEngines.length} onClick={start}>{ragText("Queue")} {selected?selected.cases.length*selectedEngines.length:0} {ragText("evaluation items")}</button>
                 <h4>{ragText("Job history")}</h4><button disabled={busy} onClick={()=>mutate(()=>refresh(jobId))}>{ragText("Refresh")}</button>
                 <label>{ragText("Job")}<select disabled={busy} value={jobId} onChange={e=>selectJob(e.target.value)}><option value="">{ragText("Select a job")}</option>{jobs.map(j=><option key={j.id} value={j.id}>{j.created_at.slice(0,19)} · {j.status} · {j.cursor}/{j.total} · {j.id.slice(0,8)}</option>)}</select></label>
             </section>
