@@ -4,12 +4,15 @@ import Keycloak from 'keycloak-js';
 import App from './App';
 import { rememberAuthenticatorSetup } from './features/account/AuthenticatorPrompt';
 import { authenticatorPreferenceKey, configureAuthenticatorAction, removeAuthenticatorAction } from './features/account/useAuthenticators';
+import { identityUrl, workspaceName } from './workspace';
 import './style.css';
 import './workspace-theme.css';
 import './r7-frontend-refinement.css';
 
+document.title = workspaceName;
+
 const keycloak = new Keycloak({
-  url: 'http://localhost:8180', realm: 'rag-app', clientId: 'rag-frontend'
+  url: identityUrl, realm: 'rag-app', clientId: 'rag-frontend'
 });
 
 let authenticatorSetupComplete = false;
@@ -43,6 +46,6 @@ keycloak.init({ onLoad: 'login-required', pkceMethod: 'S256', checkLoginIframe: 
   }).catch(() => {
     console.error('Keycloak authentication failed');
     createRoot(document.getElementById('root')!).render(
-      <div style={{padding:32}}>Cannot connect to Keycloak. Check whether http://localhost:8180 is running, then refresh.</div>
+      <div style={{padding:32}}>Cannot connect to Keycloak. Check whether {identityUrl} is reachable, then refresh.</div>
     );
   });

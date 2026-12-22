@@ -1,0 +1,156 @@
+name: cedar-workspace
+
+x-application: &application
+  image: cedar-workspace-backend:local
+  build:
+    context: ./backend
+    target: cloud
+  environment:
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env.cloud}
+    DJANGO_DEBUG: "0"
+    DJANGO_ALLOWED_HOSTS: "${CEDAR_HOST:?Set CEDAR_HOST in .env.cloud},127.0.0.1"
+    DJANGO_TRUST_HTTPS_PROXY: "1"
+    CORS_ALLOWED_ORIGINS: https://${CEDAR_HOST}
+    KEYCLOAK_ISSUER: https://${CEDAR_HOST}/auth/realms/rag-app
+    KEYCLOAK_JWKS_URL: http://keycloak:8080/auth/realms/rag-app/protocol/openid-connect/certs
+    KEYCLOAK_AUDIENCE: rag-api
+    POSTGRES_DB: ${POSTGRES_DB:-ragdb}
+    POSTGRES_USER: ${POSTGRES_USER:-raguser}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.cloud}
+    POSTGRES_HOST: db
+    MEDIA_ROOT: /var/lib/cedar/media
+    RAG_TASK_EXECUTION_MODE: celery
+    OLLAMA_BASE_URL: http://ollama:11434
+    OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-llama3.2}
+    OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+    LANGFLOW_ENABLED: "false"
+    LANGSMITH_TRACING: "false"
+    LANGCHAIN_TRACING_V2: "false"
+  volumes:
+    - media:/var/lib/cedar/media
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
+services:
+  gateway:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.cloud
+    environment:
+      CEDAR_HOST: ${CEDAR_HOST:?Set CEDAR_HOST in .env.cloud}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - gateway_data:/data
+      - gateway_config:/config
+    depends_on:
+      - backend
+      - keycloak
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:0.8.7-pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ragdb}
+      POSTGRES_USER: ${POSTGRES_USER:-raguser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.cloud}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./postgres/init-keycloak.sql:/docker-entrypoint-initdb.d/01-keycloak.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-raguser}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.cloud}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-cedar-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env.cloud}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: https://${CEDAR_HOST:?Set CEDAR_HOST in .env.cloud}/auth
+      KC_PROXY_HEADERS: xforwarded
+    volumes:
+      - type: bind
+        source: ./secrets/cedar-realm.json
+        target: /opt/keycloak/data/import/rag-app-realm.json
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  migrate:
+    <<: *application
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    <<: *application
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/live/', timeout=2).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+
+  redis-broker:
+    image: redis:7.4-alpine
+    command: ["redis-server", "/usr/local/etc/redis/broker.conf"]
+    volumes:
+      - ./redis/broker.conf:/usr/local/etc/redis/broker.conf:ro
+      - broker_data:/data
+    networks: [broker]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
+  celery-worker:
+    <<: *application
+    command: ["celery", "-A", "config.celery_app:app", "worker", "--beat", "--schedule=/tmp/workspace-beat", "--pool=prefork", "--concurrency=1", "--loglevel=WARNING", "--without-gossip", "--without-mingle"]
+    networks: [default, broker]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis-broker:
+        condition: service_healthy
+    stop_grace_period: 930s
+
+  ollama:
+    image: ollama/ollama:0.13.5
+    volumes:
+      - models:/root/.ollama
+    restart: unless-stopped
+
+networks:
+  broker:
+    internal: true
+
+volumes:
+  database:
+  media:
+  broker_data:
+  models:
+  gateway_data:
+  gateway_config:
