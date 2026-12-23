@@ -1,6 +1,5 @@
 import { ragDisplay } from '../../ragLanguage';
 import { ragText } from './../../ragLanguage';
-import { SystemReadinessPanel } from './SystemReadinessPanel';
 import type { Workspace } from '../../hooks/useWorkspace';
 export function DiagnosticsPage({ workspace }: {
     workspace: Workspace;
@@ -19,9 +18,8 @@ export function DiagnosticsPage({ workspace }: {
         setError 
     } = workspace;
     return (<section className="diagnostics-studio">
-      <h2>{ragText("System health")}</h2>
-      <p className="diagnostics-intro">{ragText("Account activity and artifact-generation status from existing API responses. The separate readiness check below is manual and does not execute generated code.")}</p>
-      <SystemReadinessPanel api={workspace.api}/>
+      <h2>{ragText("Diagnostics")}</h2>
+      <p className="diagnostics-intro">{ragText("Your account activity and file generation status.")}</p>
       <div className="diagnostics-actions">
           <button type="button" onClick={() => { void Promise.all([refresh(), refreshArtifacts(), refreshGenerationJobs()]).catch(e => setError(String(e))); }}>{ragText("Refresh diagnostics")}</button>
           <span className="diagnostics-intro">{ragText("Displayed data is a snapshot of the latest successful requests.")}</span>
@@ -76,6 +74,6 @@ export function DiagnosticsPage({ workspace }: {
           </article>
       </div>
       <div className="diagnostics-note">
-          <strong>{ragText("Scope of diagnostics:")}</strong> {ragText("Counts describe records returned for the signed-in account; the jobs API may return a limited history. These account counts are not a real-time health monitor. Use the separate readiness snapshot for limited service connectivity checks. Model inference, worker health and retrieval quality require the documented acceptance tests. No simulated metrics are shown.")}</div>
+          <strong>{ragText("Scope of diagnostics:")}</strong> {ragText("Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.")}</div>
     </section>);
 }

@@ -14,7 +14,7 @@ One application built with React, TypeScript, Django REST Framework, Keycloak, P
 - LangGraph legacy read-only routing and persistence; experimental bounded Advanced Agent streaming; independent durable single/multi-agent jobs backed by PostgreSQL and a dedicated worker.
 - Allowlisted calculator and knowledge-search tools; native or local stdio MCP transport; manual per-operation approval, cancellation, idempotency and checkpoint recovery. Structured multi-field RAG with bounded refinement and abstention.
 - Private generated artifacts, character anchors and a separate generation worker. Model/provider capability depends on configuration; not a guarantee of image/video generation.
-- Five-framework benchmark comparison, historical RAGAS/integrated evaluation, deterministic seven-case agent fixture evaluation, local observability and readiness diagnostics.
+- Five-framework benchmark comparison, historical RAGAS/integrated evaluation, deterministic seven-case agent fixture evaluation, local observability and diagnostics.
 
 ## Architecture
 
@@ -87,7 +87,7 @@ docker compose exec -T backend python manage.py system_integration_check
 docker compose --profile phase13-tasks exec -T celery-worker python -m ai_frameworks.langgraph_agent.mcp_local.diagnostics
 ```
 
-Browser readiness measures connectivity/configuration, not full model execution. See [release guide](docs/release.md) for the selected regression runner, final browser checks, safe backups, isolated logical restore and release gate. [Part 2 roadmap](docs/PART-2-ROADMAP.md), [Part 1 completion](docs/PART-1-COMPLETION.md), and [Cross-laptop recovery](docs/CROSS-LAPTOP-RECOVERY.md) preserve the historical development context.
+See [release guide](docs/release.md) for the selected regression runner, final browser checks, safe backups, isolated logical restore and release gate. [Part 2 roadmap](docs/PART-2-ROADMAP.md), [Part 1 completion](docs/PART-1-COMPLETION.md), and [Cross-laptop recovery](docs/CROSS-LAPTOP-RECOVERY.md) preserve the historical development context.
 
 ## Security and limits
 
