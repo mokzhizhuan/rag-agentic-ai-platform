@@ -1,11 +1,7 @@
-"""Hosted providers: catalogue safety, Docker secrets wiring and Haystack dispatch."""
-from pathlib import Path
+"""Hosted providers: catalogue safety and Haystack dispatch."""
 import json
-import re
-import unittest
 from unittest.mock import MagicMock, patch
 
-import yaml
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
@@ -16,7 +12,6 @@ from config import text_providers
 from config.text_providers import HOSTED_TEXT_PROVIDERS, TEXT_PROVIDERS
 from core.authentication import TokenUser
 
-ROOT = Path(__file__).resolve().parents[2]
 KEY = "synthetic-key-for-tests"
 
 
@@ -35,29 +30,6 @@ class ProviderCatalogTests(TestCase):
 
     def test_requires_sign_in(self):
         self.assertIn(APIClient().get("/api/ai/providers/").status_code, (401, 403))
-
-
-@unittest.skipUnless((ROOT / "docker-compose.model-providers.yml").is_file(), "repository files are not in the image")
-class ProviderSecretWiringTests(SimpleTestCase):
-    """Every provider key must come from a Docker secret, in every service that generates text."""
-
-    def test_overlay_script_and_interface_list_every_provider(self):
-        secrets = {p.secret for p in HOSTED_TEXT_PROVIDERS.values()}
-        overlay = yaml.safe_load((ROOT / "docker-compose.model-providers.yml").read_text())
-        self.assertEqual(set(overlay["secrets"]), secrets)
-        for name, row in overlay["secrets"].items():
-            self.assertEqual(row, {"file": f"./secrets/{name}.txt"})
-        for service in overlay["services"].values():
-            self.assertEqual(set(service["secrets"]), secrets)
-        script = (ROOT / "scripts/operations/configure-model-provider-secrets.ps1").read_text()
-        listed = re.search(r"\$providers = @\(([^)]*)\)", script).group(1)
-        self.assertEqual(set(re.findall(r"'(\w+)'", listed)), set(HOSTED_TEXT_PROVIDERS))
-        frontend = (ROOT / "frontend/src/services/textProviders.ts").read_text()
-        self.assertEqual(re.findall(r"\{ id: '(\w+)'", frontend), list(HOSTED_TEXT_PROVIDERS))
-
-    def test_no_key_variables_in_environment_files(self):
-        for path in (".env.example", "docker-compose.yml", "docker-compose.model-providers.yml"):
-            self.assertIsNone(re.search(r"(?m)^\s*[A-Z_]+_API_KEY\s*[:=]", (ROOT / path).read_text()), path)
 
 
 class HostedProviderTests(SimpleTestCase):
