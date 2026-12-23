@@ -2,6 +2,8 @@
 {
   "realm": "rag-app",
   "enabled": true,
+  "loginTheme": "rag-workspace",
+  "accountTheme": "rag-workspace",
   "roles": {
     "realm": [
       {

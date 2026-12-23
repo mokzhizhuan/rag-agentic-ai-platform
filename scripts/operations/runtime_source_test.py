@@ -106,5 +106,38 @@ class ProviderSecretWiringTests(unittest.TestCase):
             self.assertIsNone(re.search(r"(?m)^\s*[A-Z_]+_API_KEY\s*[:=]", (ROOT / path).read_text()), path)
 
 
+class IdentityThemeTests(unittest.TestCase):
+    """The sign-in and account pages must be mounted, selected and coloured like the app."""
+
+    THEME = ROOT / 'keycloak/themes/rag-workspace'
+
+    def test_theme_is_mounted_and_selected(self):
+        compose = yaml.safe_load((ROOT / 'docker-compose.yml').read_text())
+        self.assertIn('./keycloak/themes/rag-workspace:/opt/keycloak/themes/rag-workspace:ro',
+                      compose['services']['keycloak']['volumes'])
+        realm = json.loads((ROOT / 'keycloak/rag-app-realm.json').read_text(encoding='utf-8'))
+        self.assertEqual((realm['loginTheme'], realm['accountTheme']), ('rag-workspace', 'rag-workspace'))
+
+    def test_colours_match_the_application(self):
+        def palettes(path):
+            blocks = re.findall(r'\{([^{}]*--canvas:[^{}]*)\}', path.read_text(encoding='utf-8'))
+            return [dict(re.findall(r'(--[\w-]+):([^;]+);', block)) for block in blocks]
+
+        expected = palettes(ROOT / 'frontend/src/tokens.css')
+        self.assertEqual(len(expected), 2)
+        for path in ('login/resources/css/workspace.css', 'account/resources/css/workspace-account.css'):
+            self.assertEqual(palettes(self.THEME / path), expected, path)
+
+    def test_referenced_files_exist(self):
+        for path in self.THEME.glob('*/resources/css/*.css'):
+            for target in re.findall(r'url\(([^)]+)\)', path.read_text(encoding='utf-8')):
+                self.assertTrue((path.parent / target).is_file(), f'{path.name}: {target}')
+        for kind in ('login', 'account'):
+            values = dict(line.split('=', 1) for line in (self.THEME / kind / 'theme.properties').read_text().split('\n') if '=' in line)
+            own = [name for name in values.get('styles', '').split() if 'workspace' in name] + [values[k] for k in ('logo',) if k in values]
+            for name in own:
+                self.assertTrue((self.THEME / kind / 'resources' / name).is_file(), name)
+
+
 if __name__ == '__main__':
     unittest.main()
