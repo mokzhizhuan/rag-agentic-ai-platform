@@ -173,6 +173,8 @@ POST_SCOPES = {
     '/api/knowledge/documents/': ('ingestion',),
     '/api/knowledge/search/': ('retrieval',),
     '/api/knowledge/retrieval-comparison/': ('benchmark',),
+    '/api/knowledge/research-lab/': ('retrieval',),
+    '/api/knowledge/ai-search/': ('retrieval',),
     '/api/benchmarks/compare/': ('benchmark',),
     '/api/langflow/run/': ('chat',),
     '/api/langflow/rag/': ('chat',),

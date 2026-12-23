@@ -1,0 +1,78 @@
+# Batches 7–12: advanced AI engineering
+
+All features are opt-in and run on CPU. Existing retrieval, chat and lab paths behave as before. Migrations `knowledge.0008`–`0011` only add tables.
+
+| Batch | Code (`backend/knowledge/`) | What it does |
+|---|---|---|
+| 7 | `ml_search`, `bm25`, `neural_rerank`, `embedding_cache` | BM25 that also handles Chinese, Japanese and Korean, a small neural reranker, cached query embeddings, stage timings |
+| 8 | `graph_store`, `entity_extraction` | Entity graph stored in PostgreSQL, 1–3 hop retrieval with the path to each passage |
+| 9 | `adaptive_agent` | LangGraph loop: retrieve, grade, escalate, answer, verify, or abstain |
+| 10 | `model_router` | Cheapest capable model first, circuit breaker, daily token and cost limits per owner |
+| 11 | `evaluation_stats`, `ai_observability` | Confidence intervals, significance, calibration, regression gate, run metrics |
+| 12 | `governance`, `benchmark_production` | Prompt-injection screening, personal data kept off cloud models, tamper-evident audit log, load test |
+
+API: `POST /api/knowledge/ai-search/` with `question`, `ids` (1–20) and `mode` (`ml`, `graph` or `agent`). `agent` also accepts `"answer": true`. `GET /api/knowledge/ai-metrics/?days=7` returns the caller's own metrics. The interface is **Retrieval Lab → AI search**.
+
+## Settings
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `RAG_MODEL_ROUTES` | the `OLLAMA_CHAT_MODEL` alone | JSON list: `name`, `model`, `tier` (1–3), optional `input_cost`/`output_cost` in dollars per million tokens, `endpoint` (`local` or `cloud`) |
+| `RAG_DAILY_TOKENS` | `200000` | Per owner, UTC day |
+| `RAG_DAILY_COST_USD` | `0` | Paid routes stay off at zero |
+| `RAG_CLOUD_OLLAMA_URL` | empty | Address for `cloud` routes, which must declare a cost |
+| `RAG_RERANKER_WEIGHTS` | shipped weights | File written by `train_reranker --save` |
+| `RAG_CROSS_ENCODER_DIR` | empty | Folder with `model.onnx` and `tokenizer.json`; needs `requirements-ml.txt` |
+
+## Operator commands
+
+Run inside the backend container, for example `docker compose exec backend python manage.py index_graph --owner <subject>`.
+
+| Command | Purpose |
+|---|---|
+| `train_reranker --live --save /app/reranker.json` | Measure real embeddings on held-out topics and train weights for them |
+| `index_graph --owner X` | Index documents ahead of time; required once when more than 20 are unindexed |
+| `benchmark_production --owner X --documents 1 2 --question "..."` | P50/P95, throughput and errors; exits non-zero when P95 exceeds `--max-p95-ms` (3000) |
+| `ai_governance verify --owner X` | Check the audit chain |
+| `ai_governance purge --run-days 90 --audit-days 365` | Apply retention |
+
+`python -m knowledge.evaluation_stats --save run.json` stores a benchmark run; `--previous run.json` exits with code 2 on a regression.
+
+## Measured results
+
+Offline benchmark: 152 synthetic questions in four languages, tested on topics the reranker never saw. **Similarity is simulated with character overlap, not a real embedding model.**
+
+| Same-language questions (80) | Recall@1 | MRR |
+|---|---:|---:|
+| Batch 1 advanced ranking | 91.2% | 0.950 |
+| BM25 | 93.8% | 0.963 |
+| Fusion with BM25 | 95.0% | 0.975 |
+| Neural reranking | 97.5% | 0.988 |
+
+- Neural reranking won 5 questions and lost none against Batch 1 (p = 0.0625). That is promising, not statistically significant.
+- Cross-language recall is 0% offline because the simulation cannot match across languages. The live run below measures it.
+- Confidence separates answerable from unanswerable questions with AUROC 0.986. Average calibration error is 12 points, mostly under-confidence.
+
+The same questions with real Ollama embeddings and the shipped reranker weights:
+
+| Embedding model | Same-language Recall@1 | Cross-language Recall@1 | Time to embed 252 texts |
+|---|---:|---:|---:|
+| `nomic-embed-text` (current default) | 97.5% | 13.3% | 49 s |
+| `granite-embedding:278m` | 98.8% | 100% | 11 s |
+| `bge-m3` | 98.8% | 98.3% | 76 s |
+
+- With `nomic-embed-text`, Batch 1 ranking scored 91.2% and similarity alone 70%. Neural reranking again won 5 and lost none (p = 0.0625). Weights retrained on live embeddings scored 96.3%, so the shipped weights stay.
+- Questions in one language about documents in another need a multilingual embedding model. Retrieval only matches passages embedded with the configured model, so **changing `OLLAMA_EMBED_MODEL` requires re-indexing every document**. The default is unchanged.
+- The questions are synthetic and short. Embedding times come from a shared 4-core machine; use them only to compare the models.
+
+Overhead on 2,000 chunks of 768 dimensions, 4 CPU cores, **excluding Ollama time**: warm P95 was 31–85 ms for `ml`, 62–147 ms for `graph` and 140–377 ms for `agent` at concurrency 1–4. Cold P95 was 273–301 ms. Peak process memory was 161 MB.
+
+## Limits
+
+- Shipped weights were trained on the simulation. They held up on three real models with synthetic questions; run `train_reranker --live` after changing the embedding model.
+- Graph links mean two passages share a specific entity. They are not verified facts. Extraction is rule-based and misses unquoted Chinese and Korean names.
+- Answers must quote complete source sentences, so correct paraphrases are rejected and replaced by an excerpt or an abstention.
+- Injection screening and personal data detection are pattern-based and will miss cases.
+- The audit chain detects edited or removed events, except removal of the newest ones.
+- Limits are checked between steps; a model call already running is not interrupted.
+- The PostgreSQL ledger is shared, but route health and caches are per process.
