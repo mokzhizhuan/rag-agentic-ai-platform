@@ -33,3 +33,7 @@ frontend/.integration-test-build/
 *.sqlite
 
 frontend/.retrieval-test-build/
+
+# Self-hosted network setup: private backups and the exported certificate
+/network-backups/
+/rag-workspace-ca.crt

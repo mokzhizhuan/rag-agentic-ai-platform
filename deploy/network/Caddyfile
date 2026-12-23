@@ -1,0 +1,29 @@
+# HTTPS for one private address, signed by a certificate authority created on this server.
+{
+	# Browsers do not send a server name when the address is an IP.
+	default_sni {$RAG_HOST}
+	skip_install_trust
+}
+
+https://{$RAG_HOST} {
+	tls internal
+	encode zstd gzip
+	header -Server
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle /auth/* {
+		reverse_proxy keycloak:8080
+	}
+
+	handle {
+		header X-Content-Type-Options nosniff
+		header X-Frame-Options DENY
+		header Referrer-Policy same-origin
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

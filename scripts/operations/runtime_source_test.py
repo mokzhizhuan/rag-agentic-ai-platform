@@ -139,5 +139,49 @@ class IdentityThemeTests(unittest.TestCase):
                 self.assertTrue((self.THEME / kind / 'resources' / name).is_file(), name)
 
 
+class NetworkStackTests(unittest.TestCase):
+    """compose.self-hosted.yml is reachable by other computers, so keep its surface small."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (ROOT / 'compose.self-hosted.yml').read_text(encoding='utf-8')
+        cls.services = yaml.safe_load(cls.text)['services']
+
+    def test_only_the_https_gateway_is_published(self):
+        published = {name: service['ports'] for name, service in self.services.items() if 'ports' in service}
+        self.assertEqual(published, {'gateway': ['80:80', '443:443']})
+        self.assertIn('tls internal', (ROOT / 'deploy/network/Caddyfile').read_text(encoding='utf-8'))
+
+    def test_no_development_servers_or_source_mounts(self):
+        for word in ('runserver', 'start-dev', 'npm run dev', './backend:/app', './frontend:/app'):
+            self.assertNotIn(word, self.text)
+        self.assertEqual(self.services['backend']['environment']['DJANGO_DEBUG'], '0')
+
+    def test_passwords_come_from_docker_secrets(self):
+        for name, service in self.services.items():
+            for key, value in service.get('environment', {}).items():
+                if ('PASSWORD' in key or 'SECRET' in key or 'API_KEY' in key) and not key.endswith('_FILE'):
+                    self.fail(f'{name} sets {key} in its environment')
+        for name in ('backend', 'celery-worker', 'migrate'):
+            self.assertEqual(self.services[name]['secrets'], ['django_secret_key', 'postgres_password'])
+
+    def test_cloud_services_are_off(self):
+        for name in ('backend', 'celery-worker'):
+            environment = self.services[name]['environment']
+            self.assertEqual((environment['AI_PROVIDER'], environment['EMBEDDING_PROVIDER']), ('ollama', 'ollama'))
+            for key in ('RAG_LANGSMITH_ENABLED', 'RAG_LANGFUSE_ENABLED', 'LANGSMITH_TRACING'):
+                self.assertEqual(environment[key], 'false')
+
+    def test_data_is_separate_from_the_development_stack(self):
+        self.assertEqual(yaml.safe_load(self.text)['name'], 'rag-workspace-network')
+
+    def test_container_script_keeps_linux_line_endings(self):
+        self.assertNotIn(b'\r', (ROOT / 'deploy/network/keycloak-admin.sh').read_bytes())
+        self.assertIn('deploy/network/*.sh text eol=lf', (ROOT / '.gitattributes').read_text(encoding='utf-8'))
+
+    def test_setup_script_is_plain_ascii(self):
+        # Windows PowerShell 5.1 misreads other characters in a file without a byte order mark.
+        (ROOT / 'scripts/self-hosted/network.ps1').read_bytes().decode('ascii')
+
 if __name__ == '__main__':
     unittest.main()
