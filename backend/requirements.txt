@@ -36,6 +36,8 @@ llama-index-embeddings-ollama==0.11.0
 redis==6.4.0
 celery[redis]==5.7.0
 kombu==5.7.0
-# Haystack chat engine
+# Haystack chat engine. posthog is a Haystack dependency; without the pin, the pip in the
+# Python image backtracks to a release that conflicts with langfuse.
 haystack-ai==3.4.1
+posthog==8.20.1
 ollama-haystack==7.2.5
