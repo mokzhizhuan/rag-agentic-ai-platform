@@ -80,3 +80,22 @@ class ModelUsage(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['owner_sub', 'day', 'route'], name='unique_daily_model_usage')]
+
+
+class AiRun(models.Model):
+    """One AI search execution. Never add question, answer or evidence text here."""
+    owner_sub = models.CharField(max_length=120)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    mode = models.CharField(max_length=10)
+    status = models.CharField(max_length=20)
+    language = models.CharField(max_length=2)
+    kind = models.CharField(max_length=10)
+    elapsed_ms = models.FloatField()
+    confidence = models.FloatField(default=0)
+    evidence_count = models.PositiveSmallIntegerField(default=0)
+    rounds = models.PositiveSmallIntegerField(default=1)
+    stages = models.JSONField(default=dict)
+    route = models.CharField(max_length=60, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['owner_sub', '-created_at'], name='kb_airun_owner_time_idx')]

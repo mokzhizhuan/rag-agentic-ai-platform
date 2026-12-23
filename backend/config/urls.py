@@ -24,6 +24,7 @@ urlpatterns = [
     path('api/knowledge/search/', semantic_search),
     path('api/knowledge/research-lab/', research_lab),
     path('api/knowledge/ai-search/', ai_views.search),
+    path('api/knowledge/ai-metrics/', ai_views.metrics),
     path('api/knowledge/retrieval-comparison/', retrieval_comparison),
     
 ]

@@ -1,0 +1,62 @@
+"""Content-free run history for AI search. Questions and answers are not stored."""
+import logging
+import math
+from collections import Counter
+from datetime import timedelta
+
+from django.db import DatabaseError, transaction
+from django.utils import timezone
+
+from .models import AiRun, ModelUsage
+from .query_profile import profile
+
+log = logging.getLogger(__name__)
+MAX_ROWS = 5000
+
+
+def _save(owner, question, **fields):
+    try:
+        details = profile(question)
+        with transaction.atomic():
+            AiRun.objects.create(owner_sub=owner, language=details["language"], kind=details["kind"], **fields)
+    except (DatabaseError, ValueError) as exc:  # Telemetry must never fail a search.
+        log.warning("AI run was not recorded: %s", type(exc).__name__)
+
+
+def record(owner, question, result, elapsed_ms):
+    _save(owner, question, mode=result["mode"], elapsed_ms=elapsed_ms,
+          status=result.get("status") or ("evidence" if result["evidence"] else "no_evidence"),
+          confidence=result.get("confidence", 0.0), evidence_count=len(result["evidence"]),
+          rounds=result.get("rounds", 1), stages=result.get("timings", {}),
+          route=(result.get("model") or {}).get("route") or "")
+
+
+def record_failure(owner, mode, question, elapsed_ms):
+    _save(owner, question, mode=mode, status="error", elapsed_ms=elapsed_ms)
+
+
+def _percentile(values, share):
+    return round(sorted(values)[math.ceil(share * len(values)) - 1], 2)
+
+
+def summarize(owner, days=7):
+    since = timezone.now() - timedelta(days=days)
+    runs = list(AiRun.objects.filter(owner_sub=owner, created_at__gte=since).order_by("-created_at")[:MAX_ROWS])
+    modes = {}
+    for mode in sorted({r.mode for r in runs}):
+        rows = [r for r in runs if r.mode == mode]
+        stages = {name: [r.stages[name] for r in rows if name in r.stages]
+                  for name in sorted({n for r in rows for n in r.stages})}
+        modes[mode] = dict(
+            runs=len(rows), p50_ms=_percentile([r.elapsed_ms for r in rows], .5),
+            p95_ms=_percentile([r.elapsed_ms for r in rows], .95),
+            mean_confidence=round(sum(r.confidence for r in rows) / len(rows), 3),
+            statuses=dict(Counter(r.status for r in rows)), by_language=dict(Counter(r.language for r in rows)),
+            stage_p95_ms={name: _percentile(values, .95) for name, values in stages.items()})
+    fields = ("day", "route", "calls", "failures", "input_tokens", "output_tokens", "cost_micros")
+    usage = list(ModelUsage.objects.filter(owner_sub=owner, day__gte=since.date()).order_by("-day", "route").values(*fields))
+    return dict(days=days, modes=modes, usage=usage, truncated=len(runs) == MAX_ROWS)
+
+
+def purge(days):
+    return AiRun.objects.filter(created_at__lt=timezone.now() - timedelta(days=days)).delete()[0]
