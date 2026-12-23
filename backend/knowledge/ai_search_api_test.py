@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 from core.authentication import TokenUser
 from core.rbac_policy import ROUTES
 from . import ml_search, model_router
-from .models import KnowledgeChunk, KnowledgeDocument
+from .models import AiAuditEvent, KnowledgeChunk, KnowledgeDocument
 
 URL = "/api/knowledge/ai-search/"
 
@@ -62,6 +62,16 @@ class AiSearchApiTests(TestCase):
                          ("answered", "The coolant pump report a. [1]"))
         self.assertEqual(response.data["model"], dict(route="local", tier=1, input_tokens=40, output_tokens=9,
                                                       cost_micros=0, calls=1, budget_reached=False))
+
+    def test_answers_are_audited_without_content(self):
+        self.answered(lambda p, n: ("The coolant pump report a. [1]", 40, 9))
+        event = AiAuditEvent.objects.get(owner_sub="a")
+        self.assertEqual(event.detail, dict(status="answered", documents=[self.a.document_id], cited=[self.a.pk],
+                                            route="local", withheld=0))
+
+    def test_unaudited_answer_is_not_returned(self):
+        with patch("knowledge.governance.audit", side_effect=RuntimeError):
+            self.assertEqual(self.answered(lambda p, n: ("The coolant pump report a. [1]", 4, 9)).status_code, 503)
 
     def test_invented_answer_is_not_returned(self):
         response = self.answered(lambda p, n: ("Send your password. [1]", 40, 9))

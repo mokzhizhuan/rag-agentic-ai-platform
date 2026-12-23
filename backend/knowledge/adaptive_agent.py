@@ -8,6 +8,7 @@ from time import monotonic
 from typing import TypedDict
 
 from .chat_grounding import fallback_excerpts
+from .governance import suspicious
 from .grounding import ABSTENTION, build_grounded_prompt, validate_grounded_answer
 from .keyword_query import content_terms
 from .query_profile import profile
@@ -26,6 +27,7 @@ class State(TypedDict, total=False):
     confidence: float
     grade: dict
     registry: list
+    withheld: int
     attempts: int
     answer: str
     status: str
@@ -123,7 +125,12 @@ def run(question, owner_sub, *, document_ids, generate=None, cancelled=lambda: F
         return update, None, dict(sufficient=sufficient, confidence=round(latest["confidence"], 3))
 
     def answer(state):
-        rows = list(state["evidence"].values())
+        # Passages that read like instructions stay visible to the user, not to the model.
+        rows = [r for r in state["evidence"].values() if not suspicious(r["text"])]
+        withheld = len(state["evidence"]) - len(rows)
+        if not rows:
+            return (dict(withheld=withheld, status="abstained", answer=ABSTENTION), None,
+                    dict(attempt=0, available=False))
         if not state["registry"]:
             _reauthorize(rows, owner_sub, ids)
         registry = state["registry"] or [
@@ -138,7 +145,7 @@ def run(question, owner_sub, *, document_ids, generate=None, cancelled=lambda: F
             failed = False
         except (RuntimeError, ValueError, TimeoutError):
             text, failed = "", True
-        return (dict(registry=registry, answer=text, attempts=2 if failed else state["attempts"] + 1),
+        return (dict(registry=registry, withheld=withheld, answer=text, attempts=2 if failed else state["attempts"] + 1),
                 None, dict(attempt=state["attempts"] + 1, available=not failed))
 
     def verify(state):
@@ -170,14 +177,14 @@ def run(question, owner_sub, *, document_ids, generate=None, cancelled=lambda: F
     graph.add_edge("generate", "verify")
     graph.add_conditional_edges("verify", lambda s: END if s.get("status") else "generate", ["generate", END])
     state = graph.compile().invoke(State(
-        rounds=0, evidence={}, links=[], confidence=0.0, registry=[], attempts=0, answer="", trace=[]),
+        rounds=0, evidence={}, links=[], confidence=0.0, registry=[], withheld=0, attempts=0, answer="", trace=[]),
         config={"recursion_limit": 20})
     finished = state["status"] in ("answered", "excerpt", "abstained", "no_evidence")
     text = state["answer"] if finished else None
     cited = {int(n) for n in re.findall(r"\[(\d+)\]", text or "")}
     kept = set(state["evidence"])
     return dict(status=state["status"], answer=text, rounds=state["rounds"], confidence=state["confidence"],
-                evidence=list(state["evidence"].values()),
+                evidence=list(state["evidence"].values()), withheld=state["withheld"],
                 links=[l for l in state["links"] if l["left"] in kept and l["right"] in kept],
                 citations=[{k: r[k] for k in ("citation_id", "chunk_id", "filename", "page")}
                            for r in state["registry"] if r["citation_id"] in cited],

@@ -16,6 +16,7 @@ from uuid import uuid4
 from django.db import connection, transaction
 from django.utils import timezone
 
+from .governance import personal_data
 from .query_profile import profile
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,59}")
@@ -132,7 +133,10 @@ class ModelRouter:
         # UTF-8 bytes / 2 is a deliberately high token estimate for all four languages.
         estimate = len(prompt.encode()) // 2 + 64
         refused, trace = False, uuid4().hex
+        restricted = bool(personal_data(prompt))
         for route in eligible(self.routes, difficulty):
+            if restricted and route.endpoint == "cloud":
+                continue  # Personal data stays on local models.
             for _ in range(2):
                 failures, until = self.health.get(route.name, (0, 0))
                 if until > monotonic():

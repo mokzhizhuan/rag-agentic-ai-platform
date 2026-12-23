@@ -99,3 +99,16 @@ class AiRun(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=['owner_sub', '-created_at'], name='kb_airun_owner_time_idx')]
+
+
+class AiAuditEvent(models.Model):
+    """Append-only, hash-chained per owner. Write only through governance.audit."""
+    owner_sub = models.CharField(max_length=120)
+    created_at = models.DateTimeField(db_index=True)
+    action = models.CharField(max_length=20)
+    detail = models.JSONField(default=dict)
+    previous = models.CharField(max_length=64, blank=True)
+    digest = models.CharField(max_length=64)
+
+    class Meta:
+        indexes = [models.Index(fields=['owner_sub', 'id'], name='kb_aiaudit_owner_idx')]

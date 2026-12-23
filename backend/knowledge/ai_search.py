@@ -1,5 +1,5 @@
 """Validated entry point for the AI search endpoint."""
-from . import adaptive_agent, graph_store, ml_search, model_router
+from . import adaptive_agent, governance, graph_store, ml_search, model_router
 from .embeddings import config
 
 MODES = ("ml", "graph", "agent")
@@ -52,6 +52,10 @@ def run(data, owner):
         options["generate"], usage = _generator(question, owner, ids)
     result = engine(question, owner, document_ids=ids, **options)
     keep = ("confidence", "links", "timings", "lexical", "reranker", "reranker_source", "questions", "uncovered",
-            "status", "answer", "citations", "rounds", "trace")
+            "status", "answer", "citations", "rounds", "trace", "withheld")
+    if answer:  # Fail closed: an answer that cannot be audited is not returned.
+        governance.audit(owner, "answer", dict(
+            status=result["status"], documents=ids, cited=[c["chunk_id"] for c in result["citations"]],
+            route=usage["route"], withheld=result["withheld"]))
     response = dict({k: result[k] for k in keep if k in result}, mode=mode, evidence=public(result["evidence"]))
     return dict(response, model=usage) if usage else response
