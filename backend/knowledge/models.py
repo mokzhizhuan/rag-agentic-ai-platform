@@ -63,3 +63,20 @@ class KnowledgeMention(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['chunk', 'key'], name='unique_chunk_entity')]
         indexes = [models.Index(fields=['key', 'document'], name='kb_mention_key_doc_idx')]
+
+
+class ModelUsage(models.Model):
+    """Daily per-owner, per-route totals. Holds counts only, never content."""
+    owner_sub = models.CharField(max_length=120)
+    day = models.DateField()
+    route = models.CharField(max_length=60)
+    calls = models.PositiveIntegerField(default=0)
+    failures = models.PositiveIntegerField(default=0)
+    input_tokens = models.PositiveBigIntegerField(default=0)
+    output_tokens = models.PositiveBigIntegerField(default=0)
+    cost_micros = models.PositiveBigIntegerField(default=0)
+    reserved_tokens = models.PositiveBigIntegerField(default=0)
+    reserved_micros = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['owner_sub', 'day', 'route'], name='unique_daily_model_usage')]

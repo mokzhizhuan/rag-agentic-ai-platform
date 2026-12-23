@@ -10,14 +10,15 @@ from .research_agent import run
 log = logging.getLogger(__name__)
 
 
-def ollama(base_url, model):
+def ollama(base_url, model, context=None):
     """Bind a trusted Ollama endpoint and model at configuration time."""
+    extra = {"num_ctx": context} if context else {}
     def generate(prompt, limit):
         import requests
         try:
             response = requests.post(base_url.rstrip("/") + "/api/generate",
                                      json={"model": model, "prompt": prompt, "stream": False,
-                                           "options": {"num_predict": limit}},
+                                           "options": {"num_predict": limit, **extra}},
                                      timeout=(4, 60), allow_redirects=False)
         except (requests.Timeout, requests.ConnectionError) as exc:
             raise TimeoutError("Provider unavailable") from exc

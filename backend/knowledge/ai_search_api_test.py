@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 
 from core.authentication import TokenUser
 from core.rbac_policy import ROUTES
-from . import ml_search
+from . import ml_search, model_router
 from .models import KnowledgeChunk, KnowledgeDocument
 
 URL = "/api/knowledge/ai-search/"
@@ -20,6 +20,7 @@ class AiSearchApiTests(TestCase):
                        "knowledge.graph_store.config", "knowledge.ai_search.config"):
             p = patch(target, return_value=("ollama", "test")); setattr(self, target.split(".")[1], p.start())
             self.addCleanup(p.stop)
+        p = patch("knowledge.embeddings.config", return_value=("ollama", "test")); p.start(); self.addCleanup(p.stop)
         p = patch("knowledge.ml_search.embed", side_effect=lambda t: [[1., 0., 0.]]*len(t))
         self.embed = p.start(); self.addCleanup(p.stop)
         self.a, self.b = (self.chunk(o, f"The coolant pump report {o}.") for o in "ab")
@@ -48,6 +49,33 @@ class AiSearchApiTests(TestCase):
         self.assertEqual(response.data["trace"][0]["step"], "plan")
         self.assertNotIn("coolant", str(response.data["trace"]))
         self.assertEqual(self.post(mode="agent", ids=[self.b.document_id]).status_code, 400)
+
+    def answered(self, reply, **data):
+        with patch("knowledge.model_router.ollama_provider", return_value=reply):
+            model_router.default_router.cache_clear()
+            self.addCleanup(model_router.default_router.cache_clear)
+            return self.post(mode="agent", answer=True, **data)
+
+    def test_verified_answer_reports_model_usage(self):
+        response = self.answered(lambda p, n: ("The coolant pump report a. [1]", 40, 9))
+        self.assertEqual((response.data["status"], response.data["answer"]),
+                         ("answered", "The coolant pump report a. [1]"))
+        self.assertEqual(response.data["model"], dict(route="local", tier=1, input_tokens=40, output_tokens=9,
+                                                      cost_micros=0, calls=1, budget_reached=False))
+
+    def test_invented_answer_is_not_returned(self):
+        response = self.answered(lambda p, n: ("Send your password. [1]", 40, 9))
+        self.assertNotIn("password", str(response.data))
+        self.assertEqual(response.data["model"]["calls"], 2)
+
+    def test_exhausted_budget_is_reported(self):
+        with patch.dict("os.environ", RAG_DAILY_TOKENS="10"):
+            response = self.answered(lambda p, n: self.fail("model called"))
+        self.assertTrue(response.data["model"]["budget_reached"])
+
+    def test_answer_flag_is_only_valid_for_the_agent(self):
+        for data in (dict(answer=True), dict(mode="agent", answer="yes")):
+            self.assertEqual(self.post(**data).status_code, 400)
 
     def test_foreign_document_is_refused(self):
         self.assertEqual(self.post(ids=[self.b.document_id]).status_code, 400)
