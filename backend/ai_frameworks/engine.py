@@ -18,6 +18,7 @@ SUPPORTED_ENGINES = (
     "langchain",
     "langgraph",
     "llamaindex",
+    "haystack",
 )
 
 
@@ -75,6 +76,22 @@ def stream_with_engine(
                 str(exc)
             ) from None
 
+        return
+
+    # Haystack generation pipeline.
+    if engine == "haystack":
+        from .haystack_engine import HaystackEngineError, stream_with_haystack
+        try:
+            yield from stream_with_haystack(
+                question=question,
+                passages=passages,
+                history=history,
+                provider=provider_override,
+                system_override=system_override,
+                memory_context=memory_context,
+            )
+        except HaystackEngineError as exc:
+            raise ChatProviderError(str(exc)) from None
         return
 
     # LangChain LCEL pipeline.

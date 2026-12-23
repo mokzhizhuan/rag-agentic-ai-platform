@@ -34,6 +34,14 @@ def _response_lines(response, require_complete):
         raise
 
 
+def _content_text(content):
+    """Some providers stream typed parts; show answer text and never reasoning parts."""
+    if isinstance(content, list):
+        return ''.join(part['text'] for part in content if isinstance(part, dict)
+                       and part.get('type') == 'text' and isinstance(part.get('text'), str))
+    return content or ''
+
+
 def _openrouter_completion(response):
     try:
         result = response.json()
@@ -129,7 +137,7 @@ def stream_generate(question, passages, history, provider_override=None, system_
             is_reasoning = provider == 'openai' and model.startswith(('gpt-5', 'gpt-6', 'o1', 'o3', 'o4'))
             max_tokens = output_tokens
             if max_tokens is None:
-                max_tokens = 1024 if hosted else int(os.getenv('OPENAI_MAX_TOKENS', '800' if is_reasoning else '180'))
+                max_tokens = hosted.output_tokens if hosted else int(os.getenv('OPENAI_MAX_TOKENS', '800' if is_reasoning else '180'))
             stream_completion = not (provider == 'openrouter' and require_complete)
             payload = {
                 'model': model,
@@ -194,7 +202,7 @@ def stream_generate(question, passages, history, provider_override=None, system_
                         raise ChatCompletionError(f'{label} did not finish normally')
                     if reason == 'stop':
                         finished = True
-                    token = delta.get('content') or ''
+                    token = _content_text(delta.get('content'))
                     if token:
                         yield token
                 if require_complete and not (finished and terminal):

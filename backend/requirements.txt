@@ -36,3 +36,6 @@ llama-index-embeddings-ollama==0.11.0
 redis==6.4.0
 celery[redis]==5.7.0
 kombu==5.7.0
+# Haystack chat engine
+haystack-ai==3.4.1
+ollama-haystack==7.2.5

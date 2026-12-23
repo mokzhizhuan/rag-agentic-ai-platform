@@ -82,9 +82,9 @@ class CapabilityApiTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
 
-        self.assertEqual(len(data["frameworks"]), 5)
+        self.assertEqual(len(data["frameworks"]), 6)
         self.assertEqual(len(data["operations"]), 8)
-        self.assertEqual(len(data["capabilities"]), 31)
+        self.assertEqual(len(data["capabilities"]), 33)
 
     def test_response_matches_static_catalog(self):
         self.authenticate()
@@ -179,7 +179,8 @@ class CapabilityAdditionalTests(SimpleTestCase):
     def test_dispatcher_inventory_compatible(self):
         from ai_frameworks.capabilities import ENGINES
         from ai_frameworks.engine import SUPPORTED_ENGINES
-        self.assertEqual(tuple(SUPPORTED_ENGINES), ENGINES[:-1])
+        from ai_frameworks.capabilities import CHAT_ONLY_ENGINES
+        self.assertEqual(tuple(SUPPORTED_ENGINES), (*ENGINES[:-1], *CHAT_ONLY_ENGINES))
 
     def test_quality_inventory_compatible(self):
         from ai_frameworks.capabilities import ENGINES

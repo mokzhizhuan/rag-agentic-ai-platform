@@ -1,5 +1,7 @@
 import math
 
+from config.text_providers import TEXT_PROVIDERS
+
 
 ALLOWED_ENGINES = {
     "custom",
@@ -7,10 +9,10 @@ ALLOWED_ENGINES = {
     "langgraph",
     "llamaindex",
     "langflow",
+    "haystack",
 }
 ALLOWED_PROVIDERS = {
-    "ollama",
-    "openai",
+    *TEXT_PROVIDERS,
     "synthetic",
 }
 

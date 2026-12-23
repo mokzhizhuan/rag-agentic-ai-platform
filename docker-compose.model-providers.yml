@@ -1,3 +1,5 @@
+# Optional hosted text providers. Keys are Docker secrets, never environment variables.
+# Create the files first: scripts/operations/configure-model-provider-secrets.ps1
 services:
   backend:
     environment:
@@ -6,16 +8,28 @@ services:
       - gemini_api_key
       - groq_api_key
       - openrouter_api_key
+      - mistral_api_key
+      - cohere_api_key
+      - nvidia_api_key
+      - sambanova_api_key
   celery-worker:
     secrets:
       - gemini_api_key
       - groq_api_key
       - openrouter_api_key
+      - mistral_api_key
+      - cohere_api_key
+      - nvidia_api_key
+      - sambanova_api_key
   generation-worker:
     secrets:
       - gemini_api_key
       - groq_api_key
       - openrouter_api_key
+      - mistral_api_key
+      - cohere_api_key
+      - nvidia_api_key
+      - sambanova_api_key
 
 secrets:
   gemini_api_key:
@@ -24,3 +38,11 @@ secrets:
     file: ./secrets/groq_api_key.txt
   openrouter_api_key:
     file: ./secrets/openrouter_api_key.txt
+  mistral_api_key:
+    file: ./secrets/mistral_api_key.txt
+  cohere_api_key:
+    file: ./secrets/cohere_api_key.txt
+  nvidia_api_key:
+    file: ./secrets/nvidia_api_key.txt
+  sambanova_api_key:
+    file: ./secrets/sambanova_api_key.txt
