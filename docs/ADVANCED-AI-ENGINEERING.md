@@ -50,14 +50,26 @@ Offline benchmark: 152 synthetic questions in four languages, tested on topics t
 | Neural reranking | 97.5% | 0.988 |
 
 - Neural reranking won 5 questions and lost none against Batch 1 (p = 0.0625). That is promising, not statistically significant.
-- Cross-language recall is 0% offline because the simulation cannot match across languages. Only a live run can measure it.
+- Cross-language recall is 0% offline because the simulation cannot match across languages. The live run below measures it.
 - Confidence separates answerable from unanswerable questions with AUROC 0.986. Average calibration error is 12 points, mostly under-confidence.
+
+The same questions with real Ollama embeddings and the shipped reranker weights:
+
+| Embedding model | Same-language Recall@1 | Cross-language Recall@1 | Time to embed 252 texts |
+|---|---:|---:|---:|
+| `nomic-embed-text` (current default) | 97.5% | 13.3% | 49 s |
+| `granite-embedding:278m` | 98.8% | 100% | 11 s |
+| `bge-m3` | 98.8% | 98.3% | 76 s |
+
+- With `nomic-embed-text`, Batch 1 ranking scored 91.2% and similarity alone 70%. Neural reranking again won 5 and lost none (p = 0.0625). Weights retrained on live embeddings scored 96.3%, so the shipped weights stay.
+- Questions in one language about documents in another need a multilingual embedding model. Retrieval only matches passages embedded with the configured model, so **changing `OLLAMA_EMBED_MODEL` requires re-indexing every document**. The default is unchanged.
+- The questions are synthetic and short. Embedding times come from a shared 4-core machine; use them only to compare the models.
 
 Overhead on 2,000 chunks of 768 dimensions, 4 CPU cores, **excluding Ollama time**: warm P95 was 31–85 ms for `ml`, 62–147 ms for `graph` and 140–377 ms for `agent` at concurrency 1–4. Cold P95 was 273–301 ms. Peak process memory was 161 MB.
 
 ## Limits
 
-- Shipped weights were trained on the simulation. Run `train_reranker --live` before trusting confidence values with a real model.
+- Shipped weights were trained on the simulation. They held up on three real models with synthetic questions; run `train_reranker --live` after changing the embedding model.
 - Graph links mean two passages share a specific entity. They are not verified facts. Extraction is rule-based and misses unquoted Chinese and Korean names.
 - Answers must quote complete source sentences, so correct paraphrases are rejected and replaced by an excerpt or an abstention.
 - Injection screening and personal data detection are pattern-based and will miss cases.

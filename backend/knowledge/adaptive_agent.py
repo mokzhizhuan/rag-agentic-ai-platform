@@ -15,6 +15,7 @@ from .query_profile import profile
 
 SUFFICIENT = 0.5    # Stop searching.
 MINIMUM = 0.2       # Below this, do not involve a language model at all.
+RELEVANT = 0.1      # Weaker passages are shown to the user but not given to the model.
 MAX_EVIDENCE = 6
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|(?<=[。！？])|\n+")
 
@@ -126,8 +127,9 @@ def run(question, owner_sub, *, document_ids, generate=None, cancelled=lambda: F
 
     def answer(state):
         # Passages that read like instructions stay visible to the user, not to the model.
-        rows = [r for r in state["evidence"].values() if not suspicious(r["text"])]
-        withheld = len(state["evidence"]) - len(rows)
+        safe = [r for r in state["evidence"].values() if not suspicious(r["text"])]
+        withheld = len(state["evidence"]) - len(safe)
+        rows = [r for r in safe if r["score"] >= RELEVANT]
         if not rows:
             return (dict(withheld=withheld, status="abstained", answer=ABSTENTION), None,
                     dict(attempt=0, available=False))

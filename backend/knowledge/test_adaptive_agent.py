@@ -86,6 +86,14 @@ class AgentTests(unittest.TestCase):
             raise RuntimeError("No healthy route")
         self.assertIn(self.run_agent(generate=fail)["status"], ("excerpt", "abstained"))
 
+    def test_barely_related_passages_are_not_given_to_the_model(self):
+        self.ml.return_value = found(PUMP, row(2, "The office opens at nine.", .02), row(3, "Linked fact.", .15))
+        prompts = []
+        result = self.run_agent(generate=lambda p: (prompts.append(p), "The pump is blue. [1]")[1])
+        self.assertNotIn("office opens", prompts[0])
+        self.assertIn("Linked fact.", prompts[0])  # Two-hop evidence scores low but matters.
+        self.assertEqual((len(result["evidence"]), result["withheld"]), (3, 0))
+
     def test_changed_authorization_stops_before_generation(self):
         self.reauthorize.side_effect = ValueError("changed")
         calls = []
