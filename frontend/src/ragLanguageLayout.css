@@ -1,38 +1,13 @@
 
-main.rag-shell > :is([data-rag-footer],footer,p.muted:last-child,.rag-footer,.workspace-footer,[class*="footer"]:last-child) {
- text-align:right !important; justify-content:flex-end !important; grid-column:2 / -1 !important;
- box-sizing:border-box; width:100%; min-width:0; margin:0;
- padding:12px 24px; overflow-wrap:anywhere; line-height:1.5;
-}
-main.rag-shell.rag-dashboard-shell.rag-unified-shell > header .rag-account {
- display:flex; align-items:center; gap:12px; flex-wrap:wrap; overflow:visible;
-}
-main.rag-shell.rag-dashboard-shell.rag-unified-shell > header .rag-account select.rag-language-picker {
- display:inline-block !important; visibility:visible !important; opacity:1;
- flex:0 0 auto; width:auto !important; max-width:100% !important;
- min-height:36px; padding:6px 10px; font:inherit; color-scheme:dark;
-}
-@media(max-width:900px) {
- main.rag-shell > :is([data-rag-footer],footer,p.muted:last-child,.rag-footer,.workspace-footer,[class*="footer"]:last-child) {
-  grid-column:1 / -1 !important; padding:10px 14px;
- }
- main.rag-shell.rag-dashboard-shell.rag-unified-shell > header {flex-wrap:wrap;height:auto}
- main.rag-shell.rag-dashboard-shell.rag-unified-shell > header .rag-account {width:100%;gap:8px}
- main.rag-shell.rag-dashboard-shell.rag-unified-shell > header .rag-language-picker {margin-left:auto}
-}
-@media(max-width:480px) {
- main.rag-shell.rag-unified-shell > header .rag-account-name {display:none}
-}
-
 .rag-file-local {display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;max-width:100%;font-size:14px}
-.rag-file-trigger {display:inline-flex;position:relative;overflow:hidden;color:#fff;background:#303e60;border:1px solid #68769b;border-radius:6px;padding:6px 10px;white-space:nowrap}
-.rag-file-trigger:focus-within {outline:2px solid #a5b4fc;outline-offset:2px}
+.rag-file-trigger {display:inline-flex;position:relative;overflow:hidden;color:var(--ink);background:var(--selected);border:1px solid var(--line-strong);border-radius:6px;padding:6px 10px;white-space:nowrap}
+.rag-file-trigger:focus-within {outline:2px solid var(--accent);outline-offset:2px}
 .rag-file-trigger:has(input:disabled) {opacity:.65}
 .rag-file-trigger input[type=file] {position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:0!important;margin:0!important;padding:0!important;cursor:pointer}
-.rag-file-names {overflow-wrap:anywhere;min-width:0;color:#cbd5e1}
+.rag-file-names {overflow-wrap:anywhere;min-width:0;color:var(--ink-2)}
 main.rag-shell .chat-panel label:has(.rag-file-local) {flex-wrap:wrap;max-width:100%}
 
-main.rag-shell .rag-local-text{display:flex;flex:1 0 100%;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%;margin:4px 0;overflow-wrap:anywhere;font-size:.86rem;color:#c7d2fe}
+main.rag-shell .rag-local-text{display:flex;flex:1 0 100%;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%;margin:4px 0;overflow-wrap:anywhere;font-size:.86rem;color:var(--accent-ink)}
 main.rag-shell .rag-local-text button{font-size:.8rem!important;min-height:26px!important;padding:3px 8px!important;width:auto!important}
 .rag-local-text select{max-width:100%}
-.rag-local-text [lang]{flex-basis:100%;border-inline-start:2px solid #818cf8;padding-inline-start:10px}
+.rag-local-text [lang]{flex-basis:100%;border-inline-start:2px solid var(--accent-line);padding-inline-start:10px}

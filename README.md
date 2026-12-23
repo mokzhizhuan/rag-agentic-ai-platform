@@ -57,12 +57,14 @@ Set strong local passwords and a random Django secret in `.env`, including the r
 
 ```powershell
 ollama pull llama3.2
-ollama pull nomic-embed-text
+ollama pull granite-embedding:278m
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode SelfTest
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode Persist
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode Start
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode Status
 ```
+
+Upgrading from `nomic-embed-text`, or adding hosted providers? See [Models and providers](docs/MODEL-PROVIDERS.md).
 
 See [local runtime setup](docs/operations/RUNTIME-SECURITY.md) before persisting settings or restarting an existing system. The startup runner may need to build/pull missing images for a new installation. The dependency installation/model downloads need network access and disk space. On your existing environment, reuse the working images/model tags instead of rebuilding unnecessarily. Verify the backend migration finishes before using the workers.
 

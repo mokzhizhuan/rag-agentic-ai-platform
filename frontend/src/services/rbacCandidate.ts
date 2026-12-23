@@ -8,7 +8,7 @@ export function parseRbac(value: unknown): RbacProfile {
 export function permits(profile: RbacProfile | undefined, ...caps: string[]) {
   return !profile || profile.mode === 'shadow' || caps.every(cap => profile.permissions.includes(cap));
 }
-const pages: Record<string,string[]> = {overview:[], chat:['chat'], documents:['knowledge.write'], create:['artifact.write'], workflows:['workflow'], retrieval:['engineering'], evaluation:['evaluation.read'], benchmarks:['engineering'], observability:['observability.read'], diagnostics:['diagnostics.read'], integration:['integration.read']};
+const pages: Record<string,string[]> = {overview:[], models:[], chat:['chat'], documents:['knowledge.write'], create:['artifact.write'], workflows:['workflow'], retrieval:['engineering'], evaluation:['evaluation.read'], benchmarks:['engineering'], observability:['observability.read'], diagnostics:['diagnostics.read'], integration:['integration.read']};
 export function permitsPage(profile: RbacProfile | undefined,page: string) {
   return Object.prototype.hasOwnProperty.call(pages,page) && permits(profile,...pages[page]);
 }

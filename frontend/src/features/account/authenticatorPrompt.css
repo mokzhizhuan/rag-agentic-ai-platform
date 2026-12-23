@@ -3,16 +3,16 @@
   min-height: 100dvh;
   place-items: center;
   padding: 24px;
-  background: #0b0f19;
-  color: #f8fafc;
+  background: var(--sunken);
+  color: var(--ink);
 }
 
 .authenticator-card {
   width: min(100%, 480px);
   padding: clamp(24px, 6vw, 40px);
-  border: 1px solid #334155;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: #111827;
+  background: var(--surface);
 }
 
 .authenticator-card h1 {
@@ -22,13 +22,13 @@
 }
 
 .authenticator-card p {
-  color: #b7c7de;
+  color: var(--ink-2);
   line-height: 1.6;
 }
 
 .authenticator-card .authenticator-brand {
   margin: 0 0 18px;
-  color: #a5b4fc;
+  color: var(--accent-ink);
   font-weight: 700;
 }
 
@@ -42,20 +42,20 @@
 .authenticator-actions button {
   min-height: 44px;
   padding: 10px 16px;
-  border: 1px solid #6366f1;
+  border: 1px solid var(--accent-line);
   border-radius: 8px;
-  background: #4338ca;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 650;
 }
 
 .authenticator-actions .authenticator-skip {
-  border-color: #64748b;
+  border-color: var(--line-strong);
   background: transparent;
-  color: #f8fafc;
+  color: var(--ink);
 }
 
 .authenticator-actions button:focus-visible {
-  outline: 2px solid #a5b4fc;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }

@@ -92,8 +92,7 @@ export function BenchmarkPage({
                 <BenchmarkFrameworkSelector engines={engines} setEngines={setEngines}
                     order={order} setOrder={setOrder} running={running} />
 
-                <button
-                    className="benchmark-run-button"
+                <button className="benchmark-run-button primary"
                     disabled={running || engines.length < 2 || Array.from(question.trim()).length < 2 || Array.from(question.trim()).length > 1000}
                     onClick={() => void runComparison()}
                 >

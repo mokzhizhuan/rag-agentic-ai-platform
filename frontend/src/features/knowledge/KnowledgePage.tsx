@@ -4,6 +4,7 @@ import { ragText } from './../../ragLanguage';
 import { useState } from 'react';
 import { Pagination, usePagination } from '../shared/Pagination';
 import type { Workspace } from '../../hooks/useWorkspace';
+import { ReindexNotice } from './ReindexNotice';
 import { IngestionPanel } from './IngestionPanel';
 
 export function KnowledgePage({
@@ -36,6 +37,7 @@ export function KnowledgePage({
 
             <h2>{ragText("Knowledge Library")}</h2>
             <p className="muted">{ragText("Upload, search and manage your private knowledge.")}</p>
+            <ReindexNotice api={workspace.api} documents={docs.length} onUpdated={workspace.refresh}/>
             <div className="r7-knowledge-stats" aria-label={ragText("Loaded document statistics")}>
                 <div><span>{ragText("Documents loaded")}</span><strong>{docs.length}</strong></div>
                 <div><span>{ragText("Ready documents")}</span><strong>{docs.filter(d => d.status === 'ready').length}</strong></div>
@@ -52,7 +54,7 @@ export function KnowledgePage({
                     {ragText("Text-based PDF, DOCX, TXT, Markdown, CSV or XLSX • maximum 10 MiB per file")}
                 </p>
 
-                <details open className="r7-ingestion-settings"><summary>{ragText("Advanced ingestion settings")}</summary><IngestionPanel workspace={workspace} /></details>
+                <details className="r7-ingestion-settings"><summary>{ragText("Advanced ingestion settings")}</summary><IngestionPanel workspace={workspace} /></details>
 
                 <div className="action r7-upload-controls">
                     <span className="rag-file-local"><span className="rag-file-trigger"><span aria-hidden="true">{ragText("Choose File")}</span><input
@@ -68,6 +70,7 @@ export function KnowledgePage({
                     /></span><span className="rag-file-names" aria-live="polite">{file?.name || ragText("No file chosen")}</span></span>
 
                     <button
+                        className="primary"
                         disabled={!file || busy}
                         onClick={() => void upload()}
                     >
@@ -84,33 +87,7 @@ export function KnowledgePage({
                                 : 'status'
                         }
                         aria-live="polite"
-                        style={{
-                            marginTop: 12,
-                            padding: '10px 12px',
-                            borderRadius: 7,
-                            border: `1px solid ${
-                                uploadFeedback.kind === 'error'
-                                    ? '#9f3648'
-                                    : uploadFeedback.kind === 'success'
-                                        ? '#257f68'
-                                        : '#475569'
-                            }`,
-                            background:
-                                uploadFeedback.kind === 'error'
-                                    ? '#321c2a'
-                                    : uploadFeedback.kind === 'success'
-                                        ? '#12352f'
-                                        : '#1e293b',
-                            color:
-                                uploadFeedback.kind === 'error'
-                                    ? '#fecdd3'
-                                    : uploadFeedback.kind === 'success'
-                                        ? '#bbf7d0'
-                                        : '#e2e8f0',
-                            fontSize: 13,
-                            lineHeight: 1.5,
-                            overflowWrap: 'anywhere'
-                        }}
+                        className={`app-callout app-callout-${uploadFeedback.kind}`}
                     >
                         <strong>
                             {uploadFeedback.kind === 'error'
@@ -206,7 +183,7 @@ export function KnowledgePage({
                             <p
                                 className="muted"
                                 style={{
-                                    color: '#93c5fd',
+                                    color: 'var(--accent-ink)',
                                     marginTop: 4,
                                     marginBottom: 0
                                 }}

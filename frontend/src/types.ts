@@ -299,7 +299,7 @@ export type EvaluationDetailData = {
 // ==================================================
 
 // Preserve existing benchmark and evaluation engines.
-export type ChatEngine = AIEngine | 'langflow';
+export type ChatEngine = AIEngine | 'langflow' | 'haystack';
 
 export type LangflowRagRequest = {
     question: string;

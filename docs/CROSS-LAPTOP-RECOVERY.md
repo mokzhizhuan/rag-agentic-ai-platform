@@ -37,7 +37,7 @@ into an older checkout.
 ```powershell
 ollama pull llama3.2
 ollama pull qwen2.5:3b
-ollama pull nomic-embed-text
+ollama pull granite-embedding:278m
 ollama list
 ```
 

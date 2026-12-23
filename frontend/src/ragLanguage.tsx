@@ -33,7 +33,7 @@ export function ragUpdatedAt(iso:string){
 }
 export function LanguageMenu(){
  const value=useRagLanguage()
- return <select className="rag-language-picker" aria-label="Language / 语言 / 言語 / 언어" value={value} style={{width:'auto',maxWidth:'29vw',minWidth:0,padding:'6px',background:'#111a2b',color:'#f0f5ff',border:'1px solid #566282',borderRadius:7,fontSize:14}} onChange={e=>{
+ return <select className="rag-language-picker" aria-label="Language / 语言 / 言語 / 언어" value={value} onChange={e=>{
  current=e.currentTarget.value as Lang
  if(typeof document!=='undefined')document.documentElement.lang=current
  try{localStorage.setItem(key,current)}catch{}

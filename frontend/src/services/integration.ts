@@ -31,7 +31,7 @@ export function agentHttpError(status: number, body: unknown): string {
 
 /** Reject impossible selections instead of silently changing execution routes. */
 export function chatSelectionError(engine: string, mode: string, files: number): string | null {
-    if (!['custom','langchain','langgraph','llamaindex','langflow'].includes(engine) || !['auto','rag','agent','advanced'].includes(mode)) return 'Unsupported chat selection.';
+    if (!['custom','langchain','langgraph','llamaindex','langflow','haystack'].includes(engine) || !['auto','rag','agent','advanced'].includes(mode)) return 'Unsupported chat selection.';
     if (mode === 'advanced' && (engine !== 'langgraph' || files > 0)) return 'Advanced Agent requires LangGraph and no attachments.';
     if (engine === 'langflow' && (mode !== 'rag' || files > 0)) return 'Langflow requires Standard RAG and indexed Knowledge Base documents only.';
     return null;
