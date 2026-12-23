@@ -12,6 +12,7 @@ class DocumentCompletionTests(unittest.TestCase):
     def stream(self, events, provider='ollama', **kwargs):
         response = MagicMock()
         response.ok = True
+        response.status_code = 200
         response.iter_lines.return_value = iter(events)
         with patch.object(providers, 'local_call', return_value=nullcontext()), patch.object(providers, 'local_post', return_value=nullcontext(response)) as post, patch.object(providers.requests, 'post', return_value=nullcontext(response)) as remote, patch.object(providers, 'get_openai_api_key', return_value='offline-test'), patch.dict(os.environ, {'OLLAMA_MAX_TOKENS':'180'}):
             result = ''.join(providers.stream_generate('Test', [], [], provider, **kwargs))
@@ -49,6 +50,114 @@ class DocumentCompletionTests(unittest.TestCase):
         self.assertEqual(text, 'Finished.')
         self.assertEqual(payload['max_completion_tokens'], 512)
 
+    def test_groq_uses_low_reasoning_for_strict_reports_only(self):
+        events = [
+            b'data:{"choices":[{"delta":{"content":"Finished."},"finish_reason":"stop"}]}',
+            b'data: [DONE]',
+        ]
+        with patch.object(providers, 'hosted_text_key', return_value='offline-test'), patch.dict(
+                os.environ, {'GROQ_CHAT_MODEL': 'openai/gpt-oss-20b'}):
+            text, payload = self.stream(events, 'groq', require_complete=True, output_tokens=1024)
+            _, chat_payload = self.stream(events, 'groq')
+        self.assertEqual(text, 'Finished.')
+        self.assertEqual(payload['reasoning_effort'], 'low')
+        self.assertEqual(payload['max_completion_tokens'], 1024)
+        self.assertNotIn('reasoning_effort', chat_payload)
+
+    def test_openrouter_report_uses_complete_json_and_chat_still_streams(self):
+        response = MagicMock(status_code=200)
+        response.json.return_value = {
+            'choices': [{'message': {'content': 'Complete section.'}, 'finish_reason': 'stop'}],
+        }
+        with patch.object(providers, 'hosted_text_key', return_value='offline-test'), patch.dict(
+            os.environ, {'OPENROUTER_CHAT_MODEL': 'openrouter/free'},
+        ):
+            with patch.object(providers.requests, 'post', return_value=nullcontext(response)) as post:
+                parts = list(providers.stream_generate(
+                    'Write a report', [], [], 'openrouter', require_complete=True, output_tokens=1024,
+                ))
+            chat, chat_payload = self.stream([
+                b'data: {"choices":[{"delta":{"content":"Hello."}}]}',
+                b'data: [DONE]',
+            ], 'openrouter')
+
+        self.assertEqual(parts, ['Complete section.'])
+        self.assertFalse(post.call_args.kwargs['json']['stream'])
+        self.assertEqual(post.call_args.kwargs['json']['max_tokens'], 1024)
+        self.assertEqual(post.call_args.kwargs['json']['models'], [
+            'google/gemma-4-31b-it:free', 'openai/gpt-oss-20b:free',
+        ])
+        self.assertNotIn('model', post.call_args.kwargs['json'])
+        response.iter_lines.assert_not_called()
+        self.assertEqual(chat, 'Hello.')
+        self.assertTrue(chat_payload['stream'])
+        self.assertEqual(chat_payload['model'], 'openrouter/free')
+
+    def test_openrouter_report_respects_explicit_model_and_shows_safe_error(self):
+        response = MagicMock(status_code=200)
+        response.json.return_value = {
+            'choices': [{'finish_reason': 'error', 'message': {'content': 'Private upstream detail'}}],
+        }
+        with patch.object(providers, 'hosted_text_key', return_value='offline-test'), patch.object(
+            providers.requests, 'post', return_value=nullcontext(response),
+        ) as post, patch.dict(os.environ, {'OPENROUTER_CHAT_MODEL': 'custom/model:free'}):
+            with self.assertRaisesRegex(longform.LongformError, r'^OpenRouter reported a generation error\.$'):
+                longform._ask('Write a report', 'openrouter', system='Test', output_tokens=1024)
+        self.assertEqual(post.call_args.kwargs['json']['model'], 'custom/model:free')
+        self.assertNotIn('models', post.call_args.kwargs['json'])
+
+    def test_openrouter_429_reports_retry_hint_without_repeating_request(self):
+        for header, expected in [
+            ('45', 'Retry in 45 seconds.'),
+            ('', 'Check your OpenRouter account limits'),
+            ('invalid', 'Check your OpenRouter account limits'),
+        ]:
+            with self.subTest(header=header):
+                response = MagicMock(status_code=429, headers={'Retry-After': header})
+                with patch.object(providers, 'hosted_text_key', return_value='offline-test'), patch.object(
+                    providers.requests, 'post', return_value=nullcontext(response),
+                ) as post:
+                    with self.assertRaisesRegex(providers.ChatProviderError, expected):
+                        list(providers.stream_generate('Test', [], [], 'openrouter', require_complete=True))
+                post.assert_called_once()
+                response.json.assert_not_called()
+
+    def test_openrouter_report_rejects_incomplete_responses(self):
+        cases = [
+            ({'choices': [{'finish_reason': 'length'}]}, providers.ChatOutputLimitError),
+            ({'choices': [{'message': {'content': 'Partial'}}]}, providers.ChatCompletionError),
+            ({'choices': [{'finish_reason': 'stop', 'message': {'content': ''}}]}, providers.ChatCompletionError),
+            ({'choices': [{'finish_reason': 'stop', 'message': {'refusal': 'Declined'}}]}, providers.ChatCompletionError),
+            ({'error': {'message': 'Provider error'}}, providers.ChatCompletionError),
+        ]
+        response = MagicMock(status_code=200)
+        with patch.object(providers, 'hosted_text_key', return_value='offline-test'), patch.object(
+            providers.requests, 'post', return_value=nullcontext(response),
+        ):
+            for result, error in cases:
+                with self.subTest(result=result):
+                    response.json.return_value = result
+                    with self.assertRaises(error):
+                        list(providers.stream_generate('Test', [], [], 'openrouter', require_complete=True))
+            response.json.side_effect = providers.requests.exceptions.ChunkedEncodingError('interrupted')
+            with self.assertRaises(providers.ChatCompletionError):
+                list(providers.stream_generate('Test', [], [], 'openrouter', require_complete=True))
+
+    def test_hosted_report_retries_token_limit_and_validates_wrapped_outline(self):
+        wrapped_outline = 'Outline follows:\n```json\n{"title":"Report","sections":["Scope"]}\n```'
+        body = 'Complete sentence. ' * 12
+        with patch.object(longform, '_ask', side_effect=[
+                longform.LongformOutputLimitError('outline limit'), wrapped_outline,
+                longform.LongformOutputLimitError('section limit'), body]) as ask:
+            title, sections = longform.generate_report_sections('Create a detailed report.', 'openrouter')
+        self.assertEqual(title, 'Report')
+        self.assertEqual(sections[0]['body'], body.strip())
+        self.assertEqual([c.kwargs['output_tokens'] for c in ask.call_args_list], [768, 1280, 1024, 1536])
+
+    def test_ambiguous_hosted_outline_is_rejected(self):
+        with self.assertRaises(ValueError):
+            longform._read_report_outline('First {"title":"A"} and {"title":"B"}', allow_wrapped=True)
+
     def test_openai_missing_done_rejected(self):
         event = b'data: {"choices":[{"delta":{"content":"Finished."},"finish_reason":"stop"}]}'
         with self.assertRaises(providers.ChatCompletionError):
@@ -60,6 +169,7 @@ class DocumentCompletionTests(unittest.TestCase):
             with self.subTest(provider=provider):
                 response = MagicMock()
                 response.ok = True
+                response.status_code = 200
                 response_context = MagicMock()
                 response_context.__enter__.return_value = response
                 if provider == 'ollama':

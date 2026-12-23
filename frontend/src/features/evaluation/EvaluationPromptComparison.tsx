@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 
 import type {
     EvaluationResponse,
@@ -39,32 +40,24 @@ export function EvaluationPromptComparison({
 
         <article className="evaluation-card">
 
-            <h3>Original V1 vs Grounded V2</h3>
+            <h3>{ragText("Original V1 vs Grounded V2")}</h3>
 
             <p className="evaluation-muted">
-                Within this run, prompt pairs are matched
-                by case, framework, model, dataset identity,
-                retrieval settings, quality profile,
-                abstention version and evaluator settings.
-                Framework, case, retrieval scope, dataset
-                and abstention filters apply.
-                Prompt and metric-status filters are ignored
-                here to retain both sides.
+                {ragText("Within this run, prompt pairs are matched by case, framework, model, dataset identity, retrieval settings, quality profile, abstention version and evaluator settings. Framework, case, retrieval scope, dataset and abstention filters apply. Prompt and metric-status filters are ignored here to retain both sides.")}
             </p>
 
             <p>
-                Matched pairs: {pairs.length}
+                {ragText("Matched pairs:")} {pairs.length}
                 {' · '}
-                Unmatched responses: {unmatched}
+                {ragText("Unmatched responses:")} {unmatched}
                 {' · '}
-                Ambiguous responses excluded: {ambiguous}
+                {ragText("Ambiguous responses excluded:")} {ambiguous}
             </p>
 
             {pairs.length === 0 ? (
 
                 <p>
-                    No comparable prompt pairs yet.
-                    Import a run containing both prompt profiles.
+                    {ragText("No comparable prompt pairs yet. Import a run containing both prompt profiles.")}
                 </p>
 
             ) : (
@@ -76,13 +69,13 @@ export function EvaluationPromptComparison({
                         <thead>
 
                             <tr>
-                                <th>Recorded configuration</th>
-                                <th>Framework</th>
-                                <th>Metric</th>
-                                <th>Original V1</th>
-                                <th>Grounded V2</th>
-                                <th>Mean delta (V2 − V1)</th>
-                                <th>Included / pairs</th>
+                                <th>{ragText("Recorded configuration")}</th>
+                                <th>{ragText("Framework")}</th>
+                                <th>{ragText("Metric")}</th>
+                                <th>{ragText("Original V1")}</th>
+                                <th>{ragText("Grounded V2")}</th>
+                                <th>{ragText("Mean delta (V2 − V1)")}</th>
+                                <th>{ragText("Included / pairs")}</th>
                             </tr>
 
                         </thead>
@@ -142,7 +135,7 @@ export function EvaluationPromptComparison({
 
                                                         <td title={config}>
 
-                                                            Group {index + 1}:
+                                                            {ragText("Group")} {index + 1}:
                                                             {' '}
                                                             {
                                                                 group[0]
@@ -176,7 +169,7 @@ export function EvaluationPromptComparison({
                                                             }
                                                         </td>
 
-                                                        <td>{label}</td>
+                                                        <td>{ragText(label)}</td>
 
                                                         <td>
                                                             {
@@ -240,15 +233,8 @@ export function EvaluationPromptComparison({
             )}
 
             <p className="evaluation-muted">
-                Only pairs with successful finite scores
-                contribute to each metric. {excludeProvisional ? "Pairs containing a provisional score are excluded for that metric." : "Provisional numeric scores are included."}
-                Differences are descriptive, not causal.
-                Historical and owner-wide evaluations
-                do not establish identical corpus contents.
-                Controlled dataset fingerprints identify
-                the recorded corpus but do not prove
-                identical retrieved passages.
-                Other prompt profiles are excluded.
+                {ragText("Only pairs with successful finite scores contribute to each metric.")} {excludeProvisional ? ragText("Pairs containing a provisional score are excluded for that metric.") : ragText("Provisional numeric scores are included.")}
+                {ragText("Differences are descriptive, not causal. Historical and owner-wide evaluations do not establish identical corpus contents. Controlled dataset fingerprints identify the recorded corpus but do not prove identical retrieved passages. Other prompt profiles are excluded.")}
             </p>
 
         </article>

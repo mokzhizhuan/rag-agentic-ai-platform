@@ -19,7 +19,7 @@ class PlatformRegressionTests(unittest.TestCase):
         self.assertEqual(
             set(new['django']) - set(old['django']),
             {'phase16-capabilities', 'phase16-unified-execution', 'phase16-enterprise-workflows',
-             'phase16-cross-surface', 'phase16-document-completion'},
+             'phase16-cross-surface', 'phase16-document-completion', 'phase16-advanced-ai'},
         )
 
         for label, modules in old['django'].items():
@@ -27,7 +27,7 @@ class PlatformRegressionTests(unittest.TestCase):
 
         for group in ('backend', 'unit'):
             self.assertEqual(old[group], new[group])
-        self.assertEqual(new['frontend_groups'], old['frontend_groups'] + [suite_inventory.WORKSPACE_CONTRACT_TESTS, suite_inventory.REQUEST_POLLING_TESTS, suite_inventory.WORKFLOW_CONTRACT_TESTS])
+        self.assertEqual(new['frontend_groups'], old['frontend_groups'] + [suite_inventory.WORKSPACE_CONTRACT_TESTS, suite_inventory.REQUEST_POLLING_TESTS, suite_inventory.WORKFLOW_CONTRACT_TESTS, suite_inventory.CONNECTION_TESTS])
         self.assertTrue((common.ROOT / 'frontend/tsconfig.workspace-contracts-test.json').is_file())
         self.assertTrue((common.ROOT / 'frontend/tests/workspace-contracts.test.cjs').is_file())
         self.assertTrue((common.ROOT / 'frontend/tsconfig.request-polling-test.json').is_file())
@@ -46,6 +46,7 @@ class PlatformRegressionTests(unittest.TestCase):
             [
                 'ai_frameworks.capabilities_test',
                 'core.capability_api_test',
+                'core.provider_catalog_test',
             ],
         )
 
@@ -270,6 +271,24 @@ class PlatformRegressionTests(unittest.TestCase):
         self.assertTrue((common.ROOT/'backend/artifacts/document_completion_test.py').is_file())
         suites={row['label']:row['modules'] for row in helper.plan(phase16=True)['django']}
         self.assertEqual(suites[label], ['artifacts.document_completion_test'])
+
+    def test_advanced_ai_suite_is_complete_and_run_by_ci(self):
+        label='phase16-advanced-ai'
+        modules=suite_inventory.ADVANCED_AI_TESTS
+        for public in (False,True):
+            self.assertEqual(suite_inventory.load(public=public,phase16=True)['django'][label],modules)
+        self.assertNotIn(label,suite_inventory.load()['django'])
+        self.assertNotIn(label,suite_inventory.load(phase15=True)['django'])
+        self.assertEqual(len(modules),len(set(modules)))
+        for module in modules:
+            self.assertTrue((common.ROOT/'backend'/(module.replace('.','/')+'.py')).is_file(),module)
+        # Every knowledge test file must run in some suite, so a new one cannot be missed.
+        plan=suite_inventory.load(public=True,phase16=True)
+        listed={m for group in ('unit','django') for suite in plan[group].values() for m in suite}
+        found={'knowledge.'+p.stem for pattern in ('test_*.py','*_test.py') for p in (common.ROOT/'backend/knowledge').glob(pattern)}
+        self.assertEqual(found-listed,set())
+        source=(common.ROOT/'scripts/operations/ci.py').read_text(encoding='utf-8')
+        self.assertIn("suite('phase16-advanced-ai',backend+['manage.py','test',*suite_inventory.ADVANCED_AI_TESTS",source)
 
 
 if __name__ == '__main__':

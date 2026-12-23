@@ -30,10 +30,98 @@
       }
     ]
   },
+  "registrationAllowed": true,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "loginWithEmailAllowed": true,
+  "registrationEmailAsUsername": false,
+  "duplicateEmailsAllowed": false,
+  "registrationFlow": "Workspace registration",
+  "resetCredentialsFlow": "Workspace password reset",
+  "authenticatorConfig": [
+    {
+      "alias": "workspace-password-at-registration",
+      "config": {
+        "always_set_password_on_register_form": "true"
+      }
+    },
+    {
+      "alias": "workspace-password-reset-email",
+      "config": {
+        "force-login": "true"
+      }
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "Workspace registration",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": true,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "authenticator": "registration-page-form",
+          "flowAlias": "Workspace registration form"
+        }
+      ]
+    },
+    {
+      "alias": "Workspace registration form",
+      "providerId": "form-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "authenticator": "registration-user-creation"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 50,
+          "authenticator": "registration-password-action",
+          "authenticatorConfig": "workspace-password-at-registration"
+        }
+      ]
+    },
+    {
+      "alias": "Workspace password reset",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "authenticator": "reset-credentials-choose-user"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "authenticator": "reset-credential-email",
+          "authenticatorConfig": "workspace-password-reset-email"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 30,
+          "authenticator": "reset-password"
+        }
+      ]
+    }
+  ],
   "clients": [
     {
       "clientId": "rag-frontend",
       "name": "RAG React SPA",
+      "baseUrl": "http://localhost:5174/",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",

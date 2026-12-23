@@ -6,11 +6,16 @@ invalid Python/JSON, or empty sections. Provider may still produce semantic bugs
 import ast
 import json
 import re
-from chat.providers import stream_generate, ChatCompletionError
+from chat.providers import stream_generate, ChatCompletionError, ChatOutputLimitError
+from config.text_providers import HOSTED_TEXT_PROVIDERS
 from artifacts.progress import report_progress  # PHASE77_SECTION_PROGRESS_V1
 
 class LongformError(ValueError):
     pass
+
+class LongformOutputLimitError(LongformError):
+    pass
+
 
 END = '<<<ARTIFACT_END>>>'
 MORE = '<<<ARTIFACT_CONTINUE>>>'
@@ -26,7 +31,11 @@ def _ask(prompt, provider, *, system, limit=36000, output_tokens=None):
             if size > limit:
                 raise LongformError('Model response exceeded a safe per-step limit. Try a smaller target.')
             chunks.append(item)
+    except ChatOutputLimitError as exc:
+        raise LongformOutputLimitError('Model reached its output-token limit.') from exc
     except ChatCompletionError as exc:
+        if provider == 'openrouter':
+            raise LongformError(f'{exc}.') from exc
         raise LongformError('Model response was incomplete.') from exc
     result = ''.join(chunks).rstrip()
     if not result:
@@ -542,6 +551,21 @@ def _section_word_budget(remaining_min, remaining_max, slots):
     return low, high, target
 
 
+def _read_report_outline(raw, *, allow_wrapped):
+    candidate = _remove_fences(raw)
+    try:
+        return json.loads(candidate)
+    except json.JSONDecodeError:
+        if not allow_wrapped or '{' not in candidate:
+            raise
+        payload = candidate[candidate.index('{'):]
+        plan, end = json.JSONDecoder().raw_decode(payload)
+        tail = payload[end:]
+        if '{' in tail or '}' in tail:
+            raise ValueError('Ambiguous report outline') from None
+        return plan
+
+
 def generate_report_sections(prompt, provider, *, max_sections=16, require_table=False,
                              constraint_prompt=None):
     """
@@ -589,6 +613,8 @@ def generate_report_sections(prompt, provider, *, max_sections=16, require_table
             raise LongformError('Invalid explicit report outline.') from exc
 
     report_progress("Planning report outline", 12)
+    hosted_report = provider in HOSTED_TEXT_PROVIDERS
+    outline_tokens = 768 if hosted_report else 512
     retry_feedback = ''
     for attempt in range(3):
         budget_too_small = False
@@ -608,8 +634,8 @@ def generate_report_sections(prompt, provider, *, max_sections=16, require_table
             if attempt:
                 request = ('Correct the invalid previous outline. Return valid JSON only. ' +
                            retry_feedback + '\n' + request)
-            raw = _ask(request, provider, system=sys, limit=8000, output_tokens=512)
-            plan = json.loads(_remove_fences(raw))
+            raw = _ask(request, provider, system=sys, limit=8000, output_tokens=outline_tokens)
+            plan = _read_report_outline(raw, allow_wrapped=hosted_report)
             if not isinstance(plan, dict) or not isinstance(plan.get('title'), str):
                 raise ValueError('Invalid title')
             title = plain_heading(plan['title'])
@@ -625,7 +651,11 @@ def generate_report_sections(prompt, provider, *, max_sections=16, require_table
             break
         except (LongformError, ValueError, KeyError, TypeError) as exc:
             if attempt == 2:
+                if isinstance(exc, LongformOutputLimitError):
+                    raise LongformError('The report outline reached the model output limit after 3 attempts.') from exc
                 raise LongformError('Model returned an invalid report outline after 3 attempts.') from exc
+            if hosted_report and isinstance(exc, LongformOutputLimitError):
+                outline_tokens = min(2048, outline_tokens + 512)
             retry_feedback = (
                 'Shorten the report title or generated headings to leave enough words '
                 'for every section body; keep all user-supplied headings unchanged.'
@@ -644,7 +674,7 @@ def generate_report_sections(prompt, provider, *, max_sections=16, require_table
         slots = len(names) - index + 1
         section_min, section_max, target = _section_word_budget(remaining_min, remaining_max, slots)
         previous_words = None
-        output_tokens = 768
+        output_tokens = 1024 if hosted_report else 768
         # Retry the current section, not the whole report. Tell the model what
         # was wrong with its previous attempt, including the measured count.
         for attempt in range(3):
@@ -716,7 +746,9 @@ def generate_report_sections(prompt, provider, *, max_sections=16, require_table
 
             except (LongformError, DocumentQualityError) as exc:
                 last_error = exc
-                if reduce_tokens:
+                if hosted_report and isinstance(exc, LongformOutputLimitError):
+                    output_tokens = min(2048, output_tokens + 512)
+                elif reduce_tokens:
                     output_tokens = max(384, output_tokens - 256)
 
         if body is None:

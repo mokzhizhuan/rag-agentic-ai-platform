@@ -17,6 +17,9 @@ ENGINES = (
     "langflow",
 )
 
+# Available in chat only: not part of benchmarks, quality reviews or workflows.
+CHAT_ONLY_ENGINES = ("haystack",)
+
 PROVIDERS = ("ollama", "openai")
 
 LABELS = MappingProxyType({
@@ -25,6 +28,7 @@ LABELS = MappingProxyType({
     "langgraph": "LangGraph",
     "llamaindex": "LlamaIndex",
     "langflow": "Langflow",
+    "haystack": "Haystack",
 })
 
 
@@ -62,11 +66,11 @@ def _build_registry():
         )
 
     # Direct text dispatch is different from graph execution.
-    for engine in ("custom", "langchain", "llamaindex"):
+    for engine in ("custom", "langchain", "llamaindex", "haystack"):
         add("direct_generation", engine, "ollama",
             "stream_with_engine", streaming=True)
 
-    for engine in ("custom", "langchain"):
+    for engine in ("custom", "langchain", "haystack"):
         add("direct_generation", engine, "openai",
             "stream_with_engine", streaming=True)
 
@@ -145,7 +149,7 @@ def catalog():
         "runtime_verified": False,
         "frameworks": [
             {"id": engine, "label": LABELS[engine]}
-            for engine in ENGINES
+            for engine in (*ENGINES, *CHAT_ONLY_ENGINES)
         ],
         "providers": list(PROVIDERS),
         "operations": list(OPERATIONS),

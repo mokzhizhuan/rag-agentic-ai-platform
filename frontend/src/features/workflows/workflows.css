@@ -7,24 +7,24 @@ main.rag-shell > section.workflow-studio {
   min-width: 0;
   margin: 0;
   padding: 20px clamp(16px, 2vw, 28px);
-  background: var(--rag-bg, #0b0f19);
-  color: var(--rag-text, #f8fafc);
-  border: 1px solid var(--rag-border, #334155);
+  background: var(--rag-bg, var(--sunken));
+  color: var(--rag-text, var(--ink));
+  border: 1px solid var(--rag-border, var(--line));
   border-radius: 10px;
 }
 main.rag-shell > section.workflow-studio > h2 {
   margin: 0;
-  color: var(--rag-text, #f8fafc) !important;
+  color: var(--rag-text, var(--ink)) !important;
   font-size: 24px;
 }
 main.rag-shell > section.workflow-studio > p {
   margin: 0;
-  color: var(--rag-muted, #94a3b8);
+  color: var(--rag-muted, var(--ink-2));
   font-size: 14px;
   line-height: 1.5;
 }
 main.rag-shell > section.workflow-studio > p.error {
-  color: #fca5a5;
+  color: var(--bad-ink);
 }
 .workflow-studio .workflow-panels {
   display: grid;
@@ -38,10 +38,10 @@ main.rag-shell .workflow-studio article {
   gap: 12px;
   padding: 20px;
   margin: 0;
-  border: 1px solid var(--rag-border, #334155);
+  border: 1px solid var(--rag-border, var(--line));
   border-radius: 12px;
-  background: var(--rag-surface, #111827);
-  color: var(--rag-text, #f8fafc);
+  background: var(--rag-surface, var(--surface));
+  color: var(--rag-text, var(--ink));
   min-width: 0;
 }
 .workflow-studio article h3 {
@@ -52,7 +52,7 @@ main.rag-shell .workflow-studio article {
 .workflow-studio article h4 { margin: 4px 0 0; font-size: 15px; }
 .workflow-studio article p { margin: 0; line-height: 1.5; }
 .workflow-studio article h3:not(:first-child) {
-  border-top: 1px solid var(--rag-border, #334155);
+  border-top: 1px solid var(--rag-border, var(--line));
   padding-top: 16px;
   margin-top: 6px;
 }
@@ -93,16 +93,16 @@ main.rag-shell .workflow-studio button {
   line-height: 1.6;
 }
 .workflow-studio .workflow-panels ol {
-  background: var(--rag-panel, #1e293b);
+  background: var(--rag-panel, var(--raised));
   border-radius: 8px;
   padding: 10px 14px 10px 34px;
 }
 .workflow-studio pre {
   margin: 0;
   padding: 14px;
-  background: #0b1220;
-  color: var(--rag-text, #f8fafc);
-  border: 1px solid var(--rag-border, #334155);
+  background: var(--sunken);
+  color: var(--rag-text, var(--ink));
+  border: 1px solid var(--rag-border, var(--line));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.6;
@@ -117,8 +117,8 @@ main.rag-shell .workflow-studio button {
 }
 
 /* Phase 16.11Q: compact schema controls and readable integrity metadata. */
-.workflow-studio fieldset {min-width:0;border:1px solid var(--rag-border);border-radius:8px;padding:12px;display:grid;gap:10px;}
-.workflow-studio .workflow-tool,.workflow-studio .workflow-export {display:grid;gap:8px;padding:12px;border:1px solid var(--rag-border);border-radius:8px;background:var(--rag-panel);overflow-wrap:anywhere;}
+.workflow-studio fieldset {min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px;}
+.workflow-studio .workflow-tool,.workflow-studio .workflow-export {display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--raised);overflow-wrap:anywhere;}
 main.rag-shell .workflow-studio label.workflow-check {display:flex;align-items:center;gap:8px;}
-main.rag-shell .workflow-studio input[type=checkbox] {width:18px;min-height:18px;accent-color:#67e8f9;}
-.workflow-studio .workflow-export code {color:var(--rag-text);overflow-wrap:anywhere;}
+main.rag-shell .workflow-studio input[type=checkbox] {width:18px;min-height:18px;accent-color:var(--accent);}
+.workflow-studio .workflow-export code {color:var(--ink);overflow-wrap:anywhere;}

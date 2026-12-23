@@ -77,6 +77,8 @@ class LangflowRAGIntegrationTests(TestCase):
             "os.environ",
             {
                 "LANGFLOW_ENABLED": "true",
+                # Match the model of the indexed fixtures, whatever the default is.
+                "OLLAMA_EMBED_MODEL": "nomic-embed-text",
                 "LANGFLOW_RAG_API_ENABLED": "true",
                 "LANGFLOW_BASE_URL":
                     "http://langflow:7860",

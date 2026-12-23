@@ -85,7 +85,7 @@ def main():
         raise common.ReleaseError('Checkout does not match hosted run SHA.')
     prepare(project)
     plan = suite_inventory.load(public=True)
-    plan['frontend_groups'].extend([suite_inventory.WORKSPACE_CONTRACT_TESTS, suite_inventory.REQUEST_POLLING_TESTS, suite_inventory.WORKFLOW_CONTRACT_TESTS])
+    plan['frontend_groups'].extend([suite_inventory.WORKSPACE_CONTRACT_TESTS, suite_inventory.REQUEST_POLLING_TESTS, suite_inventory.WORKFLOW_CONTRACT_TESTS, suite_inventory.CONNECTION_TESTS])
     backend, front = plan['backend'], regression.FRONT
     rows = []
     failed = False
@@ -140,7 +140,7 @@ def main():
             db_guard()
             suite('phase15-quality',backend+['manage.py','test','ai_frameworks.evaluation.quality_contract_test','ai_frameworks.evaluation.grounded_capture_test','ai_frameworks.evaluation.graph_flow_grounding_test','ai_frameworks.evaluation.question_intent_test','ai_frameworks.evaluation.quality_integration_test','--verbosity','1'],'python')
             db_guard()
-            suite('phase16-capabilities',backend+['manage.py','test','ai_frameworks.capabilities_test','core.capability_api_test','--verbosity','1'],'python')
+            suite('phase16-capabilities',backend+['manage.py','test','ai_frameworks.capabilities_test','core.capability_api_test','core.provider_catalog_test','--verbosity','1'],'python')
             db_guard()
             suite('phase16-unified-execution',backend+['manage.py','test','ai_frameworks.unified_execution_test','ai_frameworks.unified_database_test','--verbosity','1'],'python')
             db_guard()
@@ -167,6 +167,8 @@ def main():
             db_guard()
             suite('phase16-cross-surface',backend+['manage.py','test','core.cross_surface_integration_test','--verbosity','1'],'python')
             suite('phase16-document-completion',backend+['manage.py','test','artifacts.document_completion_test','--verbosity','1'],'python')
+            db_guard()
+            suite('phase16-advanced-ai',backend+['manage.py','test',*suite_inventory.ADVANCED_AI_TESTS,'--verbosity','1'],'python')
             db_guard()
             suite('django-check',backend+['manage.py','check'],timeout=120)
             suite('migration-check',backend+['manage.py','makemigrations','--check','--dry-run'],timeout=120)

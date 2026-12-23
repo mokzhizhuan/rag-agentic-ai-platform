@@ -2,6 +2,7 @@ import type Keycloak from 'keycloak-js';
 import { apiOrigin } from '../workspace';
 import { agentHttpError, quotaHttpError } from './integration';
 import { safeApiError, retryDelay } from './requestPolling';
+import { freshToken, sendRequest } from './connection';
 
 import type {
     LangflowRagRequest,
@@ -23,18 +24,17 @@ export function createApi(keycloak: Keycloak) {
         const url = new URL(API + path);
         if (!path.startsWith('/api/') || path.includes('\\') || url.origin !== API || !url.pathname.startsWith('/api/')) throw new Error('Invalid API path.');
         options.signal?.throwIfAborted();
-        try { await keycloak.updateToken(30); } catch { throw new Error(safeApiError(401)); }
+        const token = await freshToken(keycloak);
         options.signal?.throwIfAborted();
 
         const headers = new Headers(options.headers);
 
-        if (!keycloak.token) throw new Error(safeApiError(401));
         headers.set(
             'Authorization',
-            `Bearer ${keycloak.token}`
+            `Bearer ${token}`
         );
 
-        const response = await fetch(
+        const response = await sendRequest(
             API + path,
             {
                 ...options,

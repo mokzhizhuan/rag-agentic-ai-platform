@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 
 import type {
     GraphExecution,
@@ -44,10 +45,10 @@ export function AgentWorkflowPanel({
         <div className="agent-workflow-panel">
 
             <div className="agent-workflow-heading">
-                <strong>LangGraph Agent Workflow</strong>
+                <strong>{ragText("LangGraph Agent Workflow")}</strong>
 
                 <small>
-                    {running ? 'Executing...' : execution.error ? 'Execution ended with error' : execution.nodes.length ? 'Latest execution' : 'Awaiting request'}
+                    {running ? ragText("Executing...") : execution.error ? ragText("Execution ended with error") : execution.nodes.length ? ragText("Latest execution") : ragText("Awaiting request")}
                 </small>
             </div>
 
@@ -71,7 +72,7 @@ export function AgentWorkflowPanel({
                             <span>{nodeLabels[node]}</span>
 
                             <small>
-                                {completed ? 'Completed' : !running && execution.error ? 'Not completed' : 'Pending'}
+                                {completed ? ragText("Completed") : !running && execution.error ? ragText("Not completed") : ragText("Pending")}
                             </small>
                         </div>
                     );
@@ -80,7 +81,7 @@ export function AgentWorkflowPanel({
             </div>
 
             <div className="agent-workflow-route">
-                Selected route: {route ?? 'Not selected'}
+                {ragText("Selected route:")} {route ?? 'Not selected'}
             </div>
 
             {execution.nodes.length > 0 && (

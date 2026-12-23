@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from chat.providers import stream_generate
+from config.text_providers import HOSTED_TEXT_PROVIDERS, hosted_text_key
 from .longform import (generate_long_code, generate_report_sections, LongformError,
                        generate_short_report, is_short_report, _requested_section_count, report_word_limit)
 from .progress import report_progress  # PHASE77_SECTION_PROGRESS_V1
@@ -132,12 +133,19 @@ def resolve_output_format(prompt, requested, filename=''):
 
 
 def validate_provider_format(provider, fmt):
+    if provider == 'openrouter':
+        raise ArtifactGenerationError('OpenRouter is available in AI Assistant chat only. Choose another provider in Create Studio.')
     if fmt == 'image' and provider != 'openai':
         raise ArtifactGenerationError('Image generation and editing require the OpenAI provider.')
+    if provider in HOSTED_TEXT_PROVIDERS:
+        if fmt in {'video', 'video_clip', 'video_reel'}:
+            raise ArtifactGenerationError('Choose Ollama or OpenAI for video assembly.')
+        if not hosted_text_key(provider):
+            label = HOSTED_TEXT_PROVIDERS[provider].label
+            raise ArtifactGenerationError(f'{label} is not configured on the backend.')
 
 
 def _model_text(prompt, provider, instruction, *, max_chars=38000):
-    # The existing provider handles Ollama / OpenAI and their streaming protocols.
     result = ''.join(stream_generate(
         'USER REQUEST:\n' + prompt + '\n\nOUTPUT INSTRUCTIONS:\n' + instruction,
         [], [], provider, system_override=(

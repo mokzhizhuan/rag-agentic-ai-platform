@@ -1,13 +1,29 @@
 {
-  "name": "rag-frontend", "version": "0.1.0", "private": true, "type": "module",
-
+  "name": "rag-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
   "scripts": {
-      "dev": "vite --port 5174 --strictPort",
-      "build": "tsc -b && vite build",
-      "test:retrieval": "tsc -p tsconfig.retrieval-test.json && node -e \"require('node:fs').writeFileSync('.retrieval-test-build/package.json', JSON.stringify({type:'commonjs'}))\" && node --test tests/retrievalComparison.test.cjs",
-      "test:evaluation": "tsc -p tsconfig.evaluation-test.json && node -e \"require('node:fs').writeFileSync('.evaluation-test-build/package.json', JSON.stringify({type:'commonjs'}))\" && node --test tests/evaluationScope.test.cjs"
+    "dev": "vite --port 5174 --strictPort",
+    "build": "tsc -b && vite build",
+    "test:retrieval": "tsc -p tsconfig.retrieval-test.json && node -e \"require('node:fs').writeFileSync('.retrieval-test-build/package.json', JSON.stringify({type:'commonjs'}))\" && node --test tests/retrievalComparison.test.cjs",
+    "test:evaluation": "tsc -p tsconfig.evaluation-test.json && node -e \"require('node:fs').writeFileSync('.evaluation-test-build/package.json', JSON.stringify({type:'commonjs'}))\" && node --test tests/evaluationScope.test.cjs",
+    "translate": "node scripts/rag-i18n.cjs translate",
+    "i18n:extract": "node scripts/rag-i18n.cjs extract",
+    "i18n:check": "node scripts/rag-i18n.cjs check"
   },
-
-  "dependencies": {"@vitejs/plugin-react": "^4.7.0", "vite": "^6.3.0", "typescript": "^5.8.0", "react": "^19.1.0", "react-dom": "^19.1.0", "keycloak-js": "^26.2.0"},
-  "devDependencies": {"@types/react": "^19.1.0", "@types/react-dom": "^19.1.0"}
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "i18next": "25.10.10",
+    "keycloak-js": "^26.2.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-i18next": "16.6.6",
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0"
+  }
 }

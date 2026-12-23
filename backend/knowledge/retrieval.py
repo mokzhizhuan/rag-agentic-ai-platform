@@ -4,6 +4,7 @@ import os
 
 from pgvector.django import CosineDistance
 
+from .passage_diversity import diversify
 from .models import KnowledgeChunk
 from .embeddings import embed, config
 from .document_scope import (
@@ -122,6 +123,8 @@ def retrieve_passages(
 
     # 7. Search the authorized vector collection.
     try:
+        use_mmr = os.getenv("RAG_PASSAGE_MMR", "0") == "1" and top_k > 1
+        pool_size = min(60, 4 * top_k) if use_mmr else top_k
         chunks = list(
             base.select_related("document")
             .annotate(
@@ -130,8 +133,10 @@ def retrieve_passages(
                     vector,
                 )
             )
-            .order_by("distance", "pk")[:top_k]
+            .order_by("distance", "pk")[:pool_size]
         )
+        if use_mmr:
+            chunks = diversify(chunks, top_k, threshold)
 
     except Exception:
         raise RetrievalError(

@@ -52,6 +52,16 @@ def workflow_data(w):
     return dict(id=str(w.pk), name=w.name, versions=[version_data(v) for v in w.versions.order_by('-number')[:20]])
 
 
+def workflow_capacity(sub):
+    active = WorkflowRun.objects.filter(status__in=ACTIVE)
+    agents = AgentRun.objects.filter(status__in=ACTIVE)
+    return {
+        'full': (active.count() + agents.count() >= 10 or
+                 active.filter(owner_sub=sub).count() + agents.filter(owner_sub=sub).count() >= 2),
+        'history_full': WorkflowRun.objects.filter(owner_sub=sub).count() >= 200,
+    }
+
+
 def run_data(run, detail=False):
     result = dict(id=str(run.pk), workflow_id=str(run.version.workflow_id), version=run.version.number,
         status=run.status, cursor=run.cursor, steps=run.definition['steps'], created_at=run.created_at.isoformat(), error_code=run.error_code, cancel_requested=run.cancel_requested)
@@ -222,7 +232,10 @@ def publish(request, sub, workflow_id, number):
 @endpoint(['GET','POST'])
 def runs(request, sub):
     if request.method == 'GET':
-        return Response({'runs':[run_data(r) for r in WorkflowRun.objects.filter(owner_sub=sub, version__workflow__owner_sub=sub).select_related('version').order_by('-created_at')[:50]]})
+        extra = {}
+        if request.query_params.get('capacity') == '1':
+            extra['capacity'] = workflow_capacity(sub)
+        return Response({**extra,'runs':[run_data(r) for r in WorkflowRun.objects.filter(owner_sub=sub, version__workflow__owner_sub=sub).select_related('version').order_by('-created_at')[:50]]})
     try:
         body = request.data
         if type(body) is not dict or set(body) != {'workflow_id','version','request_id','inputs'}: raise ValueError()
@@ -258,11 +271,9 @@ def runs(request, sub):
 
             registry(sub, [], data['document_ids'])
         except Exception: return error('Invalid or unavailable document scope.')
-        active = WorkflowRun.objects.filter(status__in=ACTIVE)
-        agents = AgentRun.objects.filter(status__in=ACTIVE)
-        if active.count()+agents.count() >= 10 or active.filter(owner_sub=sub).count()+agents.filter(owner_sub=sub).count() >= 2:
-            return error('Workflow queue full.',429)
-        if WorkflowRun.objects.filter(owner_sub=sub).count() >= 200: return error('Workflow history limit reached. Delete a finished run.',429)
+        capacity = workflow_capacity(sub)
+        if capacity['full']: return error('Workflow queue full.',429)
+        if capacity['history_full']: return error('Workflow history limit reached. Delete a finished run.',429)
         run = WorkflowRun.objects.create(owner_sub=sub, version=v, request_id=key, definition=v.definition, inputs=data)
         return Response(run_data(run,True),status=202)
 

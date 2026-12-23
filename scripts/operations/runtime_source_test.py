@@ -1,10 +1,15 @@
 """Source-model checks; actual Compose and PowerShell verification is separate."""
 import json
 from pathlib import Path
+import re
+import sys
 import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'backend'))
+
+from config.text_providers import HOSTED_TEXT_PROVIDERS
 
 
 class RuntimeSourceTests(unittest.TestCase):
@@ -77,6 +82,28 @@ class RuntimeSourceTests(unittest.TestCase):
         self.assertEqual(set(self.config['volumes']), {'pg_data', 'langflow_data', 'phase13_broker_data'})
         self.assertIn('pg_data:/var/lib/postgresql/data', self.services['db']['volumes'])
         self.assertIn('langflow_data:/app/langflow', self.services['langflow']['volumes'])
+
+
+class ProviderSecretWiringTests(unittest.TestCase):
+    """Every provider key must come from a Docker secret, in every service that generates text."""
+
+    def test_overlay_script_and_interface_list_every_provider(self):
+        secrets = {p.secret for p in HOSTED_TEXT_PROVIDERS.values()}
+        overlay = yaml.safe_load((ROOT / "docker-compose.model-providers.yml").read_text())
+        self.assertEqual(set(overlay["secrets"]), secrets)
+        for name, row in overlay["secrets"].items():
+            self.assertEqual(row, {"file": f"./secrets/{name}.txt"})
+        for service in overlay["services"].values():
+            self.assertEqual(set(service["secrets"]), secrets)
+        script = (ROOT / "scripts/operations/configure-model-provider-secrets.ps1").read_text()
+        listed = re.search(r"\$providers = @\(([^)]*)\)", script).group(1)
+        self.assertEqual(set(re.findall(r"'(\w+)'", listed)), set(HOSTED_TEXT_PROVIDERS))
+        frontend = (ROOT / "frontend/src/services/textProviders.ts").read_text()
+        self.assertEqual(re.findall(r"\{ id: '(\w+)'", frontend), list(HOSTED_TEXT_PROVIDERS))
+
+    def test_no_key_variables_in_environment_files(self):
+        for path in (".env.example", "docker-compose.yml", "docker-compose.model-providers.yml"):
+            self.assertIsNone(re.search(r"(?m)^\s*[A-Z_]+_API_KEY\s*[:=]", (ROOT / path).read_text()), path)
 
 
 if __name__ == '__main__':

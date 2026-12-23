@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 
 import type Keycloak from 'keycloak-js';
 
@@ -40,43 +41,42 @@ export function BenchmarkPage({
     return (
         <section className="benchmark-studio">
 
-            <h2>AI Framework Benchmarks</h2>
+            <h2>{ragText("AI Framework Benchmarks")}</h2>
 
             <article className="benchmark-card">
 
-                <h3>Benchmark configuration</h3>
+                <h3>{ragText("Benchmark configuration")}</h3>
 
                 <p className="muted">
-                    Compare selected AI frameworks using
-                    the same question and authorized document collection.
+                    {ragText("Compare selected AI frameworks using the same question and authorized document collection.")}
                 </p>
 
                 <div className="benchmark-config-grid">
 
                     <div>
-                        <small>Provider</small>
-                        <strong>Ollama · Local</strong>
+                        <small>{ragText("Provider")}</small>
+                        <strong>{ragText("Ollama · Local")}</strong>
                     </div>
 
                     <div>
-                        <small>Mode</small>
-                        <strong>Standard RAG</strong>
+                        <small>{ragText("Mode")}</small>
+                        <strong>{ragText("Standard RAG")}</strong>
                     </div>
 
                     <div>
-                        <small>Frameworks</small>
-                        <strong>{engines.length}/5 selected</strong>
+                        <small>{ragText("Frameworks")}</small>
+                        <strong>{engines.length}{ragText("/5 selected")}</strong>
                     </div>
 
                     <div>
-                        <small>Execution</small>
-                        <strong>Sequential</strong>
+                        <small>{ragText("Execution")}</small>
+                        <strong>{ragText("Sequential")}</strong>
                     </div>
 
                 </div>
 
                 <label className="benchmark-label">
-                    Benchmark question
+                    {ragText("Benchmark question")}
                 </label>
 
                 <textarea
@@ -86,18 +86,17 @@ export function BenchmarkPage({
                     rows={4}
                     disabled={running}
                     onChange={e => setQuestion(e.target.value)}
-                    placeholder="Ask a question about your indexed documents..."
+                    placeholder={ragText("Ask a question about your indexed documents...")}
                 />
 
                 <BenchmarkFrameworkSelector engines={engines} setEngines={setEngines}
                     order={order} setOrder={setOrder} running={running} />
 
-                <button
-                    className="benchmark-run-button"
+                <button className="benchmark-run-button primary"
                     disabled={running || engines.length < 2 || Array.from(question.trim()).length < 2 || Array.from(question.trim()).length > 1000}
                     onClick={() => void runComparison()}
                 >
-                    {running ? 'Running benchmarks...' : 'Run comparison'}
+                    {running ? ragText("Running benchmarks...") : ragText("Run comparison")}
                 </button>
 
 
@@ -106,8 +105,7 @@ export function BenchmarkPage({
 
                         <span className="benchmark-spinner" />
 
-                        Comparing selected frameworks using Ollama.
-                        Results appear after all executions finish.
+                        {ragText("Comparing selected frameworks using Ollama. Results appear after all executions finish.")}
                         {engines.includes('langflow') && ' Langflow returns a complete answer without streaming.'}
 
                     </div>
@@ -130,11 +128,10 @@ export function BenchmarkPage({
 
             {!comparison && !running && !error && (
                 <article className="benchmark-card">
-                    <h3>Benchmark results</h3>
+                    <h3>{ragText("Benchmark results")}</h3>
 
                     <p className="muted">
-                        Run a comparison to view measured performance,
-                        retrieved sources and generated answers.
+                        {ragText("Run a comparison to view measured performance, retrieved sources and generated answers.")}
                     </p>
                 </article>
             )}

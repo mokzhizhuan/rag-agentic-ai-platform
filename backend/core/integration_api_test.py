@@ -63,9 +63,10 @@ class SystemIntegrationApiTests(SimpleTestCase):
         langflow.assert_called_once_with(rag=True)
 
     def test_five_framework_registry_and_separate_langflow_endpoint(self):
-        self.assertEqual(tuple(SUPPORTED_ENGINES),ENGINES[:-1])
+        from ai_frameworks.capabilities import CHAT_ONLY_ENGINES
+        self.assertEqual(tuple(SUPPORTED_ENGINES),(*ENGINES[:-1],*CHAT_ONLY_ENGINES))
         self.assertEqual(tuple(BENCHMARK_ENGINES),ENGINES)
-        self.assertEqual(set(ENGINES),ALLOWED_ENGINES)
+        self.assertEqual({*ENGINES,*CHAT_ONLY_ENGINES},ALLOWED_ENGINES)
         self.assertEqual(resolve('/api/langflow/rag/').func,run_rag_workflow)
         self.assertEqual(self.advanced(engine='langflow',mode='rag').status_code,400)
 

@@ -1,100 +1,66 @@
+import { ragText, ragUpdatedAt } from './../../ragLanguage';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Api } from '../../services/api';
+import type { Workspace } from '../../hooks/useWorkspace';
+import type { Page } from '../../services/routes';
 import { readOverview } from './dashboardData';
 import type { OverviewSnapshot, Metric } from './dashboardData';
 import { permitsPage, permits, type RbacProfile } from '../../services/rbacCandidate';
 import { SystemReadinessPanel } from '../diagnostics/SystemReadinessPanel';
 
-type Destination = 'chat' | 'documents' | 'create' | 'workflows' | 'diagnostics' | 'retrieval' | 'observability';
-function Count({ title, value, detail, onOpen }: { title: string; value: Metric | null; detail?: string; onOpen: () => void }) {
-  return <article className="rag-overview-stat">
-    <span className="rag-overview-label">{title}</span>
-    <strong className="rag-overview-number">{value?.count ?? '—'}</strong>
-    <span className="rag-overview-hint">{value ? 'Records returned' : 'No snapshot available'}</span>
-    {detail && <span className="rag-overview-detail">{detail}</span>}
-    <button type="button" className="rag-overview-link" onClick={onOpen}>Open {title.toLowerCase()} <span aria-hidden="true">→</span></button>
-  </article>;
-}
-export function OverviewPage({api,navigate,profile}: {api: Api; navigate: (page: Destination) => void; profile?: RbacProfile}) {
-  const [snapshot,setSnapshot] = useState<OverviewSnapshot | null>(null);
-  const [busy,setBusy] = useState(false);
-  const [stopped,setStopped] = useState(false);
+export function OverviewPage({ workspace, navigate, profile, onAsk, onOpenChat }: {
+  workspace: Workspace; navigate: (page: Page) => void; profile?: RbacProfile; onAsk: (text: string) => void; onOpenChat: (id: number) => void;
+}) {
+  const { api, docs, conversations, busy: answering } = workspace;
+  const [draft, setDraft] = useState('');
+  const [snapshot, setSnapshot] = useState<OverviewSnapshot | null>(null);
+  const [busy, setBusy] = useState(false);
   const current = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
     if (current.current) return;
     const controller = new AbortController(); current.current = controller;
-    setBusy(true); setStopped(false); setSnapshot(null);
+    setBusy(true);
     try {
-      const result = await readOverview(api,controller.signal,profile);
+      const result = await readOverview(api, controller.signal, profile);
       if (current.current === controller) setSnapshot(result);
-    } catch {
-      if (current.current === controller) setStopped(true);
-    } finally {
-      if (current.current === controller) { current.current = null; setBusy(false); }
-    }
-  }, [api,profile]);
+    } catch { /* cancelled when leaving the page */ }
+    finally { if (current.current === controller) { current.current = null; setBusy(false); } }
+  }, [api, profile]);
   useEffect(() => {
     let disposed = false;
     // Defer the initial read so a StrictMode setup/cleanup does not start a duplicate request.
     Promise.resolve().then(() => { if (!disposed) void load(); });
     return () => { disposed = true; const pending = current.current; current.current = null; pending?.abort(); };
   }, [load]);
-  const can = (page: Destination) => permitsPage(profile,page);
-  const failed = snapshot ? [snapshot.documents,snapshot.conversations,snapshot.artifacts,snapshot.workflows,snapshot.jobs,snapshot.provider].filter(v => v === null).length : 0;
-  const ready = snapshot?.documents?.matched;
-  const active = snapshot?.workflows?.matched;
-  const jobs = snapshot?.jobs?.matched;
-  return <section className="rag-overview" aria-labelledby="overview-title">
-    <div className="rag-overview-heading">
-      <div><p className="rag-overview-eyebrow">WORKSPACE / OVERVIEW</p><h2 id="overview-title">Your workspace</h2><p>Manage your knowledge, AI conversations, artifacts and automated workflows.</p></div>
-      <div className="rag-overview-controls">
-        <button type="button" onClick={() => void load()} disabled={busy}>{busy ? 'Loading snapshot…' : snapshot ? 'Refresh overview' : 'Load overview'}</button>
-        {busy && <button type="button" className="rag-overview-link" onClick={() => current.current?.abort()}>Stop loading</button>}
-      </div>
+  const can = (page: Page) => permitsPage(profile, page);
+  const ready = docs.filter(doc => doc.status === 'ready').length;
+  const failed = docs.filter(doc => doc.status === 'failed').length;
+  const rows = ([
+    ['documents', 'Documents', snapshot?.documents, failed ? `${failed} ${ragText('failed to index')}` : ''],
+    ['chat', 'Conversations', snapshot?.conversations, ''],
+    ['create', 'Artifacts', snapshot?.artifacts, snapshot?.jobs?.matched ? `${snapshot.jobs.matched} ${ragText('being generated')}` : ''],
+    ['workflows', 'Workflow runs', snapshot?.workflows, snapshot?.workflows?.matched ? `${snapshot.workflows.matched} ${ragText('active')}` : ''],
+  ] as [Page, string, Metric | null | undefined, string][]).filter(([page]) => can(page));
+  const submit = () => { if (draft.trim().length > 1 && !answering) onAsk(draft.trim()); };
+
+  return <section className="home" aria-labelledby="home-title">
+    {can('chat') && <form className="home-ask" onSubmit={event => { event.preventDefault(); submit(); }}>
+      <h2 id="home-title"><label htmlFor="home-question">{ragText('Ask your library')}</label></h2>
+      <div className="home-question"><textarea id="home-question" rows={2} maxLength={1500} value={draft} placeholder={ragText('What do your documents say about…')}
+        onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submit(); } }}/>
+      <button className="primary" disabled={answering || draft.trim().length < 2}>{ragText('Ask')}</button></div>
+      <p>{ready ? <>{ready} {ragText('documents ready to search.')} {ragText('Answers mark the passages they used, like')} <mark>[1]</mark></> : ragText('No documents are ready yet. Upload one to get answers with sources.')}
+        {can('documents') && <> <button type="button" className="link" onClick={() => navigate('documents')}>{ready ? ragText('Add documents') : ragText('Upload a document')}</button></>}</p>
+    </form>}
+    {!can('chat') && <h2 id="home-title">{ragText('Your workspace')}</h2>}
+    <div className="home-columns">
+      {can('chat') && <div><h3>{ragText('Recent conversations')}</h3>
+        {conversations.length ? <ul className="home-list">{conversations.slice(0, 6).map(chat => <li key={chat.id}><button type="button" onClick={() => onOpenChat(chat.id)}><span>{chat.title}</span><time dateTime={chat.updated_at}>{ragUpdatedAt(chat.updated_at)}</time></button></li>)}</ul>
+          : <p className="muted">{ragText('Conversations you start will be listed here.')}</p>}</div>}
+      <div><h3>{ragText('In this workspace')}</h3>
+        <ul className="home-list">{rows.map(([page, label, value, detail]) => <li key={page}><button type="button" onClick={() => navigate(page)}><span>{ragText(label)}{detail && <small data-alert={page === 'documents'}>{detail}</small>}</span><strong>{value?.count ?? (busy ? '…' : ragText('Unavailable'))}</strong></button></li>)}
+          <li><button type="button" onClick={() => navigate('models')}><span>{ragText('Default model')}</span><strong>{snapshot?.provider?.model ?? (busy ? '…' : ragText('Unavailable'))}</strong></button></li></ul>
+        <p className="home-updated" role="status">{busy ? ragText('Refreshing…') : snapshot && <>{ragText('Last updated:')} <time dateTime={snapshot.refreshedAt}>{ragUpdatedAt(snapshot.refreshedAt)}</time></>} <button type="button" className="link" disabled={busy} onClick={() => void load()}>{ragText('Refresh')}</button></p></div>
     </div>
-    <p className="rag-overview-status" role="status" aria-live="polite">{busy ? 'Reading account data through the authenticated API.' : stopped ? 'Snapshot stopped. Load overview to try again.' : snapshot ? `Snapshot: ${new Date(snapshot.refreshedAt).toLocaleString()}${failed ? ` · ${failed} sections unavailable` : ''}. Counts describe returned records, not necessarily account totals.` : 'Preparing your workspace statistics…'}</p>
-    <div className="rag-overview-stats">
-      {can('documents') && <Count title="Documents" value={snapshot?.documents ?? null} detail={typeof ready === 'number' ? `${ready} ready` : undefined} onOpen={() => navigate('documents')}/>}
-      {can('chat') && <Count title="Conversations" value={snapshot?.conversations ?? null} onOpen={() => navigate('chat')}/>}
-      {can('create') && <Count title="Artifacts" value={snapshot?.artifacts ?? null} onOpen={() => navigate('create')}/>}
-      {can('workflows') && <Count title="Workflow runs" value={snapshot?.workflows ?? null} detail={typeof active === 'number' ? `${active} active in returned runs` : undefined} onOpen={() => navigate('workflows')}/>}
-    </div>
-    <details open className="rag-overview-panel rag-activity-chart rag-overview-toggle">
-      <summary>Workspace activity</summary><p className="rag-overview-hint">Counts in the loaded collections, not necessarily account totals.</p>
-      {snapshot ? (() => {
-        const rows = [['Documents', snapshot.documents], ['Conversations', snapshot.conversations], ['Artifacts', snapshot.artifacts], ['Workflow runs', snapshot.workflows]] as const;
-        const max = Math.max(1, ...rows.map(([, value]) => value?.count ?? 0));
-        return rows.map(([label, value]) => <div className="rag-chart-row" key={label}><span>{label}</span>{value ? <progress aria-label={`${label}: ${value.count} returned records`} value={value.count} max={max}/> : <span className="muted">Unavailable</span>}<strong>{value?.count ?? '—'}</strong></div>);
-      })() : <p className="rag-overview-hint">Load overview to display activity.</p>}
-    </details>
-    <div className="rag-overview-columns">
-      <details className="rag-overview-panel rag-overview-toggle">
-        <summary>Knowledge &amp; activity</summary><p className="rag-overview-hint">Activity in the latest loaded records.</p>
-        <div className="rag-overview-line"><span>Ready documents</span><strong>{typeof ready === 'number' ? `${ready} / ${snapshot?.documents?.count}` : 'Unavailable'}</strong></div>
-        {typeof ready === 'number' && snapshot?.documents && snapshot.documents.count > 0 && <progress aria-label="Ready documents in returned collection" value={ready} max={snapshot.documents.count}/>}
-        <div className="rag-overview-line"><span>Queued / running generation jobs</span><strong>{jobs ?? 'Unavailable'}</strong></div>
-        <div className="rag-overview-line"><span>Returned generation job records</span><strong>{snapshot?.jobs?.count ?? 'Unavailable'}</strong></div>
-        <div className="rag-overview-line"><span>Active workflow runs returned</span><strong>{active ?? 'Unavailable'}</strong></div>
-        {can('diagnostics') && <button className="rag-overview-link" type="button" onClick={() => navigate('diagnostics')}>Open diagnostics →</button>}
-      </details>
-      <details className="rag-overview-panel rag-overview-toggle">
-        <summary>AI settings</summary>
-        <p className="rag-overview-hint">Configured model and provider.</p>
-        <div className="rag-overview-line"><span>Provider</span><strong>{snapshot?.provider?.provider ?? 'Unavailable'}</strong></div>
-        <div className="rag-overview-line"><span>Model</span><strong>{snapshot?.provider?.model ?? 'Unavailable'}</strong></div>
-        <div className="rag-overview-line"><span>Connectivity</span><strong>Not tested by overview</strong></div>
-        {can('observability') && <button className="rag-overview-link" type="button" onClick={() => navigate('observability')}>View system details →</button>}
-      </details>
-    </div>
-    <div className="rag-overview-columns">
-      <details className="rag-overview-panel rag-overview-actions rag-overview-toggle"><summary>Quick actions</summary><p className="rag-overview-hint">Open the existing workspace tools.</p>
-        {can('chat') && <button type="button" onClick={() => navigate('chat')}>AI Assistant <span>Ask questions and view conversations</span></button>}
-        {can('documents') && <button type="button" onClick={() => navigate('documents')}>Knowledge Library <span>Manage and index your documents</span></button>}
-        {can('create') && <button type="button" onClick={() => navigate('create')}>Create Studio <span>Generate and manage artifacts</span></button>}
-        {can('workflows') && <button type="button" onClick={() => navigate('workflows')}>Automation <span>Configure and run AI workflows</span></button>}
-        {can('retrieval') && <button type="button" onClick={() => navigate('retrieval')}>Retrieval Lab <span>Compare retrieval profiles</span></button>}
-      </details>
-      {permits(profile,'diagnostics.read') && <details className="rag-overview-readiness rag-technical-details"><summary>System readiness</summary><SystemReadinessPanel api={api}/></details>}
-    </div>
+    {permits(profile, 'diagnostics.read') && <details className="rag-technical-details"><summary>{ragText('System readiness')}</summary><SystemReadinessPanel api={api}/></details>}
   </section>;
 }

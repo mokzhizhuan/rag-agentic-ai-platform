@@ -10,6 +10,11 @@ from rest_framework.response import Response
 from ai_frameworks.langgraph_agent.advanced.owner_context import resolve_owner_context, OwnerAccessDenied
 from ai_frameworks.langgraph_agent.security import safe_text
 from .models import QualityDataset, QualityJob
+
+QUALITY_GLOBAL_LIMIT = 10
+QUALITY_OWNER_LIMIT = 2
+QUALITY_HISTORY_LIMIT = 100
+
 from .quality_contract import (ENGINES, SEMANTIC_METRICS, POLICY, SEMANTIC_PROFILE,
     cases, digest, key, engine_selection)
 from .quality_execution import ACTIVE, cancel, compatible, identities
@@ -94,7 +99,14 @@ def datasets(request,owner):
 @endpoint(['GET','POST'])
 def jobs(request,owner):
     if request.method == 'GET':
-        return Response({'jobs':[job_data(j) for j in QualityJob.objects.filter(owner_sub=owner,dataset__owner_sub=owner)
+        extra = {}
+        if request.query_params.get('capacity') == '1':
+            active = QualityJob.objects.filter(status__in=ACTIVE)
+            extra['capacity'] = {
+                'full': active.count() >= QUALITY_GLOBAL_LIMIT or active.filter(owner_sub=owner).count() >= QUALITY_OWNER_LIMIT,
+                'history_full': QualityJob.objects.filter(owner_sub=owner).count() >= QUALITY_HISTORY_LIMIT,
+            }
+        return Response({**extra, 'jobs':[job_data(j) for j in QualityJob.objects.filter(owner_sub=owner,dataset__owner_sub=owner)
             .select_related('dataset').order_by('-created_at')[:100]]})
     try:
         body=request.data
@@ -117,9 +129,9 @@ def jobs(request,owner):
                 return error('Idempotency conflict.',409)
             return Response(job_data(existing,True))
         active=QualityJob.objects.filter(status__in=ACTIVE)
-        if active.count() >= 10 or active.filter(owner_sub=owner).count() >= 2:
+        if active.count() >= QUALITY_GLOBAL_LIMIT or active.filter(owner_sub=owner).count() >= QUALITY_OWNER_LIMIT:
             return error('Evaluation queue full.',429)
-        if QualityJob.objects.filter(owner_sub=owner).count() >= 100:
+        if QualityJob.objects.filter(owner_sub=owner).count() >= QUALITY_HISTORY_LIMIT:
             return error('Evaluation history limit reached. Delete an unused finished job.',429)
         base=None
         if baseline_id is not None:

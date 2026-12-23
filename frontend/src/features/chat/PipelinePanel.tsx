@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 import type { Workspace } from '../../hooks/useWorkspace';
 export function PipelinePanel({ workspace }: {
     workspace: Workspace;
@@ -5,9 +6,9 @@ export function PipelinePanel({ workspace }: {
     const { engine, provider } = workspace;
 
     if (workspace.retrievalProfile !== 'standard') return <div className="ai-pipeline-panel">
-        <div className="ai-pipeline-title">{workspace.retrievalProfile === 'deep' ? 'Deep' : 'Advanced'} RAG · Shared retrieval</div>
-        <div className="ai-pipeline-flow"><span>JWT</span><b>→</b><span>Owner-filtered hybrid retrieval</span><b>→</b><span>Rerank / compress</span><b>→</b><span>{engine} generation</span><b>→</b><span>Buffered citation check</span></div>
-        <small className="ai-pipeline-note">Local Ollama only; lexical sufficiency and literal citation checks are not semantic verification.</small>
+        <div className="ai-pipeline-title">{workspace.retrievalProfile === 'deep' ? ragText('Deep') : ragText('Advanced')} {ragText("RAG · Shared retrieval")}</div>
+        <div className="ai-pipeline-flow"><span>JWT</span><b>→</b><span>{ragText("Owner-filtered hybrid retrieval")}</span><b>→</b><span>{ragText("Rerank / compress")}</span><b>→</b><span>{engine} {ragText("generation")}</span><b>→</b><span>{ragText("Buffered citation check")}</span></div>
+        <small className="ai-pipeline-note">{ragText("Local Ollama only; lexical sufficiency and literal citation checks are not semantic verification.")}</small>
     </div>;
 
     if (engine === 'langflow') return (
@@ -15,28 +16,28 @@ export function PipelinePanel({ workspace }: {
         <div className="ai-pipeline-panel">
 
             <div className="ai-pipeline-title">
-                Selected AI Pipeline &middot; Langflow
+                {ragText("Selected AI Pipeline · Langflow")}
             </div>
 
             <div className="ai-pipeline-grid">
 
                 <div>
-                    <small>Framework</small>
+                    <small>{ragText("Framework")}</small>
                     <strong>Langflow</strong>
                 </div>
 
                 <div>
-                    <small>Generation provider</small>
+                    <small>{ragText("Generation provider")}</small>
                     <strong>Ollama</strong>
                 </div>
 
                 <div>
-                    <small>Knowledge retriever</small>
+                    <small>{ragText("Knowledge retriever")}</small>
                     <strong>Django ORM</strong>
                 </div>
 
                 <div>
-                    <small>Vector database</small>
+                    <small>{ragText("Vector database")}</small>
                     <strong>PostgreSQL + pgvector</strong>
                 </div>
 
@@ -44,36 +45,33 @@ export function PipelinePanel({ workspace }: {
 
             <div className="ai-pipeline-flow">
 
-                <span>Query</span>
+                <span>{ragText("Query")}</span>
                 <b>&rarr;</b>
 
-                <span>JWT Authentication</span>
+                <span>{ragText("JWT Authentication")}</span>
                 <b>&rarr;</b>
 
-                <span>Embedding</span>
+                <span>{ragText("Embedding")}</span>
                 <b>&rarr;</b>
 
-                <span>Owner-filtered Retrieval</span>
+                <span>{ragText("Owner-filtered Retrieval")}</span>
                 <b>&rarr;</b>
 
-                <span>Secure Context</span>
+                <span>{ragText("Secure Context")}</span>
                 <b>&rarr;</b>
 
-                <span>Langflow Workflow</span>
+                <span>{ragText("Langflow Workflow")}</span>
                 <b>&rarr;</b>
 
-                <span>Ollama Generation</span>
+                <span>{ragText("Ollama Generation")}</span>
                 <b>&rarr;</b>
 
-                <span>Citation Validation</span>
+                <span>{ragText("Citation Validation")}</span>
 
             </div>
 
             <small className="ai-pipeline-note">
-                Django authenticates the user and retrieves
-                authorized passages. Langflow orchestrates
-                local AI generation. Generation is skipped
-                when no usable evidence is available.
+                {ragText("Django authenticates the user and retrieves authorized passages. Langflow orchestrates local AI generation. Generation is skipped when no usable evidence is available.")}
             </small>
 
         </div>
@@ -83,28 +81,28 @@ export function PipelinePanel({ workspace }: {
         <div className="ai-pipeline-panel">
 
             <div className="ai-pipeline-title">
-                Selected AI Pipeline &middot; LlamaIndex
+                {ragText("Selected AI Pipeline · LlamaIndex")}
             </div>
 
             <div className="ai-pipeline-grid">
 
                 <div>
-                    <small>Framework</small>
+                    <small>{ragText("Framework")}</small>
                     <strong>LlamaIndex Core</strong>
                 </div>
 
                 <div>
-                    <small>Generation provider</small>
+                    <small>{ragText("Generation provider")}</small>
                     <strong>Ollama</strong>
                 </div>
 
                 <div>
-                    <small>Knowledge retriever</small>
+                    <small>{ragText("Knowledge retriever")}</small>
                     <strong>LlamaIndex BaseRetriever</strong>
                 </div>
 
                 <div>
-                    <small>Vector database</small>
+                    <small>{ragText("Vector database")}</small>
                     <strong>PostgreSQL + pgvector</strong>
                 </div>
 
@@ -112,13 +110,13 @@ export function PipelinePanel({ workspace }: {
 
             <div className="ai-pipeline-flow">
 
-                <span>Query</span>
+                <span>{ragText("Query")}</span>
                 <b>&rarr;</b>
 
-                <span>Embedding</span>
+                <span>{ragText("Embedding")}</span>
                 <b>&rarr;</b>
 
-                <span>Retrieval</span>
+                <span>{ragText("Retrieval")}</span>
                 <b>&rarr;</b>
 
                 <span>TextNode</span>
@@ -127,18 +125,15 @@ export function PipelinePanel({ workspace }: {
                 <span>ChatMessage</span>
                 <b>&rarr;</b>
 
-                <span>Ollama Generation</span>
+                <span>{ragText("Ollama Generation")}</span>
                 <b>&rarr;</b>
 
-                <span>Stream</span>
+                <span>{ragText("Stream")}</span>
 
             </div>
 
             <small className="ai-pipeline-note">
-                Owner-filtered retrieval using LlamaIndex
-                BaseRetriever and NodeWithScore.
-                Retrieval is used when the selected mode
-                and request require it.
+                {ragText("Owner-filtered retrieval using LlamaIndex BaseRetriever and NodeWithScore. Retrieval is used when the selected mode and request require it.")}
             </small>
 
         </div>
@@ -146,36 +141,36 @@ export function PipelinePanel({ workspace }: {
 
     if (engine === 'langgraph') return (
         <div className="ai-pipeline-panel">
-            <div className="ai-pipeline-title">Selected AI Pipeline · LangGraph</div>
+            <div className="ai-pipeline-title">{ragText("Selected AI Pipeline · LangGraph")}</div>
             <div className="ai-pipeline-grid">
-                <div><small>Framework</small><strong>LangGraph StateGraph</strong></div>
-                <div><small>Generation provider</small><strong>{provider === 'ollama' ? 'Ollama' : 'OpenAI'}</strong></div>
-                <div><small>Knowledge retriever</small><strong>LangChain BaseRetriever</strong></div>
-                <div><small>Vector database</small><strong>PostgreSQL + pgvector</strong></div>
+                <div><small>{ragText("Framework")}</small><strong>{ragText("LangGraph StateGraph")}</strong></div>
+                <div><small>{ragText("Generation provider")}</small><strong>{provider === 'ollama' ? 'Ollama' : 'OpenAI'}</strong></div>
+                <div><small>{ragText("Knowledge retriever")}</small><strong>{ragText("LangChain BaseRetriever")}</strong></div>
+                <div><small>{ragText("Vector database")}</small><strong>PostgreSQL + pgvector</strong></div>
             </div>
-            <div className="ai-pipeline-flow"><span>Initialize</span><b>→</b><span>Router</span><b>→</b><span>Selected tool</span><b>→</b><span>Finalize</span></div>
-            <small className="ai-pipeline-note">Rule-based routing; only the selected branch runs.</small>
+            <div className="ai-pipeline-flow"><span>{ragText("Initialize")}</span><b>→</b><span>{ragText("Router")}</span><b>→</b><span>{ragText("Selected tool")}</span><b>→</b><span>{ragText("Finalize")}</span></div>
+            <small className="ai-pipeline-note">{ragText("Rule-based routing; only the selected branch runs.")}</small>
         </div>
     );
     return (<div className="ai-pipeline-panel">
 
           <div className="ai-pipeline-title">
-            Selected AI Pipeline
+            {ragText("Selected AI Pipeline")}
           </div>
 
           <div className="ai-pipeline-grid">
 
             <div>
-              <small>Framework</small>
+              <small>{ragText("Framework")}</small>
               <strong>
                 {engine === 'langchain'
             ? 'LangChain'
-            : 'Custom Python'}
+            : engine === 'haystack' ? ragText("Haystack") : ragText('Custom Python')}
               </strong>
             </div>
 
             <div>
-              <small>Generation provider</small>
+              <small>{ragText("Generation provider")}</small>
               <strong>
                 {provider === 'ollama'
             ? 'Ollama'
@@ -184,16 +179,16 @@ export function PipelinePanel({ workspace }: {
             </div>
 
             <div>
-              <small>Knowledge retriever</small>
+              <small>{ragText("Knowledge retriever")}</small>
               <strong>
                 {engine === 'langchain'
-            ? 'LangChain BaseRetriever'
+            ? ragText("LangChain BaseRetriever")
             : 'Django ORM'}
               </strong>
             </div>
 
             <div>
-              <small>Vector database</small>
+              <small>{ragText("Vector database")}</small>
               <strong>PostgreSQL + pgvector</strong>
             </div>
 
@@ -202,27 +197,27 @@ export function PipelinePanel({ workspace }: {
           
           <div className="ai-pipeline-flow">
 
-            <span>Query</span>
+            <span>{ragText("Query")}</span>
             <b>→</b>
 
-            <span>Embedding</span>
+            <span>{ragText("Embedding")}</span>
             <b>→</b>
 
-            <span>Retrieval</span>
+            <span>{ragText("Retrieval")}</span>
             <b>→</b>
 
             <span>
               {engine === 'langchain'
                 ? 'ChatPromptTemplate'
-                : 'Context'}
+                : ragText("Context")}
             </span>
 
             <b>→</b>
 
             <span>
               {engine === 'langchain'
-                ? 'LCEL Generation'
-                : 'Custom Generation'}
+                ? ragText("LCEL Generation")
+                : ragText("Custom Generation")}
             </span>
 
             {engine === 'langchain' && (
@@ -236,8 +231,7 @@ export function PipelinePanel({ workspace }: {
 
 
           <small className="ai-pipeline-note">
-            Retrieval is used when the selected mode
-            and request require it.
+            {ragText("Retrieval is used when the selected mode and request require it.")}
           </small>
 
         </div>);

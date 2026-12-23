@@ -1,0 +1,61 @@
+.authenticator-screen {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.authenticator-card {
+  width: min(100%, 480px);
+  padding: clamp(24px, 6vw, 40px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.authenticator-card h1 {
+  margin: 0 0 12px;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  line-height: 1.2;
+}
+
+.authenticator-card p {
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+.authenticator-card .authenticator-brand {
+  margin: 0 0 18px;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.authenticator-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.authenticator-actions button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+}
+
+.authenticator-actions .authenticator-skip {
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+}
+
+.authenticator-actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

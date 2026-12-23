@@ -1,83 +1,90 @@
 /* Phase 16.9K.3 — shared workspace contrast. Imported after legacy CSS. */
-main.rag-shell {
-  --rag-bg:#0b0f19; --rag-surface:#111827; --rag-panel:#172334;
-  --rag-panel-high:#263347; --rag-text:#f8fafc; --rag-muted:#b7c7de;
-  --rag-border:#334155; color-scheme:dark;
-}
 /* Match the legacy high-specificity light-page rules, including mobile. */
 main.rag-shell > .chat-layout,
 main.rag-shell > section:is(.knowledge-studio,.artifact-studio,.diagnostics-studio,.benchmark-studio,.retrieval-lab,.obs-page,.evaluation-page,.workflow-studio,.ix-workspace) {
-  background:var(--rag-bg) !important; color:var(--rag-text) !important;
-  border-color:var(--rag-border);
+  background:var(--canvas) !important; color:var(--ink) !important;
+  border-color:var(--line);
 }
 main.rag-shell > section:is(.knowledge-studio,.artifact-studio,.diagnostics-studio,.benchmark-studio,.retrieval-lab,.obs-page,.evaluation-page,.workflow-studio,.ix-workspace) > h2 {
-  color:var(--rag-text) !important;
+  color:var(--ink) !important;
 }
 main.rag-shell > section:is(.knowledge-studio,.artifact-studio,.diagnostics-studio,.benchmark-studio,.retrieval-lab,.obs-page,.evaluation-page,.workflow-studio,.ix-workspace) > p.muted,
-main.rag-shell .diagnostics-intro {color:var(--rag-muted) !important;}
-main.rag-shell > nav.tabs::before {color:var(--rag-muted);}
-main.rag-shell > p.muted {color:var(--rag-muted);}
+main.rag-shell .diagnostics-intro {color:var(--ink-2) !important;}
 main.rag-shell :is(.diagnostics-card,.diagnostics-stat,.diagnostics-note) {
-  background:var(--rag-panel) !important; color:var(--rag-text) !important; border-color:var(--rag-border) !important;
+  background:var(--raised) !important; color:var(--ink) !important; border-color:var(--line) !important;
 }
-main.rag-shell > section:is(.knowledge-studio,.artifact-studio) > article {background:var(--rag-panel);border-color:var(--rag-border);}
+main.rag-shell > section:is(.knowledge-studio,.artifact-studio) > article {background:var(--raised);border-color:var(--line);}
 /* Inputs: style foreground and background together; preserve native control types. */
 main.rag-shell :is(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]),textarea,select) {
-  background:#0b1220 !important; color:#f8fafc !important; caret-color:#f8fafc;
-  -webkit-text-fill-color:#f8fafc; border-color:#64748b !important;
-  color-scheme:dark;
+  background:var(--sunken) !important; color:var(--ink) !important; caret-color:var(--ink);
+  -webkit-text-fill-color:var(--ink); border-color:var(--line-strong) !important;
 }
-main.rag-shell :is(input,textarea)::placeholder {color:#94a3b8 !important;-webkit-text-fill-color:#94a3b8;opacity:1;}
-main.rag-shell select option {background:#0b1220;color:#f8fafc;}
+main.rag-shell :is(input,textarea)::placeholder {color:var(--ink-2) !important;-webkit-text-fill-color:var(--ink-2);opacity:1;}
+main.rag-shell select option {background:var(--sunken);color:var(--ink);}
 main.rag-shell :is(input,textarea,select,button):disabled {opacity:1;cursor:not-allowed;}
-main.rag-shell :is(input,textarea,select):disabled {color:#b7c7de !important;-webkit-text-fill-color:#b7c7de;background:#263347 !important;}
-main.rag-shell button:disabled {filter:saturate(.35);outline:1px dashed #94a3b8;outline-offset:-2px;}
-main.rag-shell :is(input,textarea,select,button):focus-visible {outline:2px solid #a5b4fc;outline-offset:2px;}
-main.rag-shell input[type=file]::file-selector-button {background:#293957;color:#f8fafc;border:1px solid #64748b;}
+main.rag-shell :is(input,textarea,select):disabled {color:var(--ink-2) !important;-webkit-text-fill-color:var(--ink-2);background:var(--raised-2) !important;}
+main.rag-shell button:disabled {filter:saturate(.35);outline:1px dashed var(--accent);outline-offset:-2px;}
+main.rag-shell :is(input,textarea,select,button):focus-visible {outline:2px solid var(--accent);outline-offset:2px;}
+main.rag-shell input[type=file]::file-selector-button {background:var(--selected);color:var(--ink);border:1px solid var(--line-strong);}
 /* Output and code previews: avoid inheriting light-theme pre backgrounds. */
 main.rag-shell :is(pre,.message details,.message .source) {
-  background:#0b1220 !important;color:#f1f5f9 !important;border-color:#334155;
+  background:var(--sunken) !important;color:var(--ink) !important;border-color:var(--line);
   overflow-wrap:anywhere;
 }
 main.rag-shell pre code {color:inherit;background:transparent;}
 main.rag-shell .message :is(p,summary,strong),
-main.rag-shell .chat-panel .chat-empty {color:#f1f5f9;}
-main.rag-shell .message .message-label {color:#67e8f9;}
-main.rag-shell .message .message-label small,main.rag-shell .source small {color:#b7c7de;}
-main.rag-shell :is(.benchmark-engine-note,.agent-node-indicator) {color:#b7c7de;}
-main.rag-shell .agent-workflow-node.completed .agent-node-indicator {color:#86efac;}
-main.rag-shell :is(.error,[role=alert]) {color:#fca5a5;}
-main.rag-shell .notice {color:#86efac;}
+main.rag-shell .chat-panel .chat-empty {color:var(--ink);}
+main.rag-shell .message .message-label {color:var(--accent-ink);}
+main.rag-shell .message .message-label small,main.rag-shell .source small {color:var(--ink-2);}
+main.rag-shell :is(.benchmark-engine-note,.agent-node-indicator) {color:var(--ink-2);}
+main.rag-shell .agent-workflow-node.completed .agent-node-indicator {color:var(--ok-ink);}
+main.rag-shell :is(.error,[role=alert]) {color:var(--bad-ink);}
+main.rag-shell .notice {color:var(--ok-ink);}
 /* Avoid global descendant color resets: semantic status, chart colors and SVGs stay intact. */
 
-/* Phase 16.11N: measured artifact progress, scoped to job cards. */
-main.rag-shell .generation-job-progress {background:#172334;color:#f8fafc;border-color:#475569 !important;}
-main.rag-shell .generation-job-progress .generation-job-bar {display:block;width:100%;height:16px;margin:10px 0 6px;accent-color:#34d399;}
-main.rag-shell .generation-job-progress .generation-job-percent {font-size:14px;font-weight:650;color:#e2e8f0;font-variant-numeric:tabular-nums;}
+/* Create Studio generation status. */
+main.rag-shell .rag-generation-jobs > section {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 18px);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+main.rag-shell .rag-generation-jobs > section > strong {
+  display: block;
+  margin-bottom: 10px;
+}
+main.rag-shell .generation-job-progress > button {
+  margin-top: 8px;
+}
+main.rag-shell .generation-job-progress {background:var(--raised);color:var(--ink);border-color:var(--line) !important;}
+main.rag-shell .generation-job-progress .generation-job-bar {display:block;width:100%;height:16px;margin:10px 0 6px;accent-color:var(--accent);}
+main.rag-shell .generation-job-progress .generation-job-percent {font-size:14px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;}
 
 /* Phase 16.11R: scoped naming controls and contrast. No polling changes. */
 main.rag-shell > section.artifact-studio > article,
 main.rag-shell > section.artifact-studio article .doc {
-  color:var(--rag-text); background:var(--rag-panel); border-color:var(--rag-border);
+  color:var(--ink); background:var(--raised); border-color:var(--line);
 }
 main.rag-shell > section.artifact-studio article :is(h3,.artifact-file-title,.generation-job-title),
 main.rag-shell > section.ix-workspace :is(.ix-heading h2,.ix-panel h3,.ix-panel h4),
 main.rag-shell > section.workflow-studio article h3 {
-  color:var(--rag-text) !important; overflow-wrap:anywhere;
+  color:var(--ink) !important; overflow-wrap:anywhere;
 }
 main.rag-shell > section.artifact-studio article .artifact-name-field,
 main.rag-shell > section.artifact-studio article .artifact-rename-form {
   display:grid; gap:7px; min-width:0; margin:12px 0;
 }
 main.rag-shell > section.artifact-studio article :is(.artifact-name-field,.artifact-rename-form) label {
-  font-weight:650; color:var(--rag-text);
+  font-weight:650; color:var(--ink);
 }
 main.rag-shell > section.artifact-studio article :is(.artifact-name-field,.artifact-rename-form) input {
-  width:100%; min-width:0; max-width:560px; padding:10px 12px; border:1px solid var(--rag-border); border-radius:8px;
+  width:100%; min-width:0; max-width:560px; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
 }
 main.rag-shell > section.artifact-studio article :is(.artifact-name-field,.artifact-rename-form) small,
-main.rag-shell .generation-job-stage { color:var(--rag-muted) !important; line-height:1.45; font-size:13px; }
+main.rag-shell .generation-job-stage { color:var(--ink-2) !important; line-height:1.45; font-size:13px; }
 main.rag-shell .generation-job-title { min-width:0; flex:1 1 200px; }
 main.rag-shell .generation-job-stage { margin-top:5px; overflow-wrap:anywhere; }
-main.rag-shell > section.ix-workspace .ix-table td { color:var(--rag-text); }
+main.rag-shell > section.ix-workspace .ix-table td { color:var(--ink); }
 main.rag-shell > section.ix-workspace .ix-table td:nth-child(2) { overflow-wrap:anywhere; }

@@ -3,10 +3,13 @@ import re
 from .models import ConversationSummary, UserMemory, MemoryPreference
 
 
-def conversation_context(conversation):
+def conversation_context(conversation, *, before_message_id=None):
     if conversation is None:
         return [], ''
-    recent = list(conversation.messages.order_by('-id')[:8])[::-1]
+    messages = conversation.messages.order_by('-id')
+    if before_message_id is not None:
+        return list(messages.filter(pk__lt=before_message_id)[:8])[::-1], ''
+    recent = list(messages[:8])[::-1]
     older_summary = ConversationSummary.objects.filter(conversation=conversation).first()
     summary = older_summary.content if older_summary else ''
     return recent, summary

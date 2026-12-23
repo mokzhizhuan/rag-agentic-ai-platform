@@ -7,6 +7,7 @@ import type Keycloak from 'keycloak-js';
 import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
 import { safeApiError } from '../services/requestPolling';
+import { freshToken, sendRequest } from '../services/connection';
 import { readChatStream } from '../services/chatStream';
 import { validateChatAttachments } from '../services/chatAttachmentValidation';
 export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keycloak, refresh: ReturnType<typeof useWorkspaceRefresh>['refresh']) {
@@ -41,6 +42,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
     } = state;
     const activeRequest = useRef<AbortController | null>(null);
     const [canStopChat, setCanStopChat] = useState(false);
+    const [chatRequestError, setChatRequestError] = useState('');
     const stoppable = useRef(false);
     useEffect(() => () => {
         const controller = activeRequest.current;
@@ -58,6 +60,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
     async function selectConversation(id: number) {
         if (busy)
             return;
+        setChatRequestError('');
         setError('');
         setActiveId(id);
         setMessages([]);
@@ -76,25 +79,33 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             setError(String(e));
         }
     }
-    async function send() {
+    function send() {
+        return sendMessage();
+    }
 
-        if (activeRequest.current || busy) return;
+    function editChatMessage(text: string, messageId?: number) {
+        return sendMessage({ text, messageId });
+    }
+
+    async function sendMessage(edit?: { text: string; messageId?: number }): Promise<boolean> {
+        if (activeRequest.current || busy) return false;
+        if (edit && (engine === 'langflow' ? edit.messageId !== undefined : activeId === null || edit.messageId === undefined))
+            return false;
+        setChatRequestError('');
         const selectionError = chatSelectionError(engine, mode, chatFiles.length) || retrievalProfileError(retrievalProfile, engine, mode, provider, chatFiles.length);
-        if (selectionError) { setError(selectionError); return; }
+        if (selectionError) { setChatRequestError(selectionError); return false; }
         if (engine === 'langflow') {
-
-            await sendLangflow();
-
-            return;
+            return sendLangflow(edit?.text);
         }
-        if (busy || (question.trim().length < 2 && !chatFiles.length))
-            return;
-        const text = question.trim() || 'Please analyze the selected file(s).';
+        const draft = (edit?.text ?? question).trim();
+        if (draft.length < 2 && (edit || !chatFiles.length))
+            return false;
+        const text = draft || 'Please analyze the selected file(s).';
         const requestFiles = [...chatFiles];
         const attachmentError = validateChatAttachments(requestFiles);
         if (attachmentError) {
-            setError(attachmentError);
-            return;
+            setChatRequestError(attachmentError);
+            return false;
         }
         const controller = new AbortController();
         activeRequest.current = controller;
@@ -110,11 +121,10 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setStreamStatus('Connecting...');
         setToolStatus('');
         setGraphExecution({ route: null, nodes: [], error: '' });
-        setQuestion('');
+        if (!edit) setQuestion('');
         let completed = false;
         try {
-            try { await keycloak.updateToken(30); } catch { throw new Error(safeApiError(401)); }
-            if (!keycloak.token) throw new Error(safeApiError(401));
+            const token = await freshToken(keycloak);
             controller.signal.throwIfAborted();
             const form = new FormData();
             const effectiveProvider =
@@ -129,9 +139,11 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             if (retrievalProfile !== 'standard') form.append('retrieval_profile', retrievalProfile);
             if (activeId !== null)
                 form.append('conversation_id', String(activeId));
+            if (edit?.messageId !== undefined)
+                form.append('edit_message_id', String(edit.messageId));
             requestFiles.forEach(f => form.append('files', f));
-            const response = await fetch(API + '/api/chat/ask-stream/', {
-                method: 'POST', headers: { 'Accept': 'text/event-stream', 'Authorization': `Bearer ${keycloak.token}` },
+            const response = await sendRequest(API + '/api/chat/ask-stream/', {
+                method: 'POST', headers: { 'Accept': 'text/event-stream', 'Authorization': `Bearer ${token}` },
                 body: form, signal: controller.signal, redirect: 'error', cache: 'no-store'
             });
             if (!response.ok) {
@@ -171,11 +183,21 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                         setMemoryFeedback(`${saved.length} new memor${saved.length === 1 ? 'y' : 'ies'} saved automatically.`);
                     }
                 }
-                if (event === 'error')
-                    throw new Error(payload.detail || 'Chat streaming failed');
                 if (event === 'done') {
-                    setActiveId(payload.conversation.id);
-                    setMessages(v => [...v, payload.user_message, payload.assistant_message]);
+                    const { user_message: userMessage, assistant_message: assistantMessage } = payload;
+                    if (edit) {
+                        setMessages(previous => {
+                            const hasReply = previous.some(message => message.id === assistantMessage.id);
+                            return previous.flatMap(message => {
+                                if (message.id === userMessage.id)
+                                    return hasReply ? [userMessage] : [userMessage, assistantMessage];
+                                return [message.id === assistantMessage.id ? assistantMessage : message];
+                            });
+                        });
+                    } else {
+                        setActiveId(payload.conversation.id);
+                        setMessages(v => [...v, userMessage, assistantMessage]);
+                    }
                     setStreamText('');
                     setStreamSources([]);
                     setPendingQuestion('');
@@ -183,64 +205,65 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                     setChatFiles([]);
                     completed = true;
                     stoppable.current = false;
-        setCanStopChat(false);
+                    setCanStopChat(false);
                 }
             }, controller.signal);
             if (activeRequest.current === controller) await refresh();
         }
         catch (e) {
-            if (activeRequest.current !== controller) return;
-            if (!completed) setQuestion(text);
+            if (activeRequest.current !== controller) return false;
+            if (!completed && !edit) setQuestion(text);
             if (controller.signal.aborted && !completed) {
                 setNotice('Response stopped in browser. Server may still finish; check history before retrying.');
                 setGraphExecution({ route: null, nodes: [], error: '' });
             } else {
-                setError(String(e));
+                setChatRequestError(e instanceof Error ? e.message : String(e));
                 if (!completed && engine === 'langgraph') setGraphExecution(v => ({ ...v, error: String(e) }));
             }
         }
         finally {
             if (activeRequest.current === controller) {
-            activeRequest.current = null;
-            stoppable.current = false;
-        setCanStopChat(false);
-            setBusy(false);
-            setStreamStatus('');
-            setToolStatus('');
-            if (!completed) {
-                setStreamText('');
-                setStreamSources([]);
-                setPendingQuestion('');
-            }
+                activeRequest.current = null;
+                stoppable.current = false;
+                setCanStopChat(false);
+                setBusy(false);
+                setStreamStatus('');
+                setToolStatus('');
+                if (!completed) {
+                    setStreamText('');
+                    setStreamSources([]);
+                    setPendingQuestion('');
+                }
             }
         }
+        return completed;
     }
 
-    async function sendLangflow() {
+    async function sendLangflow(revisedText?: string): Promise<boolean> {
 
         if (busy || activeRequest.current) {
-            return;
+            return false;
         }
 
-        const text = question.trim();
+        const text = (revisedText ?? question).trim();
         const length = Array.from(text).length;
 
         if (length < 2 || length > 1000) {
 
-            setError(
+            setChatRequestError(
                 'Question must contain 2-1000 characters.'
             );
 
-            return;
+            return false;
         }
 
         if (chatFiles.length > 0) {
 
-            setError(
+            setChatRequestError(
                 'Langflow supports indexed Knowledge Base documents only.'
             );
 
-            return;
+            return false;
         }
 
         const controller = new AbortController();
@@ -252,7 +275,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setNotice('');
         setMemoryFeedback('');
 
-        setLangflowResult(null);
+        if (revisedText === undefined) setLangflowResult(null);
 
         setPendingQuestion(text);
         setStreamText('');
@@ -269,7 +292,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             error: '',
         });
 
-        setQuestion('');
+        if (revisedText === undefined) setQuestion('');
 
         try {
 
@@ -280,22 +303,24 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             );
 
             controller.signal.throwIfAborted();
-            if (activeRequest.current !== controller) return;
+            if (activeRequest.current !== controller) return false;
             stoppable.current = false;
             setCanStopChat(false);
             setLangflowResult({
                 question: text,
                 response: result,
             });
+            return true;
 
         } catch (e) {
-            if (activeRequest.current !== controller) return;
-            setQuestion(text);
+            if (activeRequest.current !== controller) return false;
+            if (revisedText === undefined) setQuestion(text);
             if (controller.signal.aborted) {
                 setNotice('Langflow response stopped in browser. Server may still be running; avoid immediately retrying.');
             } else {
-                setError(e instanceof Error ? e.message : String(e));
+                setChatRequestError(e instanceof Error ? e.message : String(e));
             }
+            return false;
         } finally {
             if (activeRequest.current === controller) {
                 activeRequest.current = null;
@@ -367,5 +392,5 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
     async function resetGraphCheckpoints(id: number) {
         await api(`/api/chat/conversations/${id}/checkpoints/`, { method: 'DELETE' });
     }
-    return { canStopChat, stopChat, selectConversation, send, removeChat, changeMemoryMode, saveMemory, deleteMemory, fetchGraphCheckpoints, resetGraphCheckpoints };
+    return { canStopChat, stopChat, selectConversation, send, editChatMessage, chatRequestError, removeChat, changeMemoryMode, saveMemory, deleteMemory, fetchGraphCheckpoints, resetGraphCheckpoints };
 }

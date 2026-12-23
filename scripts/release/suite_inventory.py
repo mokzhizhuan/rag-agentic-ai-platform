@@ -9,8 +9,37 @@ PHASE16_BRANCH = 'phase16-unified-ai-platform'
 PRIVATE_MODULE = 'ai_frameworks.evaluation.import_evaluation_v2_test'
 WORKSPACE_CONTRACT_TESTS = ['workspace-contracts', '/tmp/workspace-contracts', ['workspace-contracts.test.cjs']]
 REQUEST_POLLING_TESTS = ['request-polling', '/tmp/request-polling-contracts', ['request-polling.test.cjs']]
+CONNECTION_TESTS = ['connection', '/tmp/connection-contracts', ['connection.test.cjs']]
 WORKFLOW_CONTRACT_TESTS = ['workflow-contracts', '/tmp/workflow-contracts', ['workflow-contracts.test.cjs']]
 FIXTURE = '/tmp/phase10-9-7E-8I-integrated-bundle-v2.json'
+
+# RAG workspace batches 1-12, plus the shared retrieval security checks.
+ADVANCED_AI_TESTS = [
+    'knowledge.ai_observability_integration_test',
+    'knowledge.ai_search_api_test',
+    'knowledge.governance_integration_test',
+    'knowledge.graph_store_integration_test',
+    'knowledge.ml_search_integration_test',
+    'knowledge.model_router_integration_test',
+    'knowledge.production_benchmark_integration_test',
+    'knowledge.retrieval_security_test',
+    'knowledge.test_adaptive_agent',
+    'knowledge.test_advanced_search',
+    'knowledge.test_benchmark_cases',
+    'knowledge.test_embedding_upgrade',
+    'knowledge.test_entity_extraction',
+    'knowledge.test_evaluation_dashboard',
+    'knowledge.test_evaluation_stats',
+    'knowledge.test_evidence_graph',
+    'knowledge.test_governance',
+    'knowledge.test_lab_service',
+    'knowledge.test_ml_retrieval',
+    'knowledge.test_model_router',
+    'knowledge.test_passage_diversity',
+    'knowledge.test_research_agent',
+    'knowledge.test_workflow_gateway',
+    'knowledge.transfer_bounds_test',
+]
 
 
 def load(public=False, phase15=False, phase16=False):
@@ -31,7 +60,8 @@ def load(public=False, phase15=False, phase16=False):
     if phase16:
         plan['django']['phase16-capabilities'] = [
             'ai_frameworks.capabilities_test',
-            'core.capability_api_test']
+            'core.capability_api_test',
+            'core.provider_catalog_test']
     if phase16:
         plan['django']['phase16-unified-execution'] = [
             'ai_frameworks.unified_execution_test',
@@ -59,6 +89,7 @@ def load(public=False, phase15=False, phase16=False):
     if phase16:
         plan['django']['phase16-cross-surface'] = ['core.cross_surface_integration_test']
         plan['django']['phase16-document-completion'] = ['artifacts.document_completion_test']
+        plan['django']['phase16-advanced-ai'] = list(ADVANCED_AI_TESTS)
     if phase16:
-        plan['frontend_groups'].extend([WORKSPACE_CONTRACT_TESTS, REQUEST_POLLING_TESTS, WORKFLOW_CONTRACT_TESTS])
+        plan['frontend_groups'].extend([WORKSPACE_CONTRACT_TESTS, REQUEST_POLLING_TESTS, WORKFLOW_CONTRACT_TESTS, CONNECTION_TESTS])
     return plan

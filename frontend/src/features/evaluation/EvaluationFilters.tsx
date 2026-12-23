@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 
 import type {
     EvaluationResponse,
@@ -129,7 +130,7 @@ export function EvaluationFilters({
     return (
         <article className="evaluation-card">
 
-            <h3>Evaluation filters</h3>
+            <h3>{ragText("Evaluation filters")}</h3>
 
             <div className="evaluation-filter-grid">
 
@@ -137,7 +138,7 @@ export function EvaluationFilters({
 
                     <label key={key}>
 
-                        <span>{label}</span>
+                        <span>{ragText(label)}</span>
 
                         <select
                             value={filters[key]}
@@ -149,7 +150,7 @@ export function EvaluationFilters({
                             }
                         >
 
-                            <option value="">All</option>
+                            <option value="">{ragText("All")}</option>
 
                             {options.map(option => (
 
@@ -173,8 +174,8 @@ export function EvaluationFilters({
             <div className="evaluation-filter-footer">
 
                 <span role="status">
-                    Showing {shown} of {rows.length}
-                    {' '}captured responses
+                    {ragText("Showing")} {shown} {ragText("of")} {rows.length}
+                    {' '}{ragText("captured responses")}
                 </span>
 
                 <button
@@ -182,17 +183,13 @@ export function EvaluationFilters({
                         onChange({...emptyFilters})
                     }
                 >
-                    Reset filters
+                    {ragText("Reset filters")}
                 </button>
 
             </div>
 
             <p className="evaluation-muted">
-                Metric status selects responses containing
-                at least one matching metric. All metrics of
-                selected responses remain visible.
-                Dataset and abstention configurations are
-                kept separate when calculating comparisons.
+                {ragText("Metric status selects responses containing at least one matching metric. All metrics of selected responses remain visible. Dataset and abstention configurations are kept separate when calculating comparisons.")}
             </p>
 
         </article>
