@@ -4,7 +4,8 @@ One application built with React, TypeScript, Django REST Framework, Keycloak, P
 
 | Edition | Deployment |
 | --- | --- |
-| RAG Workspace | Self-hosted on company infrastructure using `compose.self-hosted.yml` or the existing local startup runner. |
+| RAG Workspace, one computer | `docker compose up -d --build` or the local startup runner. |
+| RAG Workspace, private network | Self-hosted for several people with `compose.self-hosted.yml` and no cloud service. See the [network guide](docs/operations/SELF-HOSTED-NETWORK.md). |
 | Cedar Workspace | Cloud staging on a Linux VM. See the [deployment guide](docs/operations/CLOUD-DEPLOYMENT.md). |
 
 ## Features
