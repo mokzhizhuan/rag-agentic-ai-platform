@@ -86,7 +86,7 @@ class ExecutionSecurityTests(unittest.TestCase):
                limits=dict(max_iterations=2,max_model_calls=3,max_tool_calls=2))
         with patch.object(controller,'authorize_evidence',side_effect=MCPError('mcp_scope_error')), patch.object(controller,'fail_run') as fail:
             self.assertEqual(c.plan(s),'end')
-            fail.assert_called_once_with(s,'tool_error'); c.model.assert_not_called()
+            fail.assert_called_once_with(s,'retrieval_evidence_changed'); c.model.assert_not_called()
 
     def test_advanced_final_denies_stale_evidence(self):
         c=object.__new__(controller.Controller)
@@ -94,7 +94,7 @@ class ExecutionSecurityTests(unittest.TestCase):
         c.boundary=Mock(return_value=True); c.model=Mock()
         s=dict(retrieved_evidence=[P],execution_path=[],tool_history=[dict(name='knowledge_search',status='success')],objective='my documents')
         with patch.object(controller,'authorize_evidence',side_effect=MCPError('mcp_scope_error')), patch.object(controller,'fail_run') as fail:
-            c.final(s); fail.assert_called_once_with(s,'tool_error'); c.model.assert_not_called()
+            c.final(s); fail.assert_called_once_with(s,'retrieval_evidence_changed'); c.model.assert_not_called()
 
     def test_advanced_discards_cancelled_tool_output(self):
         c=object.__new__(controller.Controller)
@@ -113,7 +113,7 @@ class ExecutionSecurityTests(unittest.TestCase):
         c.context=SimpleNamespace(owner_sub=OWNER); c.boundary=Mock(return_value=True); c.model=Mock(return_value='Synthetic evidence. [1]')
         s=dict(retrieved_evidence=[P],execution_path=[],tool_history=[dict(name='knowledge_search',status='success')],objective='my documents')
         with patch.object(controller,'authorize_evidence',side_effect=[None,MCPError('mcp_scope_error')]), patch.object(controller,'reserve_model_call'), patch.object(controller,'fail_run') as fail, patch.object(controller,'complete_run') as complete:
-            c.final(s); fail.assert_called_once_with(s,'tool_error'); complete.assert_not_called(); c.model.assert_called_once()
+            c.final(s); fail.assert_called_once_with(s,'retrieval_evidence_changed'); complete.assert_not_called(); c.model.assert_called_once()
 
     def team(self, objective='Calculate 1+2'):
         team=object.__new__(engine.Team)

@@ -1,4 +1,5 @@
  
+import json
 import unittest
 
 from types import SimpleNamespace
@@ -44,14 +45,24 @@ class LlamaIndexEngineTests(unittest.TestCase):
             "system",
         )
 
-        self.assertIn(
-            "SOURCE PASSAGES:",
+        # Sources are untrusted data and stay out of the system message.
+        self.assertNotIn(
+            PASSAGES[0]["text"],
             messages[0].content,
         )
 
-        self.assertIn(
-            "[1] Document: test.txt",
-            messages[0].content,
+        payload = json.loads(messages[-1].content)
+
+        self.assertEqual(
+            payload["question"],
+            "What is NodeWithScore?",
+        )
+
+        source = payload["source_passages"][0]
+
+        self.assertEqual(
+            (source["citation"], source["filename"], source["text"]),
+            (1, "test.txt", PASSAGES[0]["text"]),
         )
 
         self.assertEqual(
@@ -72,14 +83,9 @@ class LlamaIndexEngineTests(unittest.TestCase):
             [],
         )
 
-        self.assertIn(
+        self.assertEqual(
+            json.loads(messages[-1].content)["source_passages"][0]["text"],
             "x" * 1200,
-            messages[0].content,
-        )
-
-        self.assertNotIn(
-            "x" * 1201,
-            messages[0].content,
         )
 
     def test_history_limit(self):
@@ -106,7 +112,7 @@ class LlamaIndexEngineTests(unittest.TestCase):
         )
 
         self.assertEqual(
-            messages[-1].content,
+            json.loads(messages[-1].content)["question"],
             "Latest question",
         )
 
@@ -138,10 +144,14 @@ class LlamaIndexEngineTests(unittest.TestCase):
             memory_context="\nMemory: test",
         )
 
-        self.assertTrue(
-            messages[0].content.endswith(
-                "\nMemory: test"
-            )
+        self.assertNotIn(
+            "Memory: test",
+            messages[0].content,
+        )
+
+        self.assertEqual(
+            json.loads(messages[-1].content)["conversation_context"],
+            "\nMemory: test",
         )
 
     @patch(

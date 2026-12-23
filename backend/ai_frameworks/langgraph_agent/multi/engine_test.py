@@ -2,13 +2,25 @@ from copy import deepcopy
 from types import SimpleNamespace
 from uuid import uuid4
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+from ..mcp_local.protocol import MCPError
 from .engine import Team, initial, validate, MultiError, ABSTAIN, ROLES, MAX_MODELS
 
 USER=SimpleNamespace(is_authenticated=True,sub='owner-a')
 PASSAGE=dict(document_id=1,chunk_index=0,page=None,similarity=.9,filename='synthetic.txt',text='Unit cost is 120.')
 
+def accept_synthetic_evidence(test):
+    """Unit passages have no database rows. Real scope checks run in mcp_local.integration_test."""
+    scope=patch('ai_frameworks.langgraph_agent.mcp_local.client.verify_scope')
+    test.scope=scope.start();test.addCleanup(scope.stop)
+
+
 class MultiTests(TestCase):
+    def setUp(self):accept_synthetic_evidence(self)
+    def test_unauthorized_evidence_stops_before_answer(self):
+        self.scope.side_effect=MCPError('mcp_scope_error')
+        s=self.make(['{"role":"knowledge","task":"Find cost"}','{"question":"cost"}'],objective='Find the cost for a report',tool=lambda *_:[PASSAGE]);self.run_team(s)
+        self.assertEqual((s['status'],s['error'],s['answer'],s['evidence']),('failed','verification_missing_evidence','',[]));self.scope.assert_called_with([PASSAGE],'owner-a')
     def make(self, outputs, objective='Calculate 2+2 for a report', tool=None, cancelled=lambda:False):
         self.model=Mock(side_effect=outputs);self.tool=Mock(side_effect=tool or (lambda n,a,o:'4'))
         self.id=uuid4();self.team=Team(USER,self.id,objective,model=self.model,tool=self.tool,cancelled=cancelled)

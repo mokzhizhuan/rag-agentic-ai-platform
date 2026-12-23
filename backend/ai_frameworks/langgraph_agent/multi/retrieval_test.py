@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import Mock
 from uuid import uuid4
 from .engine import Team, initial, MultiError
-from .engine_test import USER, PASSAGE
+from .engine_test import USER, PASSAGE, accept_synthetic_evidence
 from . import retrieval as r
 
 OBJECTIVE = "Search my knowledge base for Project Atlas's database, authentication service and equipment unit price."
@@ -17,6 +17,7 @@ def passage(text, ident=1, **kw):
 
 
 class RetrievalTests(TestCase):
+    def setUp(self):accept_synthetic_evidence(self)
     def make(self, batches, objective=OBJECTIVE):
         model=Mock(side_effect=AssertionError('Structured route must not use the model'))
         tool=Mock(side_effect=batches)
@@ -57,9 +58,15 @@ class RetrievalTests(TestCase):
         self.assertEqual([c.args[1]['question'] for c in tool.call_args_list], [r.initial_query(r.classify(OBJECTIVE)), 'Which authentication service does Project Atlas use?', 'How much does each equipment unit cost for Project Atlas?'])
         self.assertTrue(all(c.args[2]=='owner-a' for c in tool.call_args_list));m.assert_not_called()
 
+    def test_duplicate_within_one_result_is_rejected(self):
+        p=passage('Project Bluebird uses MongoDB as its database.')
+        t,s,m,tool=self.make([[p,p]]);self.execute(t,s)
+        self.assertEqual((s['status'],s['error'],s['evidence']),('failed','tool_error',[]))
+        m.assert_not_called()
+
     def test_bounded_absence_and_duplicate(self):
         p=passage('Project Bluebird uses MongoDB as its database.')
-        t,s,m,tool=self.make([[p,p]]*4)
+        t,s,m,tool=self.make([[p]]*4)
         self.execute(t,s)
         self.assertEqual((s['status'],s['tool_calls'],len(s['evidence'])),('completed',4,1))
         self.assertEqual(s['answer'].count('insufficient supported evidence'),3)
