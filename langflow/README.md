@@ -40,7 +40,7 @@ The integration uses Django, Keycloak, PostgreSQL, pgvector, Langflow and locall
 
 \- llama3.2:latest
 
-\- nomic-embed-text
+\- granite-embedding:278m
 
 
 

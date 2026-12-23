@@ -2,6 +2,10 @@ export const hostedTextOptions = [
     { id: 'gemini', label: 'Gemini' },
     { id: 'groq', label: 'Groq' },
     { id: 'openrouter', label: 'OpenRouter' },
+    { id: 'mistral', label: 'Mistral' },
+    { id: 'cohere', label: 'Cohere' },
+    { id: 'nvidia', label: 'NVIDIA' },
+    { id: 'sambanova', label: 'SambaNova' },
 ] as const;
 
 export type TextProvider = 'ollama' | 'openai' | typeof hostedTextOptions[number]['id'];

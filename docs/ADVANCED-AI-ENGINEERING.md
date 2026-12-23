@@ -57,12 +57,13 @@ The same questions with real Ollama embeddings and the shipped reranker weights:
 
 | Embedding model | Same-language Recall@1 | Cross-language Recall@1 | Time to embed 252 texts |
 |---|---:|---:|---:|
-| `nomic-embed-text` (current default) | 97.5% | 13.3% | 49 s |
-| `granite-embedding:278m` | 98.8% | 100% | 11 s |
+| `nomic-embed-text` (previous default) | 97.5% | 13.3% | 49 s |
+| `granite-embedding:278m` (default) | 98.8% | 100% | 11 s |
 | `bge-m3` | 98.8% | 98.3% | 76 s |
 
 - With `nomic-embed-text`, Batch 1 ranking scored 91.2% and similarity alone 70%. Neural reranking again won 5 and lost none (p = 0.0625). Weights retrained on live embeddings scored 96.3%, so the shipped weights stay.
-- Questions in one language about documents in another need a multilingual embedding model. Retrieval only matches passages embedded with the configured model, so **changing `OLLAMA_EMBED_MODEL` requires re-indexing every document**. The default is unchanged.
+- Questions in one language about documents in another need a multilingual embedding model. Retrieval only matches passages embedded with the configured model, so **changing `OLLAMA_EMBED_MODEL` requires re-indexing every document**. See [Models and providers](MODEL-PROVIDERS.md#change-the-search-model).
+- Granite reads at most 512 tokens at a time, and Ollama cuts longer text without warning. Chinese, Japanese and Korean passages can exceed that, so longer passages are embedded in overlapping parts and averaged.
 - The questions are synthetic and short. Embedding times come from a shared 4-core machine; use them only to compare the models.
 
 Overhead on 2,000 chunks of 768 dimensions, 4 CPU cores, **excluding Ollama time**: warm P95 was 31–85 ms for `ml`, 62–147 ms for `graph` and 140–377 ms for `agent` at concurrency 1–4. Cold P95 was 273–301 ms. Peak process memory was 161 MB.

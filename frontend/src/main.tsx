@@ -2,14 +2,20 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import Keycloak from 'keycloak-js';
 import App from './App';
+import { ragText } from './ragLanguage';
 import { rememberAuthenticatorSetup } from './features/account/AuthenticatorPrompt';
 import { authenticatorPreferenceKey, configureAuthenticatorAction, removeAuthenticatorAction } from './features/account/useAuthenticators';
 import { identityUrl, workspaceName } from './workspace';
+import './fonts/fonts.css';
+import './tokens.css';
 import './style.css';
 import './workspace-theme.css';
 import './r7-frontend-refinement.css';
+import './features/shell/pages.css';
+import { startTheme } from './theme';
 
 document.title = workspaceName;
+startTheme();
 
 const keycloak = new Keycloak({
   url: identityUrl, realm: 'rag-app', clientId: 'rag-frontend'
@@ -46,6 +52,6 @@ keycloak.init({ onLoad: 'login-required', pkceMethod: 'S256', checkLoginIframe: 
   }).catch(() => {
     console.error('Keycloak authentication failed');
     createRoot(document.getElementById('root')!).render(
-      <div style={{padding:32}}>Cannot connect to Keycloak. Check whether {identityUrl} is reachable, then refresh.</div>
+      <main className="app-gate"><h1>{workspaceName}</h1><p role="alert">{ragText('The sign-in service cannot be reached. Check that this address is running, then try again.')} <code>{identityUrl}</code></p><button type="button" className="primary" onClick={() => window.location.reload()}>{ragText('Try again')}</button></main>
     );
   });

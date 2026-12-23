@@ -3,7 +3,7 @@ function auditKorean(en,ko){
  for(const [k,v] of Object.entries(en)){
   const text=ko[k]
   if(!text?.trim()){review.push({key:k,reason:'missing'});continue}
-  const words=text.replace(/https?:\/\/\S+|\{\{.*?\}\}|\b(?:Ollama|LangChain|LangGraph|Langflow|LangSmith|Langfuse|LlamaIndex|OpenAI|Gemini|Groq|OpenRouter|Keycloak|PostgreSQL|Python|Markdown|Top-K|pgvector|JavaScript|TypeScript|React|RAGAS|Docker|GitHub|Microsoft|Google|Ctrl|Shift|MiB|KiB|ms)\b/g,' ')
+  const words=text.replace(/https?:\/\/\S+|\{\{.*?\}\}|\b(?:Ollama|LangChain|LangGraph|Langflow|LangSmith|Langfuse|LlamaIndex|OpenAI|Gemini|Groq|OpenRouter|Mistral|Cohere|NVIDIA|SambaNova|Haystack|Keycloak|PostgreSQL|Python|Markdown|Top-K|pgvector|JavaScript|TypeScript|React|RAGAS|Docker|GitHub|Microsoft|Google|Ctrl|Shift|MiB|KiB|ms)\b/g,' ')
   if(!/[가-힣]/.test(text)&&/[a-z]{2}/.test(words))review.push({key:k,value:text,reason:text.trim()===v.trim()?'same as English':'no Hangul'})
   else if(/[가-힣]/.test(text)&&/\b[A-Za-z]*[a-z]{3,}\b/.test(words))review.push({key:k,value:text,reason:'mixed text'})
  }

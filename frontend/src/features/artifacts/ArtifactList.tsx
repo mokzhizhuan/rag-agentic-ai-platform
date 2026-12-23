@@ -69,8 +69,8 @@ export function ArtifactList({ workspace }: {
             <button onClick={() => void downloadArtifact(a)}>{ragText("Download")}</button>
             <button disabled={saving || editing?.id === a.id} onClick={() => void deleteArtifact(a.id)}>{ragText("Delete")}</button>
           </div>
-          {zipValidationErrors[a.id] && <div role="alert" style={{ flexBasis: '100%', color: '#fca5a5', overflowWrap: 'anywhere' }}>{zipValidationErrors[a.id]}</div>}
-            {zipReports[a.id] && <div style={{ flexBasis: '100%', padding: 12, marginTop: 8, background: '#172334', border: '1px solid #d7e0ea', borderRadius: 8 }}>
+          {zipValidationErrors[a.id] && <div role="alert" style={{ flexBasis: '100%', color: 'var(--bad-ink)', overflowWrap: 'anywhere' }}>{zipValidationErrors[a.id]}</div>}
+            {zipReports[a.id] && <div style={{ flexBasis: '100%', padding: 12, marginTop: 8, background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 8 }}>
               <strong>{ragText("Project validation:")} {zipReports[a.id].summary.error} {ragText("errors ·")} {zipReports[a.id].summary.warning} {ragText("warnings ·")} {zipReports[a.id].summary.info} {ragText("info")}</strong>
               <p className="muted">{zipReports[a.id].files_analyzed} {ragText("files checked · Static analysis only; project code was not executed.")}</p>
               {zipReports[a.id].findings.length === 0 ? <p>{ragText("No findings from the implemented checks.")}</p> : <ul>{zipReports[a.id].findings.map((f, i) => <li key={i}>
@@ -82,13 +82,13 @@ export function ArtifactList({ workspace }: {
             </details>
               <button type="button" onClick={() => void downloadZipReport(a)}>{ragText("Download report (.md)")}</button>
             </div>}
-            {previewArtifactId === a.id && <div style={{ flexBasis: '100%', width: '100%', marginTop: 12, padding: 14, background: '#172334', border: '1px solid #d7e0ea', borderRadius: 8, boxSizing: 'border-box' }}>
+            {previewArtifactId === a.id && <div style={{ flexBasis: '100%', width: '100%', marginTop: 12, padding: 14, background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 8, boxSizing: 'border-box' }}>
             <strong>{ragText("Preview:")} {a.filename}</strong><OptionalTranslation text={a.filename} file />
             {previewLoading && <p className="muted">{ragText("Loading preview...")}</p>}
             {previewType === 'image' && previewSrc && <img src={previewSrc} alt={`Preview of ${a.filename}`} style={{ display: 'block', width: '100%', maxHeight: 620, objectFit: 'contain', marginTop: 10 }}/>}
             {previewType === 'video' && previewSrc && <video controls playsInline src={previewSrc} style={{ width: '100%', maxHeight: 540, marginTop: 10 }}/>}
-            {previewType === 'pdf' && previewSrc && <iframe title={`PDF preview of ${a.filename}`} src={previewSrc} style={{ width: '100%', height: 560, border: '1px solid #cbd5e1', marginTop: 10 }}/>}
-            {previewType === 'text' && <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 520, overflow: 'auto', fontSize: 13, lineHeight: 1.5, background: '#172334', padding: 12, border: '1px solid #e2e8f0', borderRadius: 6 }}>{previewText}</pre>}
+            {previewType === 'pdf' && previewSrc && <iframe title={`PDF preview of ${a.filename}`} src={previewSrc} style={{ width: '100%', height: 560, border: '1px solid var(--line)', marginTop: 10 }}/>}
+            {previewType === 'text' && <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 520, overflow: 'auto', fontSize: 13, lineHeight: 1.5, background: 'var(--raised)', padding: 12, border: '1px solid var(--line)', borderRadius: 6 }}>{previewText}</pre>}
             {previewNote && <p className="muted">{previewNote}</p>}
           </div>}
         </div>)}

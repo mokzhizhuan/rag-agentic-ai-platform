@@ -1,3 +1,4 @@
+import { ragText } from './../../ragLanguage';
 import {useEffect, useRef, useState} from 'react'
 import {useRagLanguage} from '../../ragLanguage'
 import type {Workspace} from '../../hooks/useWorkspace'
@@ -122,7 +123,7 @@ export function AiSearchPanel({workspace}:{workspace:Workspace}) {
             <caption>{t.metrics}</caption>
             <thead><tr>{[t.mode,t.runs,t.p95,t.confidence].map(h=><th key={h}>{h}</th>)}</tr></thead>
             <tbody>{Object.entries(metrics.modes).map(([name,row])=><tr key={name}>
-                <th>{t[name as Mode]??name}</th><td>{row.runs}</td><td>{Math.round(row.p95_ms)} ms</td>
+                <th>{t[name as Mode]??name}</th><td>{row.runs}</td><td>{Math.round(row.p95_ms)} {ragText("ms")}</td>
                 <td>{Math.round(100*row.mean_confidence)}%</td></tr>)}</tbody></table></div>:<p>{t.empty}</p>)}
     </details>
 }

@@ -5,6 +5,7 @@ import { AgentWorkflowPanel } from './AgentWorkflowPanel';
 import { PipelinePanel } from './PipelinePanel';
 import { GraphMemoryPanel } from './GraphMemoryPanel';
 import { AdvancedWorkflowPanel } from './AdvancedWorkflowPanel';
+import { CitedText } from './CitedText';
 import { EditableChatPrompt } from './EditableChatPrompt';
 export function MessageList({ workspace }: {
     workspace: Workspace;
@@ -22,11 +23,11 @@ export function MessageList({ workspace }: {
           <div className="message-label">{m.role === 'assistant' ? ragText('AI Assistant') : ragText('You')}{m.model && <small> · {m.model}</small>}</div>
           {m.role === 'user'
             ? <EditableChatPrompt content={m.content} busy={busy} onResend={text => workspace.editChatMessage(text, m.id)} />
-            : <><p>{m.content}</p><OptionalTranslation text={m.content} disabled={busy} /></>}
+            : <><CitedText text={m.content}/><OptionalTranslation text={m.content} disabled={busy} /></>}
           {m.sources?.length > 0 && <details>
             <summary>{ragText("Sources (")}{m.sources.length})</summary>
             {m.sources.map((s, i) => <div className="source" key={`${s.document_id}-${s.chunk_index}-${i}`}>
-              <strong>[{s.citation_id ?? i + 1}] {s.filename}</strong><OptionalTranslation text={s.filename} file />
+              <strong><mark>[{s.citation_id ?? i + 1}]</mark> {s.filename}</strong><OptionalTranslation text={s.filename} file />
               <small> {ragText("· chunk")} {s.chunk_index}{s.page ? ` · page ${s.page}` : ''} · {s.rerank_score !== undefined ? `rerank ${s.rerank_score.toFixed(4)}` : `similarity ${s.similarity ?? 'N/A'}`}</small>
               {s.source && <small>{Object.entries(s.source).map(([key,value]) => `${key}: ${value}`).join(' · ')}</small>}
               <p>{s.excerpt}</p>

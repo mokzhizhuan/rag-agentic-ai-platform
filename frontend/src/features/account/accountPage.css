@@ -1,16 +1,15 @@
 .workspace-account {
-  --account-bg: #0b1425;
-  --account-card: #111c32;
-  --account-border: #2b3953;
-  --account-text: #f3f6ff;
-  --account-muted: #afbdd8;
+  --account-bg: var(--canvas);
+  --account-card: var(--raised);
+  --account-border: var(--line);
+  --account-text: var(--ink);
+  --account-muted: var(--ink-2);
   max-width: none;
   min-height: 100dvh;
   margin: 0;
   padding: clamp(20px, 3vw, 44px);
   background: var(--account-bg);
   color: var(--account-text);
-  color-scheme: dark;
 }
 
 .workspace-account-heading {
@@ -95,9 +94,9 @@
   min-height: 46px;
   min-width: min(100%, 200px);
   padding: 10px 16px;
-  border: 1px solid #394a6f;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #1b2a4b;
+  background: var(--raised-2);
   color: var(--account-text);
   font: inherit;
   font-weight: 650;
@@ -106,21 +105,21 @@
 }
 
 .workspace-account .workspace-account-button:not(:disabled):hover {
-  background: #27385e;
+  background: var(--selected);
 }
 
 .workspace-account .workspace-account-link {
-  color: #c4ceff;
+  color: var(--accent-ink);
   text-underline-offset: 3px;
 }
 
 .workspace-account :is(a, button):focus-visible {
-  outline: 2px solid #a5b4fc;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
 .workspace-account-error {
-  color: #fecaca;
+  color: var(--bad-ink);
 }
 
 @media (max-width: 600px) {

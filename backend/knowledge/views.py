@@ -2,6 +2,7 @@ import logging
 from pathlib import Path
 from django.db.models import Q
 from pgvector.django import CosineDistance
+from rest_framework.exceptions import ValidationError
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -282,6 +283,20 @@ def document_detail(request,pk):
     doc.delete()
     if name:storage.delete(name)
     return Response(status=204)
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+@limit_inflight('ingestion', 'INGESTION_ACTIVE', 'INGESTION_GLOBAL_ACTIVE')
+def reindex(request):
+    """Report outdated documents, or update one per request so each call stays short."""
+    from . import reindex as service
+    if request.method == 'POST':
+        try:
+            service.reindex_next(request.user.sub)
+        except ValidationError:
+            return Response({'detail': 'Could not update the search index. Check that the embedding model is installed.'}, status=503)
+    return Response({'model': config()[1], 'outdated': service.outdated(request.user.sub).count()})
+
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])

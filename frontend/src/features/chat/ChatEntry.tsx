@@ -12,7 +12,7 @@ export function ChatEntry({ workspace }: {
         void send();
     } }} placeholder={ragText("Ask a general question or about your documents...")}/>
         {busy && canStopChat ? <button type="button" onClick={stopChat}>{ragText("Stop generation")}</button> :
-        <button type="button" disabled={busy || (question.trim().length < 2 && !chatFiles.length)} onClick={() => void send()}>{busy ? ragText('Working...') : ragText('Send')}</button>}
+        <button type="button" className="primary" disabled={busy || (question.trim().length < 2 && !chatFiles.length)} onClick={() => void send()}>{busy ? ragText('Working...') : ragText('Send')}</button>}
       </div>
     </>);
 }

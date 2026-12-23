@@ -37,7 +37,7 @@ The environment readiness script checks:
 
 - llama3.2
 - qwen2.5:3b
-- nomic-embed-text
+- granite-embedding:278m (or the model set in `OLLAMA_EMBED_MODEL`)
 
 ## Exit Codes
 

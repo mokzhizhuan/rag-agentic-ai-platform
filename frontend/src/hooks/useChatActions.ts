@@ -7,6 +7,7 @@ import type Keycloak from 'keycloak-js';
 import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
 import { safeApiError } from '../services/requestPolling';
+import { freshToken, sendRequest } from '../services/connection';
 import { readChatStream } from '../services/chatStream';
 import { validateChatAttachments } from '../services/chatAttachmentValidation';
 export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keycloak, refresh: ReturnType<typeof useWorkspaceRefresh>['refresh']) {
@@ -123,8 +124,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         if (!edit) setQuestion('');
         let completed = false;
         try {
-            try { await keycloak.updateToken(30); } catch { throw new Error(safeApiError(401)); }
-            if (!keycloak.token) throw new Error(safeApiError(401));
+            const token = await freshToken(keycloak);
             controller.signal.throwIfAborted();
             const form = new FormData();
             const effectiveProvider =
@@ -142,8 +142,8 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             if (edit?.messageId !== undefined)
                 form.append('edit_message_id', String(edit.messageId));
             requestFiles.forEach(f => form.append('files', f));
-            const response = await fetch(API + '/api/chat/ask-stream/', {
-                method: 'POST', headers: { 'Accept': 'text/event-stream', 'Authorization': `Bearer ${keycloak.token}` },
+            const response = await sendRequest(API + '/api/chat/ask-stream/', {
+                method: 'POST', headers: { 'Accept': 'text/event-stream', 'Authorization': `Bearer ${token}` },
                 body: form, signal: controller.signal, redirect: 'error', cache: 'no-store'
             });
             if (!response.ok) {

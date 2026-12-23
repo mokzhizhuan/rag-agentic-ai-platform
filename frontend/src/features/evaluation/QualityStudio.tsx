@@ -137,7 +137,7 @@ export function QualityStudio({api}:{api:Api}) {
                     {ragText(detail.status)} · {detail.cursor}/{detail.total}
                     <progress aria-label={ragText("Evaluation progress")} style={{display:'block',width:'100%'}} max={Math.max(1,detail.total)} value={detail.cursor}/>
                 </div>}
-                <button disabled={busy||blocked||!datasetId||!selectedEngines.length} onClick={start}>{ragText("Queue")} {selected?selected.cases.length*selectedEngines.length:0} {ragText("evaluation items")}</button>
+                <button className="primary" disabled={busy||blocked||!datasetId||!selectedEngines.length} onClick={start}>{ragText("Queue")} {selected?selected.cases.length*selectedEngines.length:0} {ragText("evaluation items")}</button>
                 <h4>{ragText("Job history")}</h4><button disabled={busy} onClick={()=>mutate(()=>refresh(jobId))}>{ragText("Refresh")}</button>
                 <label>{ragText("Job")}<select disabled={busy} value={jobId} onChange={e=>selectJob(e.target.value)}><option value="">{ragText("Select a job")}</option>{jobs.map(j=><option key={j.id} value={j.id}>{j.created_at.slice(0,19)} · {j.status} · {j.cursor}/{j.total} · {j.id.slice(0,8)}</option>)}</select></label>
             </section>

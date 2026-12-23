@@ -154,7 +154,7 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
                     {ragDisplay(detail.status)} · {detail.cursor}/{detail.steps.length}
                     <progress aria-label={ragText("Workflow progress")} style={{display:'block',width:'100%'}} max={Math.max(1,detail.steps.length)} value={detail.cursor}/>
                 </div>}
-            <button disabled={busy||blocked||!v?.published||question.trim().length<2||((v?.definition.schema??1)>=3&&!ids.trim())} onClick={start}>{ragText("Start local workflow")}</button>
+            <button className="primary" disabled={busy||blocked||!v?.published||question.trim().length<2||((v?.definition.schema??1)>=3&&!ids.trim())} onClick={start}>{ragText("Start local workflow")}</button>
             <h3>{ragText("Run history")}</h3><button disabled={busy} onClick={()=>mutate(()=>refresh(runId))}>{ragText("Refresh")}</button>
             <label>{ragText("Run")}<select value={runId} disabled={busy} onChange={e=>{revision.current++;setDetail(null);setDownloadNote('');setRunId(e.target.value);}}><option value="">{ragText("Select run")}</option>{runs.map(r=><option key={r.id} value={r.id}>{r.created_at.slice(0,19)} · {ragDisplay(r.status)} · {r.id.slice(0,8)}</option>)}</select></label>
           </article>

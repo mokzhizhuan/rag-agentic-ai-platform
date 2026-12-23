@@ -2,6 +2,7 @@ import { ragText } from './../../ragLanguage';
 
 import type { ChatEngine } from '../../types';
 import { hostedTextOptions, type TextProvider } from '../../services/textProviders';
+import { useTextProviders } from '../models/useTextProviders';
 import type { Workspace } from '../../hooks/useWorkspace';
 
 export function ChatToolbar({
@@ -24,6 +25,10 @@ export function ChatToolbar({
         setLangflowResult,
         setError,
     } = workspace;
+
+    const { providers } = useTextProviders(workspace.api);
+    // Leave every provider selectable when the setup list could not be loaded.
+    const missing = (id: string) => providers?.some(row => row.id === id && !row.configured) ?? false;
 
     const isLlamaIndex = engine === 'llamaindex';
 
@@ -48,7 +53,7 @@ export function ChatToolbar({
         if (
             next === 'llamaindex' ||
             next === 'langflow' ||
-            (next !== 'custom' && hostedTextOptions.some(({ id }) => id === provider))
+            (!['custom', 'haystack'].includes(next) && hostedTextOptions.some(({ id }) => id === provider))
         ) {
             setProvider('ollama');
         }
@@ -81,12 +86,12 @@ export function ChatToolbar({
                         {ragText("Ollama · Local")} </option>
 
                     {!localOnly && (
-                        <option value="openai">
-                            OpenAI &middot; API
+                        <option value="openai" disabled={missing('openai')}>
+                            OpenAI{missing('openai') && ` (${ragText('no key')})`}
                         </option>
                     )}
-                    {!localOnly && engine === 'custom' && hostedTextOptions.map(({ id, label }) => (
-                        <option key={id} value={id}>{label}</option>
+                    {!localOnly && (engine === 'custom' || engine === 'haystack') && hostedTextOptions.map(({ id, label }) => (
+                        <option key={id} value={id} disabled={missing(id)}>{label}{missing(id) && ` (${ragText('no key')})`}</option>
                     ))}
                 </select>
             </label>
@@ -118,6 +123,10 @@ export function ChatToolbar({
 
                     <option value="langflow">
                         Langflow
+                    </option>
+
+                    <option value="haystack">
+                        {ragText("Haystack")}
                     </option>
                 </select>
             </label>

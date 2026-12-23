@@ -1,14 +1,14 @@
 
 .ai-pipeline-panel {
-  background: #172334;
-  border: 1px solid #334155;
+  background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 12px 14px;
   margin-bottom: 12px;
 }
 
 .ai-pipeline-title {
-  color: #e2e8f0;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 700;
   margin-bottom: 12px;
@@ -28,12 +28,12 @@
 }
 
 .ai-pipeline-grid small {
-  color: #94a3b8;
+  color: var(--ink-2);
   font-size: 11px;
 }
 
 .ai-pipeline-grid strong {
-  color: #e2e8f0;
+  color: var(--ink);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
@@ -45,26 +45,26 @@
   gap: 8px;
   padding-top: 12px;
   margin-top: 12px;
-  border-top: 1px solid #334155;
+  border-top: 1px solid var(--line);
 }
 
 .ai-pipeline-flow span {
-  background: #243247;
-  color: #cbd5e1;
-  border: 1px solid #475569;
+  background: var(--raised-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
   border-radius: 5px;
   padding: 5px 9px;
   font-size: 11px;
 }
 
 .ai-pipeline-flow b {
-  color: #818cf8;
+  color: var(--accent-ink);
   font-size: 12px;
 }
 
 .ai-pipeline-note {
   display: block;
-  color: #94a3b8;
+  color: var(--ink-2);
   font-size: 11px;
   margin-top: 8px;
 }
@@ -83,74 +83,74 @@
 /* Phase 10 - Dark mode source citations */
 
 .chat-panel .message details {
-  background: #172334;
-  border: 1px solid #334155;
+  background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  color: #e2e8f0;
+  color: var(--ink);
   padding: 10px;
   margin-top: 10px;
 }
 
 .chat-panel .message details summary {
-  color: #93c5fd;
+  color: var(--accent-ink);
   font-weight: 600;
   cursor: pointer;
 }
 
 .chat-panel .message .source {
-  background: #111827;
-  border: 1px solid #334155;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 10px;
   margin-top: 8px;
-  color: #cbd5e1;
+  color: var(--ink-2);
 }
 
 .chat-panel .message .source strong {
-  color: #e2e8f0;
+  color: var(--ink);
 }
 
 .chat-panel .message .source small {
-  color: #94a3b8;
+  color: var(--ink-2);
 }
 
 .chat-panel .message .source p {
-  color: #cbd5e1;
+  color: var(--ink-2);
 }
 /* Phase 10 - Dark mode source citations */
 
 .chat-panel .message details {
-  background: #172334;
-  border: 1px solid #334155;
+  background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  color: #e2e8f0;
+  color: var(--ink);
   padding: 10px;
   margin-top: 10px;
 }
 
 .chat-panel .message details summary {
-  color: #93c5fd;
+  color: var(--accent-ink);
   font-weight: 600;
   cursor: pointer;
 }
 
 .chat-panel .message .source {
-  background: #111827;
-  border: 1px solid #334155;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 10px;
   margin-top: 8px;
-  color: #cbd5e1;
+  color: var(--ink-2);
 }
 
 .chat-panel .message .source strong {
-  color: #e2e8f0;
+  color: var(--ink);
 }
 
 .chat-panel .message .source small {
-  color: #94a3b8;
+  color: var(--ink-2);
 }
 
 .chat-panel .message .source p {
-  color: #cbd5e1;
+  color: var(--ink-2);
 }

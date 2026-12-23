@@ -83,7 +83,7 @@ export function ChatPage({
                 <h2>
                     {isLangflow
                         ? ragText("Langflow Knowledge Chat")
-                        : ragText('Conversation History & AI Memory')}
+                        : ragText('AI Assistant')}
                 </h2>
 
                 <ChatToolbar
@@ -107,18 +107,21 @@ export function ChatPage({
                     />
                 )}
 
-                {!isLangflow && mode !== 'advanced' && (
-
-                    <ChatAttachments
-                        workspace={workspace}
-                    />
-                )}
-
                 {mode === 'advanced' && engine === 'langgraph' && <DurableAgentPanel api={workspace.api}/> }
 
                 <ChatEntry
                     workspace={workspace}
                 />
+
+                {!isLangflow && mode !== 'advanced' && (
+
+                    <details className="chat-extras" open={workspace.chatFiles.length > 0 || undefined}>
+                        <summary>{ragText('Files and memory')}{workspace.chatFiles.length > 0 && ` (${workspace.chatFiles.length})`}</summary>
+                        <ChatAttachments
+                            workspace={workspace}
+                        />
+                    </details>
+                )}
 
             </section>
 

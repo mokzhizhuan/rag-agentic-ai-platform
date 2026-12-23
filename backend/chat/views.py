@@ -290,8 +290,8 @@ def ask_stream(request):
             status=400
         )
     if selected_provider in HOSTED_TEXT_PROVIDERS:
-        if selected_engine != 'custom' or mode == 'advanced':
-            return Response({'detail': 'This provider requires Custom Python chat.'}, status=400)
+        if selected_engine not in ('custom', 'haystack') or mode == 'advanced':
+            return Response({'detail': 'This provider requires Custom Python or Haystack chat.'}, status=400)
         if not hosted_text_key(selected_provider):
             label = HOSTED_TEXT_PROVIDERS[selected_provider].label
             return Response({'detail': f'{label} is not configured on the backend'}, status=400)

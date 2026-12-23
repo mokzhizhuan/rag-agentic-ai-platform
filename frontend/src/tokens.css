@@ -1,0 +1,21 @@
+/* One colour system for every page. Yellow is reserved for cited evidence and the current page. */
+:root {
+  color-scheme: light;
+  --canvas:#edf1f0; --surface:#ffffff; --raised:#f4f7f6; --raised-2:#e3eae8; --sunken:#fafcfb;
+  --ink:#12211f; --ink-2:#4a5c59; --line:#d5dedc; --line-strong:#7f918e;
+  --accent:#0b5d63; --accent-hover:#084a4f; --on-accent:#ffffff; --accent-ink:#0b5d63; --accent-line:#7fb0b2; --selected:#dcebea;
+  --marker:#ffe070; --marker-ink:#2b2300; --shade:rgb(18 33 31 / .16);
+  --ok-ink:#17653f; --ok-tint:#dff2e6; --ok-line:#9ccfb0;
+  --warn-ink:#744700; --warn-tint:#fff0cf; --warn-line:#e0b65c;
+  --bad-ink:#a52a22; --bad-tint:#fce7e4; --bad-line:#e2a29b;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --canvas:#0f1a1b; --surface:#162425; --raised:#1c2d2e; --raised-2:#274041; --sunken:#111e1f;
+  --ink:#e7f0ee; --ink-2:#afc1be; --line:#2c4041; --line-strong:#6b8583;
+  --accent:#1f7a7e; --accent-hover:#256f73; --on-accent:#ffffff; --accent-ink:#83d3d1; --accent-line:#3d6f70; --selected:#1f3b3c;
+  --marker:#f0cc5c; --marker-ink:#2b2300; --shade:rgb(0 0 0 / .45);
+  --ok-ink:#8fdcae; --ok-tint:#173726; --ok-line:#326c4b;
+  --warn-ink:#f1cd80; --warn-tint:#3b2d11; --warn-line:#7d6128;
+  --bad-ink:#f5aaa2; --bad-tint:#43211f; --bad-line:#874740;
+}

@@ -13,7 +13,7 @@ export function ChatAttachments({ workspace }: {
     return (
         <div style={{
             padding: '8px 14px',
-            borderTop: '1px solid #475569'
+            borderTop: '1px solid var(--line)'
         }}>
 
             {/* File selection */}
@@ -22,7 +22,7 @@ export function ChatAttachments({ workspace }: {
                 gap: 8,
                 alignItems: 'center',
                 fontSize: 13,
-                color: '#e2e8f0'
+                color: 'var(--ink)'
             }}>
                 {ragText("📎 Add files (")}{chatFiles.length}{ragText("/3; max 5 MiB each, 10 MiB total)")} <span className="rag-file-local"><span className="rag-file-trigger"><span aria-hidden="true">{ragText("Choose Files")}</span><input
                     aria-label={ragText("Attach chat files")}
@@ -45,7 +45,7 @@ export function ChatAttachments({ workspace }: {
             </label>
 
             {attachmentError && (
-                <p role="alert" style={{ color: '#f87171', fontSize: 13, margin: '6px 0' }}>
+                <p role="alert" style={{ color: 'var(--bad-ink)', fontSize: 13, margin: '6px 0' }}>
                     {attachmentError} {ragText("Previous selection retained.")}
                 </p>
             )}
@@ -66,10 +66,10 @@ export function ChatAttachments({ workspace }: {
                                 alignItems: 'center',
                                 gap: 10,
                                 padding: '6px 10px',
-                                background: '#1e293b',
-                                border: '1px solid #475569',
+                                background: 'var(--raised)',
+                                border: '1px solid var(--line)',
                                 borderRadius: 8,
-                                color: '#f8fafc',
+                                color: 'var(--ink)',
                                 fontSize: 13,
                                 maxWidth: '100%',
                                 minWidth: 0
@@ -82,14 +82,14 @@ export function ChatAttachments({ workspace }: {
                                 overflowWrap: 'anywhere'
                             }}>
                                 <span style={{
-                                    color: '#f8fafc',
+                                    color: 'var(--ink)',
                                     fontWeight: 500
                                 }}>
                                     {file.name}
                                 </span>
 
                                 <span style={{
-                                    color: '#94a3b8',
+                                    color: 'var(--ink-2)',
                                     fontSize: 12,
                                     marginLeft: 6
                                 }}>
@@ -111,9 +111,9 @@ export function ChatAttachments({ workspace }: {
                                     );
                                 }}
                                 style={{
-                                    background: '#4f46e5',
-                                    color: '#ffffff',
-                                    border: '1px solid #6366f1',
+                                    background: 'var(--accent)',
+                                    color: 'var(--ink)',
+                                    border: '1px solid var(--accent-line)',
                                     borderRadius: 6,
                                     width: 28,
                                     height: 28,
@@ -138,7 +138,7 @@ export function ChatAttachments({ workspace }: {
             <small style={{
                 display: 'block',
                 marginTop: 8,
-                color: '#94a3b8',
+                color: 'var(--ink-2)',
                 lineHeight: 1.5
             }}>
                 {ragText("Chat attachments are temporary. Original uploaded files are not stored; source excerpts may remain in saved messages. Use Knowledge Base for persistent document indexing.")} </small>

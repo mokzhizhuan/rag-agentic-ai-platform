@@ -165,7 +165,7 @@ class CapabilityTests(unittest.TestCase):
         data = json.loads(json.dumps(catalog()))
         self.assertEqual(data["schema"], "ai-capabilities-v1")
         self.assertFalse(data["runtime_verified"])
-        self.assertEqual(len(data["frameworks"]), 5)
+        self.assertEqual(len(data["frameworks"]), 6)
 
     def test_catalog_has_unique_combinations(self):
         rows = catalog()["capabilities"]
@@ -181,7 +181,7 @@ class CapabilityTests(unittest.TestCase):
         first["capabilities"][0]["engine"] = "modified"
 
         second = catalog()
-        self.assertEqual(len(second["frameworks"]), 5)
+        self.assertEqual(len(second["frameworks"]), 6)
         self.assertNotEqual(
             second["capabilities"][0]["engine"], "modified"
         )

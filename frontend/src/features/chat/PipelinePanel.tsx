@@ -165,7 +165,7 @@ export function PipelinePanel({ workspace }: {
               <strong>
                 {engine === 'langchain'
             ? 'LangChain'
-            : ragText('Custom Python')}
+            : engine === 'haystack' ? ragText("Haystack") : ragText('Custom Python')}
               </strong>
             </div>
 

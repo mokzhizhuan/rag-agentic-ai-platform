@@ -89,7 +89,7 @@ try {
         foreach ($model in @(
             "llama3.2",
             "qwen2.5:3b",
-            "nomic-embed-text"
+            "granite-embedding:278m"
         )) {
             $pattern = "^" + [regex]::Escape($model)
 
