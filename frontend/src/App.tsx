@@ -91,7 +91,12 @@ function AuthorizedWorkspace({keycloak,profile}: {keycloak: Keycloak; profile:Rb
     workspace.setGraphExecution({ route: null, nodes: [], error: '' }); workspace.setActiveId(null); workspace.setMessages([]); workspace.setChatFiles([]);
   }
   function ask(text: string) {
-    if (!busy) { newChat(); workspace.setQuestion(text); setAsking(true); }
+    if (!busy) {
+      newChat();
+      // Auto mode lets the model decide whether to search, and it can skip the documents.
+      if (workspace.docs.length) workspace.setMode('rag');
+      workspace.setQuestion(text); setAsking(true);
+    }
     navigate('chat');
   }
   function openChat(id: number) { navigate('chat'); void workspace.selectConversation(id); }
