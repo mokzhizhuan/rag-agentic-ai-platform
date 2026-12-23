@@ -14,8 +14,13 @@ from .keyword_query import content_terms
 
 
 def retrieve_candidates(question, owner_sub, *, document_ids=None, metadata_filters=None,
-                        candidate_limit=20, min_similarity=0.15):
-    """Return separate ranked lists plus a deduplicated candidate union."""
+                        candidate_limit=20, min_similarity=0.15, embedder=None, lexical=None):
+    """Return separate ranked lists plus a deduplicated candidate union.
+
+    Trusted callers may replace the query embedder, or supply a lexical ranker
+    called as lexical(authorized_queryset, question, limit). A ranker returning
+    None keeps PostgreSQL keyword search.
+    """
     if not isinstance(question, str) or not 2 <= len(question.strip()) <= 1000:
         raise RetrievalError('Question must contain 2-1000 characters.')
     if type(candidate_limit) is not int or not 1 <= candidate_limit <= 60:
@@ -38,7 +43,7 @@ def retrieve_candidates(question, owner_sub, *, document_ids=None, metadata_filt
     if not base.exists():
         return {'semantic': [], 'keyword': [], 'candidates': []}
     try:
-        vector = embed([question])[0]
+        vector = (embedder or embed)([question])[0]
         if not len(vector) or not all(math.isfinite(x) for x in vector) or not any(vector):
             raise ValueError('Invalid vector')
     except Exception:
@@ -56,8 +61,11 @@ def retrieve_candidates(question, owner_sub, *, document_ids=None, metadata_filt
         def keyword_rows(q):
             return list(searchable.filter(search=q).annotate(rank=SearchRank(F('search'), q))
                         .order_by('-rank', 'pk').values_list('pk', 'rank')[:candidate_limit])
-        keyword = keyword_rows(query)
-        if not keyword:
+        keyword = lexical(base, question, candidate_limit) if lexical else None
+        replaced = keyword is not None
+        if not replaced:
+            keyword = keyword_rows(query)
+        if not keyword and not replaced:
             terms = content_terms(question)
             if terms:
                 fallback = SearchQuery(terms[0], config='simple', search_type='plain')
