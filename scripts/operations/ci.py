@@ -168,6 +168,8 @@ def main():
             suite('phase16-cross-surface',backend+['manage.py','test','core.cross_surface_integration_test','--verbosity','1'],'python')
             suite('phase16-document-completion',backend+['manage.py','test','artifacts.document_completion_test','--verbosity','1'],'python')
             db_guard()
+            suite('phase16-advanced-ai',backend+['manage.py','test',*suite_inventory.ADVANCED_AI_TESTS,'--verbosity','1'],'python')
+            db_guard()
             suite('django-check',backend+['manage.py','check'],timeout=120)
             suite('migration-check',backend+['manage.py','makemigrations','--check','--dry-run'],timeout=120)
             for name,build,tests in plan['frontend_groups']:
