@@ -1,55 +1,42 @@
 import { permits, type RbacProfile } from '../../services/rbacCandidate';
-/** Read-only overview snapshot. Existing authenticated API transport remains authoritative. */
-export type Metric = { count: number; matched: number | null };
-export type Provider = { provider: string; model: string; status: string };
-export type OverviewSnapshot = {
-  documents: Metric | null; conversations: Metric | null; artifacts: Metric | null;
-  workflows: Metric | null; jobs: Metric | null; provider: Provider | null; refreshedAt: string;
+import { parseRuns, type Run } from './activity';
+/** Read-only dashboard snapshot. A value is null when its request failed or is not permitted. */
+export type Tally = { count: number; statuses: Record<string, number> };
+export type DashboardSnapshot = {
+  runs: Run[] | null; artifacts: Tally | null; jobs: Tally | null; workflows: Tally | null;
+  outdated: number | null; model: string | null; refreshedAt: string;
 };
 type ReadApi = (path: string, options: RequestInit) => Promise<unknown>;
 const record = (value: unknown): Record<string, unknown> => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid overview response.');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid dashboard response.');
   return value as Record<string, unknown>;
 };
-export function metric(value: unknown, key: string, matching?: readonly string[]): Metric {
-  const raw = record(value)[key];
-  if (!Array.isArray(raw)) throw new Error('Invalid overview collection.');
-  const rows = raw.map(record);
-  return { count: rows.length, matched: matching && rows.every(row => typeof row.status === 'string')
-    ? rows.filter(row => matching.includes(row.status as string)).length : null };
+export function tally(value: unknown, key: string): Tally {
+  const rows = record(value)[key];
+  if (!Array.isArray(rows)) throw new Error('Invalid dashboard collection.');
+  const statuses: Record<string, number> = {};
+  for (const row of rows.map(record)) if (typeof row.status === 'string') statuses[row.status] = (statuses[row.status] ?? 0) + 1;
+  return { count: rows.length, statuses };
 }
-export function providerInfo(value: unknown): Provider {
-  const row = record(value);
-  if ((row.provider !== 'ollama' && row.provider !== 'openai') || typeof row.model !== 'string' || row.model.length > 200 || row.status !== 'configured_not_connected') throw new Error('Invalid provider response.');
-  return { provider: row.provider, model: row.model, status: row.status };
-}
+export const countOf = (value: Tally | null | undefined, ...statuses: string[]) => statuses.reduce((sum, status) => sum + (value?.statuses[status] ?? 0), 0);
 async function read<T>(api: ReadApi, path: string, signal: AbortSignal, parse: (value: unknown) => T): Promise<T | null> {
   signal.throwIfAborted();
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  signal.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(abort, 15000);
   try {
-    const cancelled = new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('Overview request stopped.')), { once: true }));
-    const result = await Promise.race([cancelled, api(path, {method:'GET', signal:controller.signal})]);
+    const value = await api(path, { method: 'GET', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) });
     signal.throwIfAborted();
-    return parse(result);
+    return parse(value);
   } catch {
     signal.throwIfAborted();
     return null;
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener('abort', abort);
   }
 }
-export async function readOverview(api: ReadApi, signal: AbortSignal, profile?: RbacProfile): Promise<OverviewSnapshot> {
+export async function readDashboard(api: ReadApi, signal: AbortSignal, profile?: RbacProfile): Promise<DashboardSnapshot> {
   // Sequential reads avoid a burst of concurrent requests on the local installation.
-  const documents = permits(profile,'knowledge.read') ? await read(api, '/api/knowledge/documents/', signal, value => metric(value, 'documents', ['ready'])) : null;
-  const conversations = permits(profile,'chat') ? await read(api, '/api/chat/conversations/', signal, value => metric(value, 'conversations')) : null;
-  const artifacts = permits(profile,'artifact.read') ? await read(api, '/api/artifacts/', signal, value => metric(value, 'artifacts')) : null;
-  const workflows = permits(profile,'workflow') ? await read(api, '/api/workflows/runs/', signal, value => metric(value, 'runs', ['queued','running','awaiting_approval'])) : null;
-  const jobs = permits(profile,'artifact.read') ? await read(api, '/api/artifacts/jobs/', signal, value => metric(value, 'jobs', ['queued','running'])) : null;
-  const provider = await read(api, '/api/ai/provider/', signal, providerInfo);
-  signal.throwIfAborted();
-  return {documents, conversations, artifacts, workflows, jobs, provider, refreshedAt: new Date().toISOString()};
+  const runs = permits(profile, 'observability.read') ? await read(api, '/api/observability/', signal, parseRuns) : null;
+  const outdated = permits(profile, 'knowledge.write') ? await read(api, '/api/knowledge/reindex/', signal, value => { const n = record(value).outdated; if (!Number.isSafeInteger(n)) throw new Error('Invalid count.'); return n as number; }) : null;
+  const workflows = permits(profile, 'workflow') ? await read(api, '/api/workflows/runs/', signal, value => tally(value, 'runs')) : null;
+  const artifacts = permits(profile, 'artifact.read') ? await read(api, '/api/artifacts/', signal, value => tally(value, 'artifacts')) : null;
+  const jobs = permits(profile, 'artifact.read') ? await read(api, '/api/artifacts/jobs/', signal, value => tally(value, 'jobs')) : null;
+  const model = await read(api, '/api/ai/provider/', signal, value => { const name = record(value).model; if (typeof name !== 'string') throw new Error('Invalid model.'); return name.slice(0, 200); });
+  return { runs, outdated, workflows, artifacts, jobs, model, refreshedAt: new Date().toISOString() };
 }

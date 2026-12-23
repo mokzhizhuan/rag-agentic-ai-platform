@@ -2,7 +2,8 @@
 
 React 19 and TypeScript, served by Vite. All data comes from the Django REST API.
 
-- **Shell:** `src/features/shell` holds the sidebar, top bar, search menu (Ctrl K) and connection notice. Each page has its own address, so refresh, bookmarks and the back button work.
+- **Shell:** `src/features/shell` holds the sidebar (dark in both themes), top bar, search menu (Ctrl K) and connection notice. Each page has its own address, so refresh, bookmarks and the back button work.
+- **Dashboard:** `src/features/overview` shows headline figures, questions per day, items that need attention, recent conversations and the library. It uses existing APIs only; activity covers the latest 100 questions the observability API returns. A failed source shows as unavailable without hiding the rest. System readiness lives on the Diagnostics page.
 - **Colours:** `src/tokens.css` defines light and dark themes. Use its variables; do not add fixed colours. Yellow marks only cited evidence and the current page.
 - **Connection:** `src/services/connection.ts` sends every API request. Reads time out after 60 seconds and are tried up to three times. Changes are sent once, because a lost reply does not mean the change failed. While the backend is unreachable the app says so, keeps your work, checks again automatically and reloads data when it returns.
 - **Text:** wrap interface text in `ragText()` and add it to all four files in `src/i18n/locales`. Check with `npm run i18n:check`.

@@ -10,6 +10,7 @@ PRIVATE_MODULE = 'ai_frameworks.evaluation.import_evaluation_v2_test'
 WORKSPACE_CONTRACT_TESTS = ['workspace-contracts', '/tmp/workspace-contracts', ['workspace-contracts.test.cjs']]
 REQUEST_POLLING_TESTS = ['request-polling', '/tmp/request-polling-contracts', ['request-polling.test.cjs']]
 CONNECTION_TESTS = ['connection', '/tmp/connection-contracts', ['connection.test.cjs']]
+DASHBOARD_TESTS = ['dashboard', '/tmp/dashboard-contracts', ['dashboard.test.cjs']]
 WORKFLOW_CONTRACT_TESTS = ['workflow-contracts', '/tmp/workflow-contracts', ['workflow-contracts.test.cjs']]
 FIXTURE = '/tmp/phase10-9-7E-8I-integrated-bundle-v2.json'
 
@@ -91,5 +92,5 @@ def load(public=False, phase15=False, phase16=False):
         plan['django']['phase16-document-completion'] = ['artifacts.document_completion_test']
         plan['django']['phase16-advanced-ai'] = list(ADVANCED_AI_TESTS)
     if phase16:
-        plan['frontend_groups'].extend([WORKSPACE_CONTRACT_TESTS, REQUEST_POLLING_TESTS, WORKFLOW_CONTRACT_TESTS, CONNECTION_TESTS])
+        plan['frontend_groups'].extend([WORKSPACE_CONTRACT_TESTS, REQUEST_POLLING_TESTS, WORKFLOW_CONTRACT_TESTS, CONNECTION_TESTS, DASHBOARD_TESTS])
     return plan
