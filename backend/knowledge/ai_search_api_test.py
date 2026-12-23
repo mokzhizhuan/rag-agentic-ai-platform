@@ -41,6 +41,14 @@ class AiSearchApiTests(TestCase):
             self.assertEqual(response["Cache-Control"], "no-store")
             self.assertIn("total", response.data["timings"])
 
+    def test_agent_mode(self):
+        response = self.post(mode="agent")
+        self.assertEqual((response.status_code, response.data["status"]), (200, "evidence"))
+        self.assertEqual([e["chunk_id"] for e in response.data["evidence"]], [self.a.pk])
+        self.assertEqual(response.data["trace"][0]["step"], "plan")
+        self.assertNotIn("coolant", str(response.data["trace"]))
+        self.assertEqual(self.post(mode="agent", ids=[self.b.document_id]).status_code, 400)
+
     def test_foreign_document_is_refused(self):
         self.assertEqual(self.post(ids=[self.b.document_id]).status_code, 400)
         self.embed.assert_not_called()

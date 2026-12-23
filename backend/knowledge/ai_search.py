@@ -1,8 +1,8 @@
 """Validated entry point for the AI search endpoint."""
-from . import graph_store, ml_search
+from . import adaptive_agent, graph_store, ml_search
 from .embeddings import config
 
-MODES = ("ml", "graph")
+MODES = ("ml", "graph", "agent")
 EVIDENCE = ("chunk_id", "document_id", "filename", "page", "chunk_index", "hop", "path", "clauses")
 
 
@@ -26,7 +26,8 @@ def run(data, owner):
     question, ids, mode = normalize(data)
     if config()[0] != "ollama":
         raise ValueError("Local embeddings required")
-    engine = ml_search.search if mode == "ml" else graph_store.retrieve
+    engine = {"ml": ml_search.search, "graph": graph_store.retrieve, "agent": adaptive_agent.run}[mode]
     result = engine(question, owner, document_ids=ids)
-    keep = ("confidence", "links", "timings", "lexical", "reranker", "reranker_source", "questions", "uncovered")
+    keep = ("confidence", "links", "timings", "lexical", "reranker", "reranker_source", "questions", "uncovered",
+            "status", "answer", "citations", "rounds", "trace")
     return dict({k: result[k] for k in keep if k in result}, mode=mode, evidence=public(result["evidence"]))
