@@ -5,6 +5,7 @@ from core.integration_views import system_readiness
 from core.capability_views import ai_capabilities
 
 from knowledge.views import documents, document_detail, semantic_search
+from knowledge.lab_views import research_lab
 from knowledge.comparison_views import retrieval_comparison
 urlpatterns = [
     path('api/health/', health),
@@ -20,6 +21,7 @@ urlpatterns = [
     path('api/knowledge/documents/', documents),
     path('api/knowledge/documents/<int:pk>/', document_detail),
     path('api/knowledge/search/', semantic_search),
+    path('api/knowledge/research-lab/', research_lab),
     path('api/knowledge/retrieval-comparison/', retrieval_comparison),
     
 ]

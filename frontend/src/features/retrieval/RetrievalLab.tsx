@@ -5,6 +5,7 @@ import { buildComparisonRequest, metadataFields, parseComparisonResponse, profil
 import type { ComparisonResponse, FilterDraft, RetrievalProfile } from '../../services/retrievalComparison';
 import '../../retrieval.css';
 import {RetrievalQuality} from './RetrievalQuality';
+import {ResearchPanel} from './ResearchPanel';
 
 export function RetrievalLab({workspace}: {workspace: Workspace}) {
     const [question,setQuestion]=useState('');
@@ -67,6 +68,7 @@ export function RetrievalLab({workspace}: {workspace: Workspace}) {
                 <button type="submit" disabled={!chosen.length||running}>{running?ragText("Retrieving sequentially…"):ragText("Run retrieval comparison")}</button>
             </fieldset>
         </form>
+        <ResearchPanel workspace={workspace}/>
         {running&&<p role="status">{ragText("Retrieval is running. Complex queries may require multiple local embedding requests.")}</p>}
         {error&&<p className="error" role="alert">{error}</p>}
         {result&&<div className="retrieval-results" aria-live="polite">
