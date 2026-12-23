@@ -38,6 +38,16 @@ class LangflowRAGTests(SimpleTestCase):
         self.mock_generate = self.generation_patch.start()
         self.addCleanup(self.generation_patch.stop)
 
+        # Synthetic passages have no database rows; knowledge.retrieval_security_test
+        # covers the real check.
+        reauthorize = patch(
+            f"{MODULE}.reauthorize_passages",
+            side_effect=lambda passages, *args, **kwargs: passages,
+        )
+
+        self.mock_reauthorize = reauthorize.start()
+        self.addCleanup(reauthorize.stop)
+
         self.passages = [
             {
                 "document_id": 1,
@@ -82,6 +92,26 @@ class LangflowRAGTests(SimpleTestCase):
         )
 
         self.mock_generate.assert_called_once()
+
+    def test_changed_authorization_skips_generation(self):
+
+        self.mock_reauthorize.side_effect = ValueError(
+            "Unable to reauthorize retrieved evidence."
+        )
+
+        with self.assertRaises(ValueError):
+
+            answer_with_langflow(
+                "Which database is used?",
+                "owner-a",
+            )
+
+        self.assertEqual(
+            self.mock_reauthorize.call_args.args[:2],
+            (self.passages, "owner-a"),
+        )
+
+        self.mock_generate.assert_not_called()
 
     def test_no_evidence_skips_generation(self):
 

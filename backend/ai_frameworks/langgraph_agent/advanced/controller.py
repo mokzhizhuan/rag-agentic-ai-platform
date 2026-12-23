@@ -51,7 +51,8 @@ class Controller:
         try:
             authorize_evidence(s['retrieved_evidence'], self.context.owner_sub)
         except Exception:
-            fail_run(s,'tool_error')
+            # Same code as the publication guard, so revocation is audited as a denial.
+            fail_run(s,'retrieval_evidence_changed')
             return False
         return True
 

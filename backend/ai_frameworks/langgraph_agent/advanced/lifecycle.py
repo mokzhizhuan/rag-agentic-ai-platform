@@ -3,7 +3,7 @@ from .state import AdvancedAgentState
 
 TERMINAL = frozenset({'completed', 'failed', 'cancelled'})
 VALID = TERMINAL | {'pending', 'running'}
-ERROR_CODES = frozenset({'execution_error', 'provider_error', 'tool_error', 'iteration_limit', 'tool_limit', 'model_limit', 'invalid_state'})
+ERROR_CODES = frozenset({'execution_error', 'provider_error', 'tool_error', 'iteration_limit', 'tool_limit', 'model_limit', 'invalid_state', 'retrieval_evidence_changed'})
 
 
 def _status(state: AdvancedAgentState) -> str:

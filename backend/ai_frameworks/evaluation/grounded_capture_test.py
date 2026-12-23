@@ -22,7 +22,9 @@ class GroundedCaptureTests(TestCase):
             args = stream.call_args.kwargs
             self.assertEqual(args['engine'],engine)
             self.assertEqual(args['passages'],[])
-            self.assertIn(self.sentence,args['system_override'])
+            # Evidence travels as user data, never as system policy.
+            self.assertIn(self.sentence,args['question'])
+            self.assertNotIn(self.sentence,args['system_override'])
 
     def test_missing_citation_fallback(self):
         stream = Mock(return_value=iter(['PostgreSQL.']))

@@ -76,7 +76,10 @@ class LangflowBenchmarkTests(unittest.TestCase):
 
         self.env_patch = patch.dict(
             os.environ,
-            {"LANGFLOW_BENCHMARK_ENABLED": "true"},
+            {
+                "LANGFLOW_ENABLED": "true",
+                "LANGFLOW_BENCHMARK_ENABLED": "true",
+            },
         )
 
         self.env_patch.start()
@@ -396,6 +399,17 @@ class LangflowBenchmarkTests(unittest.TestCase):
 
 
 class LangflowContextCaptureTests(unittest.TestCase):
+
+    def setUp(self):
+
+        # Synthetic passages have no database rows.
+        reauthorize = patch(
+            f"{RAG}.reauthorize_passages",
+            side_effect=lambda passages, *args, **kwargs: passages,
+        )
+
+        reauthorize.start()
+        self.addCleanup(reauthorize.stop)
 
     @patch(f"{RAG}.run_langflow_rag")
     @patch(f"{RAG}.retrieve_passages")
