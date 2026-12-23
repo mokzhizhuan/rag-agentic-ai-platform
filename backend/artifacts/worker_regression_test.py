@@ -116,17 +116,22 @@ class GenerationWorkerRegressionTests(SimpleTestCase):
 
         with self.assertLogs(
             worker.log,
-            level="ERROR",
-        ):
+            level="WARNING",
+        ) as logs:
             worker.process_job(self.job.id)
 
         values = self.final_update()
 
         self.assertEqual(values["status"], "failed")
 
-        self.assertIn(
-            "Synthetic provider failure",
+        self.assertEqual(
             values["error"],
+            "Generation failed.",
+        )
+
+        self.assertNotIn(
+            "Synthetic provider failure",
+            str(logs.output),
         )
 
         self.cleanup.assert_called_once_with(self.job)
@@ -140,8 +145,8 @@ class GenerationWorkerRegressionTests(SimpleTestCase):
 
         with self.assertLogs(
             worker.log,
-            level="ERROR",
-        ):
+            level="WARNING",
+        ) as logs:
             worker.process_job(self.job.id)
 
         self.assertEqual(

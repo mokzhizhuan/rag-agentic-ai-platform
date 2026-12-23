@@ -34,7 +34,9 @@ class GraphFlowGroundingTests(SimpleTestCase):
         self.assertEqual(result['retrieved_contexts'], [self.text])
         self.assertTrue(result['generation_performed'])
         self.assertIsNone(result['metrics']['first_token_ms'])
-        self.assertIn(self.text, stream.call_args.kwargs['system_override'])
+        # Evidence travels as user data, never as system policy.
+        self.assertIn(self.text, stream.call_args.kwargs['question'])
+        self.assertNotIn(self.text, stream.call_args.kwargs['system_override'])
 
     def test_graph_model_abstention_recovers_explicit_sentence(self):
         result, stream = self.graph(self.question, ABSTENTION)
@@ -58,6 +60,7 @@ class GraphFlowGroundingTests(SimpleTestCase):
     def flow(self, question, grounded=True):
         with patch('ai_frameworks.langflow.rag.get_langflow_config'), \
              patch('ai_frameworks.langflow.rag.retrieve_passages', return_value=[self.passage]), \
+             patch('ai_frameworks.langflow.rag.reauthorize_passages', side_effect=lambda passages, *a, **k: passages), \
              patch('ai_frameworks.evaluation.grounded_capture.registry_for', return_value=self.registry), \
              patch('ai_frameworks.langflow.rag.run_langflow_rag',return_value={'answer':'PostgreSQL. [1]'}) as run:
             result = answer_with_langflow(question,'owner-a',capture_context=True,document_ids=[17],grounded=grounded)

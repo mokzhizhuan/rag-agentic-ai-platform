@@ -25,6 +25,15 @@ PASSAGES = [
 
 class LlamaIndexBenchmarkTests(unittest.TestCase):
 
+    def setUp(self):
+        # Synthetic passages have no database rows.
+        reauthorize = patch(
+            "ai_frameworks.benchmarks.runner.reauthorize_passages",
+            side_effect=lambda passages, *args, **kwargs: passages,
+        )
+        reauthorize.start()
+        self.addCleanup(reauthorize.stop)
+
     def test_five_engines_registered(self):
         self.assertEqual(
             BENCHMARK_ENGINES,

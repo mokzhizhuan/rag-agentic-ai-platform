@@ -105,7 +105,9 @@ class SecurityTests(TestCase):
 
     def settled(self):
         c=Controller(USER,model=lambda *_:'{"action":"tool","name":"knowledge_search","arguments":{"question":"database"}}',tool=lambda *_:[PASSAGE])
-        s=c.initial('Find database');c.initialize(s);c.plan(s);c.execute(s);validate_runtime(s)
+        s=c.initial('Find database');c.initialize(s);c.plan(s)
+        with patch.object(client,'verify_scope'): c.execute(s)
+        self.assertEqual(s['retrieved_evidence'],[PASSAGE]);validate_runtime(s)
         return s
 
     def test_checkpoint_forged_evidence_and_history(self):

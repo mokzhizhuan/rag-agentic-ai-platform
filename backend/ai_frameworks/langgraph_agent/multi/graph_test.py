@@ -1,10 +1,11 @@
 from unittest import TestCase
 from uuid import uuid4
 from .engine import Team
-from .engine_test import USER
+from .engine_test import USER, accept_synthetic_evidence
 from .graph import run_graph
 
 class MultiGraphTests(TestCase):
+    def setUp(self):accept_synthetic_evidence(self)
     def test_actual_graph(self):
         replies=iter(['{"role":"calculation","task":"2+2"}','{"expression":"2+2"}','{"role":"finish","task":""}','4','{"verdict":"accept"}'])
         team=Team(USER,uuid4(),'Calculate 2+2 for a report',model=lambda *_:next(replies),tool=lambda *_:'4')
