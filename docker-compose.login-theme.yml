@@ -1,3 +1,4 @@
+# No longer needed: docker-compose.yml mounts the theme. Kept so existing commands still work.
 services:
   keycloak:
     volumes:

@@ -19,6 +19,9 @@ def main():
 
     root = Path(__file__).resolve().parents[1]
     realm = json.loads((root / "keycloak/rag-app-realm.json").read_text(encoding="utf-8"))
+    # Cedar does not mount the RAG Workspace theme.
+    realm.pop("loginTheme", None)
+    realm.pop("accountTheme", None)
     origin = f"https://{hostname}"
     realm.update(displayName="Cedar Workspace", sslRequired="external", registrationAllowed=False)
     frontend = next(client for client in realm["clients"] if client["clientId"] == "rag-frontend")

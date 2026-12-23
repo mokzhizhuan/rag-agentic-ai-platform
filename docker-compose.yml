@@ -151,6 +151,7 @@ services:
       - '127.0.0.1:8180:8080'
     volumes:
       - ./keycloak/rag-app-realm.json:/opt/keycloak/data/import/rag-app-realm.json:ro
+      - ./keycloak/themes/rag-workspace:/opt/keycloak/themes/rag-workspace:ro
     depends_on:
       db:
         condition: service_healthy

@@ -1,70 +1,97 @@
-html.pf-v5-theme-dark {
+/* atkinson-hyperlegible-next-latin-ext-wght-normal */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(../fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* atkinson-hyperlegible-next-latin-wght-normal */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+/* Colours match frontend/src/tokens.css; runtime_source_test.py checks that they stay the same. */
+:root {
+  color-scheme: light;
+  --canvas:#edf1f0; --surface:#ffffff; --raised:#f4f7f6; --raised-2:#e3eae8; --sunken:#fafcfb;
+  --ink:#12211f; --ink-2:#4a5c59; --line:#d5dedc; --line-strong:#7f918e;
+  --accent:#0b5d63; --accent-hover:#084a4f; --on-accent:#ffffff; --accent-ink:#0b5d63; --accent-line:#7fb0b2; --selected:#dcebea;
+  --marker:#ffe070; --marker-ink:#2b2300; --shade:rgb(18 33 31 / .16);
+  --ok-ink:#17653f; --ok-tint:#dff2e6; --ok-line:#9ccfb0;
+  --warn-ink:#744700; --warn-tint:#fff0cf; --warn-line:#e0b65c;
+  --bad-ink:#a52a22; --bad-tint:#fce7e4; --bad-line:#e2a29b;
+}
+:root.pf-v5-theme-dark {
   color-scheme: dark;
-  --workspace-background: #0d1422;
-  --workspace-surface: #111827;
-  --workspace-raised: #232e50;
-  --workspace-border: #465571;
-  --workspace-text: #f8fafc;
-  --workspace-muted: #c1cde0;
-  --workspace-link: #b6c3ff;
-  --workspace-primary: #4438bd;
-  --workspace-primary-hover: #5146ce;
-
-  --pf-v5-global--BackgroundColor--100: var(--workspace-background);
-  --pf-v5-global--BackgroundColor--200: var(--workspace-surface);
-  --pf-v5-global--BackgroundColor--300: var(--workspace-raised);
-  --pf-v5-global--Color--100: var(--workspace-text);
-  --pf-v5-global--Color--200: var(--workspace-muted);
-  --pf-v5-global--BorderColor--100: var(--workspace-border);
-  --pf-v5-global--BorderColor--200: var(--workspace-border);
-  --pf-v5-global--Link--Color: var(--workspace-link);
-  --pf-v5-global--Link--Color--hover: var(--workspace-text);
-  --pf-v5-global--primary-color--100: var(--workspace-primary);
-  --pf-v5-global--primary-color--200: var(--workspace-primary-hover);
+  --canvas:#0f1a1b; --surface:#162425; --raised:#1c2d2e; --raised-2:#274041; --sunken:#111e1f;
+  --ink:#e7f0ee; --ink-2:#afc1be; --line:#2c4041; --line-strong:#6b8583;
+  --accent:#1f7a7e; --accent-hover:#256f73; --on-accent:#ffffff; --accent-ink:#83d3d1; --accent-line:#3d6f70; --selected:#1f3b3c;
+  --marker:#f0cc5c; --marker-ink:#2b2300; --shade:rgb(0 0 0 / .45);
+  --ok-ink:#8fdcae; --ok-tint:#173726; --ok-line:#326c4b;
+  --warn-ink:#f1cd80; --warn-tint:#3b2d11; --warn-line:#7d6128;
+  --bad-ink:#f5aaa2; --bad-tint:#43211f; --bad-line:#874740;
 }
 
-body[data-page-id="account"],
-body[data-page-id="account"] .keycloak__loading-container {
-  background-color: #0d1422;
-  color: #f8fafc;
+:root, :root.pf-v5-theme-dark {
+  --pf-v5-global--FontFamily--text: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: var(--pf-v5-global--FontFamily--text);
+  --pf-v5-global--BackgroundColor--100: var(--surface);
+  --pf-v5-global--BackgroundColor--200: var(--canvas);
+  --pf-v5-global--BackgroundColor--300: var(--raised);
+  --pf-v5-global--Color--100: var(--ink);
+  --pf-v5-global--Color--200: var(--ink-2);
+  --pf-v5-global--BorderColor--100: var(--line);
+  --pf-v5-global--BorderColor--200: var(--line-strong);
+  --pf-v5-global--BorderColor--300: var(--line);
+  --pf-v5-global--link--Color: var(--accent-ink);
+  --pf-v5-global--link--Color--hover: var(--ink);
+  --pf-v5-global--primary-color--100: var(--accent);
+  --pf-v5-global--primary-color--200: var(--accent-hover);
+  --pf-v5-global--active-color--100: var(--accent-ink);
+  --pf-v5-global--danger-color--100: var(--bad-ink);
+  --pf-v5-global--danger-color--200: var(--bad-ink);
 }
 
-.pf-v5-theme-dark .pf-v5-c-masthead {
-  --pf-v5-c-masthead--BackgroundColor: var(--workspace-surface);
-  border-bottom: 1px solid var(--workspace-border);
-}
+body[data-page-id=account], body[data-page-id=account] .keycloak__loading-container { background: var(--canvas); color: var(--ink); }
+.pf-v5-c-page { --pf-v5-c-page--BackgroundColor: var(--canvas); }
+.pf-v5-c-page .pf-v5-c-masthead { --pf-v5-c-masthead--BackgroundColor: var(--canvas); background: var(--canvas); color: var(--ink); border-bottom: 1px solid var(--line); }
+.pf-v5-c-page .pf-v5-c-masthead :is(.pf-v5-c-masthead__main, .pf-v5-c-masthead__content, .pf-v5-c-toolbar, .pf-v5-c-toolbar__content) { background: transparent; }
+.pf-v5-c-page .pf-v5-c-masthead :is(.pf-v5-c-menu-toggle, .pf-v5-c-button) { color: var(--ink); }
+.pf-v5-c-page .pf-v5-c-masthead .pf-v5-c-menu-toggle { background: var(--surface); border-radius: 6px; }
+.pf-v5-c-page .pf-v5-c-page__sidebar { --pf-v5-c-page__sidebar--BackgroundColor: var(--canvas); background: var(--canvas); border-right: 1px solid var(--line); box-shadow: none; }
+.pf-v5-c-page .pf-v5-c-page__main-section { --pf-v5-c-page__main-section--BackgroundColor: var(--canvas); background: var(--canvas); }
 
-.pf-v5-theme-dark .pf-v5-c-page__sidebar {
-  --pf-v5-c-page__sidebar--BackgroundColor: var(--workspace-surface);
-}
+/* The current page uses the same yellow marker as the app sidebar */
+.pf-v5-c-page__sidebar .pf-v5-c-nav { padding: 12px; }
+.pf-v5-c-page__sidebar .pf-v5-c-nav__link { padding: 9px 12px; border-radius: 6px; color: var(--ink); }
+.pf-v5-c-page__sidebar .pf-v5-c-nav__link::before, .pf-v5-c-page__sidebar .pf-v5-c-nav__link::after, .pf-v5-c-page__sidebar .pf-v5-c-nav__item::before { display: none; }
+.pf-v5-c-page__sidebar .pf-v5-c-nav__link:hover { background: var(--raised-2); color: var(--ink); }
+.pf-v5-c-page__sidebar .pf-v5-c-nav__link.pf-m-current { background: var(--marker); color: var(--marker-ink); font-weight: 700; }
 
-.pf-v5-theme-dark .pf-v5-c-page__main-section {
-  --pf-v5-c-page__main-section--BackgroundColor: var(--workspace-background);
-}
-
-.pf-v5-theme-dark .pf-v5-c-nav__link {
-  --pf-v5-c-nav__link--m-current--BackgroundColor: var(--workspace-raised);
-  --pf-v5-c-nav__link--m-current--Color: var(--workspace-text);
-}
-
-.pf-v5-theme-dark .pf-v5-c-button.pf-m-primary {
-  --pf-v5-c-button--m-primary--BackgroundColor: var(--workspace-primary);
-  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--workspace-primary-hover);
-  --pf-v5-c-button--m-primary--Color: var(--workspace-text);
-}
-
-.pf-v5-theme-dark .pf-v5-c-form-control {
-  --pf-v5-c-form-control--BackgroundColor: var(--workspace-surface);
-}
-
-.pf-v5-theme-dark :is(a, button, input, select, textarea):focus-visible {
-  outline: 2px solid var(--workspace-link);
-  outline-offset: 2px;
-}
-
-.pf-v5-theme-dark .pf-v5-c-masthead .pf-v5-c-brand {
-  width: auto;
-  height: 36px;
-  max-width: 100%;
-  object-fit: contain;
-}
+.pf-v5-c-page :is(h1, h2, h3, .pf-v5-c-title) { font-weight: 700; }
+.pf-v5-c-button { border-radius: 6px; }
+.pf-v5-c-button.pf-m-primary { background: var(--accent); color: var(--on-accent); }
+.pf-v5-c-button.pf-m-primary:hover { background: var(--accent-hover); }
+.pf-v5-c-button:is(.pf-m-secondary, .pf-m-link):not(.pf-m-danger) { color: var(--accent-ink); }
+.pf-v5-c-button.pf-m-secondary::after { border-color: var(--line-strong); border-radius: 6px; }
+.pf-v5-c-form-control { --pf-v5-c-form-control--BackgroundColor: var(--sunken); --pf-v5-c-form-control--Color: var(--ink); background: var(--sunken); border-radius: 6px; }
+.pf-v5-c-form-control::before, .pf-v5-c-form-control::after { border-color: var(--line-strong); border-radius: 6px; }
+.pf-v5-c-form-control::after { border-bottom-width: 1px; }
+.pf-v5-c-form-control.pf-m-readonly { background: var(--raised-2); }
+.pf-v5-c-form__label-required { color: var(--bad-ink); }
+.pf-v5-c-data-list, .pf-v5-c-data-list__item { --pf-v5-c-data-list__item--BackgroundColor: var(--surface); background: var(--surface); }
+.pf-v5-c-data-list__item { --pf-v5-c-data-list__item--BorderBottomWidth: 1px; --pf-v5-c-data-list__item--BorderBottomColor: var(--line); }
+.pf-v5-c-data-list { --pf-v5-c-data-list--BorderTopWidth: 1px; border: 1px solid var(--line); border-radius: 8px; }
+.pf-v5-c-empty-state { color: var(--ink); }
+:is(.pf-v5-c-menu, .pf-v5-c-modal-box) { background: var(--surface); color: var(--ink); }
+.pf-v5-c-menu__item { color: var(--ink); }
+:is(a, button, input, select, textarea):focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.pf-v5-c-masthead .pf-v5-c-brand { width: auto; height: 28px; max-width: 100%; }
