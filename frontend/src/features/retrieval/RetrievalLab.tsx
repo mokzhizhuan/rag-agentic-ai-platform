@@ -6,6 +6,7 @@ import type { ComparisonResponse, FilterDraft, RetrievalProfile } from '../../se
 import '../../retrieval.css';
 import {RetrievalQuality} from './RetrievalQuality';
 import {ResearchPanel} from './ResearchPanel';
+import {AiSearchPanel} from './AiSearchPanel';
 
 export function RetrievalLab({workspace}: {workspace: Workspace}) {
     const [question,setQuestion]=useState('');
@@ -69,6 +70,7 @@ export function RetrievalLab({workspace}: {workspace: Workspace}) {
             </fieldset>
         </form>
         <ResearchPanel workspace={workspace}/>
+        <AiSearchPanel workspace={workspace}/>
         {running&&<p role="status">{ragText("Retrieval is running. Complex queries may require multiple local embedding requests.")}</p>}
         {error&&<p className="error" role="alert">{error}</p>}
         {result&&<div className="retrieval-results" aria-live="polite">
