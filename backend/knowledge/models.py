@@ -39,3 +39,27 @@ class KnowledgeChunk(models.Model):
     embedding = VectorField()  # variable dimensions: provider models may differ
     class Meta:
         constraints = [models.UniqueConstraint(fields=['document','index'], name='unique_document_chunk')]
+
+
+class KnowledgeGraphIndex(models.Model):
+    """Marks a document whose entities were extracted by a given version."""
+    document = models.OneToOneField(KnowledgeDocument, related_name='graph_index', on_delete=models.CASCADE)
+    version = models.PositiveSmallIntegerField()
+    indexed_at = models.DateTimeField(auto_now=True)
+
+
+class KnowledgeMention(models.Model):
+    """One entity in one chunk. Ownership is always resolved through the document.
+
+    There is no separate entity table, so deleting a document leaves no
+    extracted names behind.
+    """
+    document = models.ForeignKey(KnowledgeDocument, related_name='mentions', on_delete=models.CASCADE)
+    chunk = models.ForeignKey(KnowledgeChunk, related_name='mentions', on_delete=models.CASCADE)
+    key = models.CharField(max_length=120)
+    label = models.CharField(max_length=120)
+    kind = models.CharField(max_length=10)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['chunk', 'key'], name='unique_chunk_entity')]
+        indexes = [models.Index(fields=['key', 'document'], name='kb_mention_key_doc_idx')]
