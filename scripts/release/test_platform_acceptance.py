@@ -27,7 +27,7 @@ class PlatformRegressionTests(unittest.TestCase):
 
         for group in ('backend', 'unit'):
             self.assertEqual(old[group], new[group])
-        self.assertEqual(new['frontend_groups'], old['frontend_groups'] + [suite_inventory.WORKSPACE_CONTRACT_TESTS, suite_inventory.REQUEST_POLLING_TESTS, suite_inventory.WORKFLOW_CONTRACT_TESTS, suite_inventory.CONNECTION_TESTS])
+        self.assertEqual(new['frontend_groups'], old['frontend_groups'] + [suite_inventory.WORKSPACE_CONTRACT_TESTS, suite_inventory.REQUEST_POLLING_TESTS, suite_inventory.WORKFLOW_CONTRACT_TESTS, suite_inventory.CONNECTION_TESTS, suite_inventory.DASHBOARD_TESTS])
         self.assertTrue((common.ROOT / 'frontend/tsconfig.workspace-contracts-test.json').is_file())
         self.assertTrue((common.ROOT / 'frontend/tests/workspace-contracts.test.cjs').is_file())
         self.assertTrue((common.ROOT / 'frontend/tsconfig.request-polling-test.json').is_file())

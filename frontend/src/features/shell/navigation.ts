@@ -2,7 +2,7 @@ import type { Page } from '../../services/routes';
 
 export const navigation: { label: string; items: { page: Page; label: string; icon: string }[] }[] = [
   { label: 'Workspace', items: [
-    { page: 'overview', label: 'Home', icon: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z' },
+    { page: 'overview', label: 'Dashboard', icon: 'M4 4h7v9H4z M13 4h7v5h-7z M13 11h7v9h-7z M4 15h7v5H4z' },
     { page: 'chat', label: 'AI Assistant', icon: 'M4 5h16v11H9l-5 4z' },
     { page: 'documents', label: 'Knowledge Library', icon: 'M5 4h4v16H5z M9 4h4v16H9z M14 5l4-1 3 15-4 1z' },
     { page: 'create', label: 'Create Studio', icon: 'M4 20l1-5L16 4l4 4L9 19z M13 7l4 4' },

@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "CommonJS",
+    "types": [],
+    "rootDir": "src",
+    "outDir": "/tmp/dashboard-contracts"
+  },
+  "files": [
+    "src/features/overview/dashboardData.ts"
+  ]
+}
