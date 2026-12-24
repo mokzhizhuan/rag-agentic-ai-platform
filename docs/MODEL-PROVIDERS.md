@@ -73,6 +73,8 @@ Keys are Docker secrets: files in the ignored `secrets` folder, mounted read-onl
    docker compose -f docker-compose.yml -f docker-compose.model-providers.yml up -d --force-recreate backend celery-worker
    ```
 
+**On the network copy** (`https://<address>`), use this for step 2 instead: `powershell -ExecutionPolicy Bypass -File scripts/self-hosted/network.ps1 -Mode Start -OnlineProviders On`. See the [network guide](operations/SELF-HOSTED-NETWORK.md#online-ai-providers-optional).
+
 Docker needs a file for every provider in the list, even an empty one. After an update that adds a provider, run the script once; it creates any missing files.
 
 Use both `-f` files every time you start the stack, or hosted keys will not be mounted. To remove a key, empty its file in `secrets` and restart.

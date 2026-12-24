@@ -1,6 +1,6 @@
 # Share RAG Workspace on your own network
 
-This runs RAG Workspace on one computer you own and lets other people on the same private network use it in a browser. It needs no cloud account or API key. Documents, accounts, chat and the AI models stay on that computer.
+This runs RAG Workspace on one computer you own and lets other people on the same private network use it in a browser. It needs no cloud account or API key. Documents, accounts, chat and the AI models stay on that computer unless you turn on [online AI providers](#online-ai-providers-optional).
 
 Internet access is needed only to download images, packages and models during setup and updates.
 
@@ -81,11 +81,25 @@ If the computer's address changes, run `Setup` with the new address and then `St
 
 Backups contain private documents and an admin password. Keep a copy on another disk. To move to a new computer, copy the repository and a backup there, then run `Setup` and `Restore`.
 
+## Online AI providers (optional)
+
+The workspace uses only Ollama until you turn online providers on. Store your keys first, as described in [Models and providers](../MODEL-PROVIDERS.md#add-a-key), then run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/self-hosted/network.ps1 -Mode Start -OnlineProviders On
+```
+
+The choice is remembered. Use `-OnlineProviders Off` to go back to Ollama only.
+
+- **Privacy:** when someone picks an online provider, it receives their question and the matching passages from their documents.
+- **Shared keys:** everyone who signs in uses the same keys, free limits and paid credit. Leave a paid provider's key empty if you do not want others to spend it.
+- Ollama stays the default, and search always uses the local model.
+
 ## Limits
 
 - On a computer without a graphics card, answers slow down when several people ask at once. Model calls wait in a queue, and a person may be asked to try again when it is full. Per-person limits are on.
 - Each answer uses the 5 best passages, found by meaning and by exact words (`RAG_TOP_K` in `compose.self-hosted.yml`). A small model such as `llama3.2` can still say it found nothing when the answer is there; asking a more specific question can help.
 - Models stay in memory for 15 minutes after the last question, so the first question after a longer break is slower. `ollama ps` shows whether a model is loaded and whether it uses the processor or the graphics card.
-- Cloud AI providers, web research and Langflow are not part of this setup.
+- Online AI providers are off unless you turn them on (see above). Web research and Langflow are not part of this setup.
 - Password reset by email needs a mail server. Until you configure one in Keycloak, reset passwords from the admin page.
 - One computer runs everything, so the workspace is unavailable while it is off. There has been no independent security review.

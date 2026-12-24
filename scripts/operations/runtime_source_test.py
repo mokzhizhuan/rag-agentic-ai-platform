@@ -172,6 +172,14 @@ class NetworkStackTests(unittest.TestCase):
             for key in ('RAG_LANGSMITH_ENABLED', 'RAG_LANGFUSE_ENABLED', 'LANGSMITH_TRACING'):
                 self.assertEqual(environment[key], 'false')
 
+    def test_online_provider_keys_are_an_opt_in_overlay(self):
+        overlay = yaml.safe_load((ROOT / 'compose.self-hosted.providers.yml').read_text(encoding='utf-8'))
+        keys = {p.secret for p in HOSTED_TEXT_PROVIDERS.values()} | {'openai_api_key'}
+        self.assertEqual(overlay['secrets'], {name: {'file': f'./secrets/{name}.txt'} for name in keys})
+        self.assertEqual({name: set(row['secrets']) for name, row in overlay['services'].items()},
+                         {'backend': keys, 'celery-worker': keys})
+        self.assertNotIn('_api_key', self.text)
+
     def test_models_stay_loaded_between_questions(self):
         # Resource admission unloads the model after 60 seconds by default, so each pause costs a reload.
         for name in ('backend', 'celery-worker'):

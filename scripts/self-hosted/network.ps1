@@ -6,6 +6,7 @@ param(
     [ValidateSet('Setup','Start','Stop','Status','AddUser','Backup','Restore')][string]$Mode = 'Status',
     [string]$Address,
     [switch]$UseHostOllama,
+    [ValidateSet('On','Off')][string]$OnlineProviders,
     [string]$User,
     [ValidateSet('rag-user','rag-admin','rag-knowledge-manager','rag-content-creator','rag-workflow-designer','rag-ai-engineer','rag-auditor','rag-operator')][string]$Role = 'rag-user',
     [string]$From
@@ -17,6 +18,7 @@ $envFile = Join-Path $root '.env.network'
 $private = Join-Path $root 'secrets/network'
 $certificate = Join-Path $root 'rag-workspace-ca.crt'
 $compose = @('compose','--env-file','.env.network','-f','compose.self-hosted.yml')
+$providerFile = 'compose.self-hosted.providers.yml'
 
 function Invoke-Compose {
     & docker @compose @args
@@ -56,6 +58,18 @@ function Export-Certificate {
     }
     Invoke-Compose cp gateway:/data/caddy/pki/authorities/local/root.crt $certificate
 }
+function Add-ProviderFile {
+    if (-not (Test-Path $envFile) -or (Get-Settings).RAG_ONLINE_PROVIDERS -ne 'On') { return }
+    # Docker needs every key file to exist. An empty file means no key.
+    foreach ($match in [regex]::Matches([IO.File]::ReadAllText((Join-Path $root $providerFile)), 'secrets/\w+\.txt')) {
+        $path = Join-Path $root $match.Value
+        if (-not (Test-Path $path)) {
+            New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null
+            Write-Text $path ''
+        }
+    }
+    $script:compose += @('-f', $providerFile)
+}
 function Start-Network {
     $settings = Get-Settings
     $origin = "https://$($settings.RAG_HOST)"
@@ -73,6 +87,13 @@ function Start-Network {
 }
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Docker is not installed or not on PATH.' }
+if ($OnlineProviders) {
+    if ($Mode -ne 'Start') { throw 'Use -OnlineProviders with -Mode Start.' }
+    Get-Settings | Out-Null
+    $lines = @([IO.File]::ReadAllLines($envFile) | Where-Object { $_ -and $_ -notmatch '^RAG_ONLINE_PROVIDERS=' })
+    Write-Text $envFile ((($lines + "RAG_ONLINE_PROVIDERS=$OnlineProviders") -join "`n") + "`n")
+}
+Add-ProviderFile
 
 switch ($Mode) {
     'Setup' {
@@ -92,7 +113,8 @@ switch ($Mode) {
         $chat = 'llama3.2'; if ($current.OLLAMA_CHAT_MODEL) { $chat = $current.OLLAMA_CHAT_MODEL }
         $embed = 'granite-embedding:278m'; if ($current.OLLAMA_EMBED_MODEL) { $embed = $current.OLLAMA_EMBED_MODEL }
         $profileName = 'bundled-ollama'; if ($UseHostOllama) { $profileName = '' }
-        Write-Text $envFile "RAG_HOST=$Address`nCOMPOSE_PROFILES=$profileName`nOLLAMA_CHAT_MODEL=$chat`nOLLAMA_EMBED_MODEL=$embed`n"
+        $online = 'Off'; if ($current.RAG_ONLINE_PROVIDERS) { $online = $current.RAG_ONLINE_PROVIDERS }
+        Write-Text $envFile "RAG_HOST=$Address`nCOMPOSE_PROFILES=$profileName`nOLLAMA_CHAT_MODEL=$chat`nOLLAMA_EMBED_MODEL=$embed`nRAG_ONLINE_PROVIDERS=$online`n"
 
         # People get accounts from you. Self-registration and password emails need a mail server.
         $realm = [IO.File]::ReadAllText((Join-Path $root 'keycloak/rag-app-realm.json')) | ConvertFrom-Json

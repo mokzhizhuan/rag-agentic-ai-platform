@@ -1,0 +1,37 @@
+# Optional online AI providers for the network workspace. Off unless you turn them on:
+#   scripts/self-hosted/network.ps1 -Mode Start -OnlineProviders On
+# Everyone who signs in can then use these keys.
+services:
+  backend:
+    secrets: &keys
+      - openai_api_key
+      - gemini_api_key
+      - groq_api_key
+      - openrouter_api_key
+      - mistral_api_key
+      - cohere_api_key
+      - nvidia_api_key
+      - sambanova_api_key
+      - claude_api_key
+  celery-worker:
+    secrets: *keys
+
+secrets:
+  openai_api_key:
+    file: ./secrets/openai_api_key.txt
+  gemini_api_key:
+    file: ./secrets/gemini_api_key.txt
+  groq_api_key:
+    file: ./secrets/groq_api_key.txt
+  openrouter_api_key:
+    file: ./secrets/openrouter_api_key.txt
+  mistral_api_key:
+    file: ./secrets/mistral_api_key.txt
+  cohere_api_key:
+    file: ./secrets/cohere_api_key.txt
+  nvidia_api_key:
+    file: ./secrets/nvidia_api_key.txt
+  sambanova_api_key:
+    file: ./secrets/sambanova_api_key.txt
+  claude_api_key:
+    file: ./secrets/claude_api_key.txt
