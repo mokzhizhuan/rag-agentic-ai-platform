@@ -152,3 +152,47 @@ class AutoRoutingTests(TestCase):
             with patch('chat.views.stream_graph_events', return_value=iter(events)) as graph:
                 self.events(self.post(question=self.question, mode='auto', engine='langgraph', retrieval_profile='standard'))
             self.assertIs(graph.call_args.kwargs['force_knowledge'], expected)
+
+
+class CombinedSearchTests(TestCase):
+    """Standard answers rank passages by meaning and by exact words."""
+    setUp = GroundedChatIntegrationTests.setUp
+    post = GroundedChatIntegrationTests.post
+    events = GroundedChatIntegrationTests.events
+
+    def library(self):
+        doc = KnowledgeDocument.objects.create(owner_sub='grounded-a', filename='tools.txt', byte_size=1, status='ready',
+                                               embedding_provider='ollama', embedding_model='test')
+        for index, text in enumerate(['Clustering overview.', 'Grouping notes.', 'More grouping notes.']):
+            KnowledgeChunk.objects.create(document=doc, index=index, text=text, embedding=[1., .01*index, 0.])
+        # Further away in meaning, but it is the only passage with the exact name.
+        KnowledgeChunk.objects.create(document=doc, index=9, text='DBSCAN finds noise and duplicates.', embedding=[.6, .8, 0.])
+        # Exact name, but below the similarity threshold.
+        KnowledgeChunk.objects.create(document=doc, index=10, text='DBSCAN appears in an unrelated list.', embedding=[0., 0., 1.])
+
+    def sources(self, question='What does DBSCAN find?', **options):
+        with patch.dict('os.environ', RAG_TOP_K='2', RAG_MIN_SIMILARITY='0.15'), \
+                patch('chat.views.config', return_value=('ollama', 'test')), \
+                patch('chat.views.embed', return_value=[[1., 0., 0.]]) as embed, \
+                patch('chat.views.stream_with_engine', return_value=(x for x in ['Noise. [1]'])):
+            events = self.events(self.post(question=question, retrieval_profile='standard', **options))
+        embed.assert_called_once()
+        self.assertEqual(events[-1][0], 'done')
+        return next(p['sources'] for k, p in events if k == 'sources')
+
+    def test_exact_name_is_found(self):
+        self.library()
+        for engine in ('custom', 'haystack'):
+            sources = self.sources(engine=engine)
+            self.assertEqual(len(sources), 2)
+            match = next(s for s in sources if 'DBSCAN' in s['excerpt'])
+            self.assertEqual((match['chunk_index'], match['similarity']), (9, .6))
+
+    def test_meaning_still_works_without_shared_words(self):
+        self.library()
+        self.assertEqual([s['excerpt'] for s in self.sources('zzz qqq')][0],
+                         'Project Atlas uses PostgreSQL. The authentication service is Keycloak.')
+
+    def test_long_question(self):
+        self.library()
+        self.assertTrue(any('DBSCAN' in s['excerpt'] for s in self.sources('What does DBSCAN find? ' + 'please ' * 200)))
