@@ -138,6 +138,8 @@ def stream_generate(question, passages, history, provider_override=None, system_
             max_tokens = output_tokens
             if max_tokens is None:
                 max_tokens = hosted.output_tokens if hosted else int(os.getenv('OPENAI_MAX_TOKENS', '800' if is_reasoning else '180'))
+            elif hosted and hosted.always_thinks:
+                max_tokens += hosted.output_tokens
             stream_completion = not (provider == 'openrouter' and require_complete)
             payload = {
                 'model': model,
@@ -154,7 +156,7 @@ def stream_generate(question, passages, history, provider_override=None, system_
                 effort = os.getenv('OPENAI_REASONING_EFFORT', 'low').strip()
                 if effort:
                     payload['reasoning_effort'] = effort
-            else:
+            elif not (hosted and hosted.always_thinks):
                 payload['temperature'] = 0.2
 
             if require_complete and provider == 'groq' and model in ('openai/gpt-oss-20b', 'openai/gpt-oss-120b'):

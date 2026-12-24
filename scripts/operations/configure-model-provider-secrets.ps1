@@ -4,7 +4,7 @@
 param([string[]]$Only = @())
 
 $ErrorActionPreference = 'Stop'
-$providers = @('gemini', 'groq', 'openrouter', 'mistral', 'cohere', 'nvidia', 'sambanova')
+$providers = @('gemini', 'groq', 'openrouter', 'mistral', 'cohere', 'nvidia', 'sambanova', 'claude')
 $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
 $unknown = @($Only | Where-Object { $_ -notin $providers })
 if ($unknown.Count) {

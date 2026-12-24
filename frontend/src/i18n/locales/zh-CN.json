@@ -1227,6 +1227,7 @@
   "Trial keys allow 1,000 calls a month and are not for production use.": "试用密钥每月允许 1,000 次调用，不可用于生产环境。",
   "Free for evaluation and prototyping with a developer account.": "使用开发者账户可免费用于评估和原型开发。",
   "Free use is limited to about 20 requests a day for each model.": "免费使用限制为每个模型每天约 20 次请求。",
+  "Uses prepaid credit from your Claude Console account.": "使用您 Claude Console 账户中的预付额度。",
   "Every request is billed to your OpenAI account.": "每次请求都会计入您的 OpenAI 账户费用。",
   "All documents are searchable again.": "所有文档都可以再次搜索。",
   "The update stopped. Check that the embedding model is installed in Ollama, then continue.": "更新已停止。请确认 Ollama 中已安装嵌入模型，然后继续。",

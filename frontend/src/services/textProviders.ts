@@ -6,6 +6,7 @@ export const hostedTextOptions = [
     { id: 'cohere', label: 'Cohere' },
     { id: 'nvidia', label: 'NVIDIA' },
     { id: 'sambanova', label: 'SambaNova' },
+    { id: 'claude', label: 'Claude' },
 ] as const;
 
 export type TextProvider = 'ollama' | 'openai' | typeof hostedTextOptions[number]['id'];

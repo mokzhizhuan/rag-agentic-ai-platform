@@ -16,6 +16,8 @@ class HostedTextProvider:
     output_tokens: int = 1024
     access: str = 'free_tier'  # free_tier, trial or paid
     key_url: str = ''
+    # Claude rejects a custom temperature, and its thinking counts towards the token limit.
+    always_thinks: bool = False
 
     @property
     def base_url(self):
@@ -58,6 +60,13 @@ HOSTED_TEXT_PROVIDERS = {
         'SambaNova', 'https://api.sambanova.ai/v1/chat/completions',
         'sambanova_api_key', 'SAMBANOVA_CHAT_MODEL', 'gpt-oss-120b',
         output_tokens=2048, access='trial', key_url='https://cloud.sambanova.ai/apis',
+    ),
+    # shortcut: Anthropic's OpenAI-compatible endpoint, meant mainly for testing; move to its native API for heavy use.
+    'claude': HostedTextProvider(
+        'Claude', 'https://api.anthropic.com/v1/chat/completions',
+        'claude_api_key', 'CLAUDE_CHAT_MODEL', 'claude-haiku-5-5',
+        output_tokens=2048, access='paid', key_url='https://platform.claude.com/settings/keys',
+        always_thinks=True,
     ),
 }
 TEXT_PROVIDERS = ('ollama', 'openai', *HOSTED_TEXT_PROVIDERS)

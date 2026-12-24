@@ -35,7 +35,7 @@ The historical RAGAS evaluator keeps `nomic-embed-text` so old results stay comp
 
 ## Hosted providers
 
-Free access was checked in December 2026 from provider documentation and public search results. Limits change often; confirm them in the provider's console. The four newest providers have been tested against simulated responses, not with real keys.
+Free access was checked in December 2026 from provider documentation and public search results. Limits change often; confirm them in the provider's console. Claude and the four providers above it in the table have been tested against simulated responses, not with real keys.
 
 | Provider | Default model | Access |
 |---|---|---|
@@ -46,11 +46,14 @@ Free access was checked in December 2026 from provider documentation and public 
 | Cohere | `command-a-plus-05-2026` | Trial key: 1,000 calls a month, not for production |
 | NVIDIA | `nvidia/nemotron-3-super-120b-a12b` | Free for evaluation and prototyping |
 | SambaNova | `gpt-oss-120b` | About 20 free requests a day per model |
+| Claude | `claude-haiku-5-5` | Paid, prepaid credit. The cheapest current Claude model |
 | OpenAI | See `.env.example` | Paid |
 
 Not included: GitHub Models (closed in July 2026), Hugging Face (free credits ended in October 2026) and Cerebras (one-time trial that needs a payment method).
 
 **Privacy:** a hosted provider receives your question and the matching passages from your documents. Use a local model for private material.
+
+**Claude:** when you create the key in the [Claude Console](https://platform.claude.com/settings/keys), set **Scope** to one workspace. A key scoped to the whole organization is refused, because the app does not send a workspace name. To use a stronger, more expensive model, set `CLAUDE_CHAT_MODEL` in `.env`. The app uses Anthropic's OpenAI-compatible endpoint, which Anthropic recommends mainly for testing rather than production.
 
 ### Add a key
 
@@ -69,6 +72,8 @@ Keys are Docker secrets: files in the ignored `secrets` folder, mounted read-onl
    ```powershell
    docker compose -f docker-compose.yml -f docker-compose.model-providers.yml up -d --force-recreate backend celery-worker
    ```
+
+Docker needs a file for every provider in the list, even an empty one. After an update that adds a provider, run the script once; it creates any missing files.
 
 Use both `-f` files every time you start the stack, or hosted keys will not be mounted. To remove a key, empty its file in `secrets` and restart.
 

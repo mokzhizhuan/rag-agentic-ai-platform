@@ -13,6 +13,7 @@ const notes: Record<string, string> = {
   cohere: 'Trial keys allow 1,000 calls a month and are not for production use.',
   nvidia: 'Free for evaluation and prototyping with a developer account.',
   sambanova: 'Free use is limited to about 20 requests a day for each model.',
+  claude: 'Uses prepaid credit from your Claude Console account.',
   openai: 'Every request is billed to your OpenAI account.',
 };
 

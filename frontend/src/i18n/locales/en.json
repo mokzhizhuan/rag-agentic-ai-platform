@@ -1227,6 +1227,7 @@
   "Trial keys allow 1,000 calls a month and are not for production use.": "Trial keys allow 1,000 calls a month and are not for production use.",
   "Free for evaluation and prototyping with a developer account.": "Free for evaluation and prototyping with a developer account.",
   "Free use is limited to about 20 requests a day for each model.": "Free use is limited to about 20 requests a day for each model.",
+  "Uses prepaid credit from your Claude Console account.": "Uses prepaid credit from your Claude Console account.",
   "Every request is billed to your OpenAI account.": "Every request is billed to your OpenAI account.",
   "All documents are searchable again.": "All documents are searchable again.",
   "The update stopped. Check that the embedding model is installed in Ollama, then continue.": "The update stopped. Check that the embedding model is installed in Ollama, then continue.",

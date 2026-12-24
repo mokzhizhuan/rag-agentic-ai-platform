@@ -12,6 +12,7 @@ services:
       - cohere_api_key
       - nvidia_api_key
       - sambanova_api_key
+      - claude_api_key
   celery-worker:
     secrets:
       - gemini_api_key
@@ -21,6 +22,7 @@ services:
       - cohere_api_key
       - nvidia_api_key
       - sambanova_api_key
+      - claude_api_key
   generation-worker:
     secrets:
       - gemini_api_key
@@ -30,6 +32,7 @@ services:
       - cohere_api_key
       - nvidia_api_key
       - sambanova_api_key
+      - claude_api_key
 
 secrets:
   gemini_api_key:
@@ -46,3 +49,5 @@ secrets:
     file: ./secrets/nvidia_api_key.txt
   sambanova_api_key:
     file: ./secrets/sambanova_api_key.txt
+  claude_api_key:
+    file: ./secrets/claude_api_key.txt
