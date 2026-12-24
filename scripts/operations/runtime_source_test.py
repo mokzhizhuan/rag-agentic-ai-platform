@@ -177,6 +177,10 @@ class NetworkStackTests(unittest.TestCase):
         for name in ('backend', 'celery-worker'):
             self.assertEqual(self.services[name]['environment'].get('RAG_AI_KEEP_ALIVE_SECONDS'), '900')
 
+    def test_answers_use_five_passages(self):
+        for name in ('backend', 'celery-worker'):
+            self.assertEqual(self.services[name]['environment'].get('RAG_TOP_K'), '5')
+
     def test_data_is_separate_from_the_development_stack(self):
         self.assertEqual(yaml.safe_load(self.text)['name'], 'rag-workspace-network')
 

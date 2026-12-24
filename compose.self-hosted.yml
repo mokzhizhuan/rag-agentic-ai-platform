@@ -30,6 +30,8 @@ x-application-environment: &application-environment
   OLLAMA_BASE_URL: http://host.docker.internal:11434
   OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-llama3.2}
   OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-granite-embedding:278m}
+  # Passages given to the model per question. The app default of 2 misses more in long documents.
+  RAG_TOP_K: "5"
   RAG_TASK_EXECUTION_MODE: celery
   RAG_AGENT_CACHE_BACKEND: redis
   RAG_PHASE13_DJANGO_CACHE: "1"
