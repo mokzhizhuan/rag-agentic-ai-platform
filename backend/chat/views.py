@@ -40,6 +40,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from knowledge.models import KnowledgeChunk, KnowledgeDocument
 from knowledge.embeddings import embed,config
+from knowledge.standard_search import search as standard_search
 from .conversation_titles import conversation_title
 from .models import Conversation,ChatMessage,UserMemory,ConversationSummary,MemoryPreference
 from .providers import generate,chat_settings,ChatProviderError
@@ -617,50 +618,13 @@ def ask_stream(request):
                             )
                         else:
 
-                            vector = embed(
-                                [resolved_question]
-                            )[0]
-
-                            chunks = list(
-                                base.select_related('document')
-                                .annotate(
-                                    distance=CosineDistance(
-                                        'embedding',
-                                        vector
-                                    )
-                                )
-                                .order_by('distance', 'pk')[
-                                    :int(os.getenv('RAG_TOP_K', '2'))
-                                ]
+                            passages = standard_search(
+                                resolved_question,
+                                owner_sub,
+                                embedder=embed,
+                                top_k=int(os.getenv('RAG_TOP_K', '2')),
+                                min_similarity=float(os.getenv('RAG_MIN_SIMILARITY', '0.15')),
                             )
-
-                            threshold = float(
-                                os.getenv(
-                                    'RAG_MIN_SIMILARITY',
-                                    '0.15'
-                                )
-                            )
-
-                            passages = []
-
-                            for ch in chunks:
-
-                                similarity = 1 - float(
-                                    ch.distance
-                                )
-
-                                if similarity >= threshold:
-
-                                    passages.append({
-                                        'document_id': ch.document_id,
-                                        'filename': ch.document.filename,
-                                        'page': ch.page,
-                                        'chunk_index': ch.index,
-                                        'text': ch.text,
-                                        'similarity': round(
-                                            similarity, 4
-                                        ),
-                                    })
                 if mode == 'auto' and chosen_tool == 'knowledge_search' and not passages:
                     chosen_tool = 'general'
                     yield _sse('status', {'stage':'routing','message':'No relevant passages; answering from general AI knowledge.'})
