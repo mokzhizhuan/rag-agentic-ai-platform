@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ragText } from '../../ragLanguage';
 import type { Api } from '../../services/api';
 import { useTextProviders, type ProviderInfo } from './useTextProviders';
+import { isNetworkCopy } from '../../workspace';
 import './models.css';
 
 const access = { local: 'Runs on your computer', free_tier: 'Free tier', trial: 'Free trial allowance', paid: 'Paid' } as const;
@@ -24,8 +25,9 @@ function Setup({ provider }: { provider: ProviderInfo }) {
       <li><a href={provider.key_url} target="_blank" rel="noreferrer">{ragText('Create a key with the provider')}</a></li>
       {script ? <li>{ragText('In PowerShell, from the project folder, run this and paste the key when asked. The key stays hidden.')}<code>{script}</code></li>
         : <li>{ragText('Save the key as the only line in this file.')}<code>secrets/{provider.secret}.txt</code></li>}
-      <li>{ragText('Restart the services so Docker can hand them the new secret.')}<code>{script
-        ? 'docker compose -f docker-compose.yml -f docker-compose.model-providers.yml up -d --force-recreate backend celery-worker'
+      <li>{ragText('Restart the services so Docker can hand them the new secret.')}<code>{isNetworkCopy
+        ? 'powershell -ExecutionPolicy Bypass -File scripts/self-hosted/network.ps1 -Mode Start -OnlineProviders On'
+        : script ? 'docker compose -f docker-compose.yml -f docker-compose.model-providers.yml up -d --force-recreate backend celery-worker'
         : 'docker compose up -d --force-recreate backend celery-worker'}</code></li>
     </ol>
   </details>;
