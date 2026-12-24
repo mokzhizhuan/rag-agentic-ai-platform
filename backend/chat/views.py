@@ -38,7 +38,7 @@ from pgvector.django import CosineDistance
 from rest_framework.decorators import api_view, permission_classes, renderer_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from knowledge.models import KnowledgeChunk
+from knowledge.models import KnowledgeChunk, KnowledgeDocument
 from knowledge.embeddings import embed,config
 from .conversation_titles import conversation_title
 from .models import Conversation,ChatMessage,UserMemory,ConversationSummary,MemoryPreference
@@ -188,6 +188,7 @@ import json
 import logging
 import os
 from django.http import StreamingHttpResponse
+from .document_names import names_document
 from .providers import stream_generate, plan_tool, plan_auto, rewrite_followup, GENERAL_PROMPT
 from .web_research import should_search, research, context as web_context, WebResearchError
 # Phase 5: bounded, in-memory attachment extraction. Original binaries are not retained.
@@ -366,6 +367,12 @@ def ask_stream(request):
             if arithmetic is None and not chat_files and mode != 'advanced' and retrieval_profile == 'standard':
                 prior_grounded = _contextual_document_question(question, c, before_message_id=edit_id)
             document_followup = prior_grounded is not None
+            # Do not leave it to a small model to notice that a question names a document.
+            named_document = (
+                mode == 'auto' and arithmetic is None and not chat_files and not document_followup
+                and names_document(question, KnowledgeDocument.objects.filter(
+                    owner_sub=owner_sub, status='ready').values_list('filename', flat=True))
+            )
             resolved_question = question
             if document_followup and mode in ('auto', 'rag'):
                 yield _sse('status', {'stage': 'resolving', 'message': 'Resolving document follow-up...'} )
@@ -487,7 +494,7 @@ def ask_stream(request):
                 yield _sse('status', {'stage': 'graph', 'message': 'Executing LangGraph...'})
                 for event in stream_graph_events(graph_question, owner_sub, selected_provider, mode,
                         history=history, memory_context=extra_context, attachment_passages=attachment_passages,
-                        force_knowledge=document_followup and mode in ('auto', 'rag'),
+                        force_knowledge=named_document or (document_followup and mode in ('auto', 'rag')),
                         thread_id=None if edited_turn else thread_id):
                     kind, payload = event['type'], event['payload']
                     if kind == 'graph_node':
@@ -520,7 +527,7 @@ def ask_stream(request):
                 chosen_tool = 'knowledge_search' if chat_files else 'general'
                 if mode == 'auto':
                     yield _sse('status', {'stage': 'routing', 'message': 'Choosing the best answer source...'})
-                    chosen_tool = 'attachment_search' if chat_files else ('knowledge_search' if document_followup else plan_auto(question, selected_provider))
+                    chosen_tool = 'attachment_search' if chat_files else ('knowledge_search' if document_followup or named_document else plan_auto(question, selected_provider))
                     yield _sse('tool', {'name':chosen_tool, 'status':'selected'})
                 elif mode == 'rag':
                     # Standard RAG must search indexed documents, not default to general.
