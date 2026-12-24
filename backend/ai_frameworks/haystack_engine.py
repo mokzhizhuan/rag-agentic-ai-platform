@@ -43,7 +43,9 @@ def get_haystack_model(provider=None):
     if not key:
         raise HaystackEngineError(f"{hosted.label if hosted else 'OpenAI'} is not configured on the backend")
     if hosted:
-        options = {hosted.token_field: hosted.output_tokens, "temperature": 0.2}
+        options = {hosted.token_field: hosted.output_tokens}
+        if not hosted.always_thinks:
+            options["temperature"] = 0.2
     else:
         options = {"max_completion_tokens": int(os.getenv("OPENAI_MAX_TOKENS", "800"))}
         if not model.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4")):

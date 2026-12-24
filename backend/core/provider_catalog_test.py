@@ -50,6 +50,20 @@ class HostedProviderTests(SimpleTestCase):
             self.assertEqual(post.call_args.args[0], HOSTED_TEXT_PROVIDERS[name].endpoint)
             self.assertFalse(post.call_args.kwargs["allow_redirects"])
 
+    def test_claude_request_omits_temperature_and_leaves_room_for_thinking(self):
+        for asked, sent in ((None, 2048), (256, 2304)):
+            reply = MagicMock(status_code=200)
+            reply.__enter__.return_value = reply
+            reply.iter_lines.return_value = [b'data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":"stop"}]}', b"data: [DONE]"]
+            with patch("chat.providers.hosted_text_key", return_value=KEY), patch("chat.providers.requests.post", return_value=reply) as post:
+                self.assertEqual("".join(stream_generate("q", [], [], "claude", "s", output_tokens=asked)), "Hi")
+            self.assertEqual(post.call_args.args[0], "https://api.anthropic.com/v1/chat/completions")
+            self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], sent)
+            self.assertNotIn("temperature", post.call_args.kwargs["json"])
+        with patch.object(haystack_engine, "hosted_text_key", return_value=KEY):
+            _, model = haystack_engine.get_haystack_model("claude")
+        self.assertEqual(model.generation_kwargs, {"max_tokens": 2048})
+
     def test_reasoning_parts_are_hidden(self):
         self.assertEqual(_content_text([{"type": "thinking", "text": "secret"}, {"type": "text", "text": "ok"}, 3]), "ok")
         self.assertEqual(_content_text(None), "")

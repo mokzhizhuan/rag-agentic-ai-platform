@@ -1222,6 +1222,7 @@
   "Trial keys allow 1,000 calls a month and are not for production use.": "체험 키는 월 1,000회 호출까지 가능하며 운영 환경에는 사용할 수 없습니다.",
   "Free for evaluation and prototyping with a developer account.": "개발자 계정이 있으면 평가와 시제품 제작에 무료로 사용할 수 있습니다.",
   "Free use is limited to about 20 requests a day for each model.": "무료 사용은 모델별 하루 약 20회 요청으로 제한됩니다.",
+  "Uses prepaid credit from your Claude Console account.": "Claude Console 계정의 선불 크레딧을 사용합니다.",
   "Every request is billed to your OpenAI account.": "모든 요청은 OpenAI 계정으로 청구됩니다.",
   "All documents are searchable again.": "모든 문서를 다시 검색할 수 있습니다.",
   "The update stopped. Check that the embedding model is installed in Ollama, then continue.": "업데이트가 중단되었습니다. Ollama에 임베딩 모델이 설치되어 있는지 확인한 후 계속하세요.",
