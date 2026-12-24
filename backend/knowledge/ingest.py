@@ -64,6 +64,8 @@ def ingest_document(doc, binary):
     suffix = Path(doc.filename).suffix.lower()
     structured = suffix in (".csv", ".xlsx") or (strategy != "standard" and suffix in (".pdf", ".docx"))
     pages = extract_structured(doc.filename, binary) if structured else [(page, text, {}) for page, text in extract(doc.filename, binary)]
+    # PDF icons and emoji can be extracted as NUL, which PostgreSQL text rejects.
+    pages = [(page, text.replace('\x00', ''), source) for page, text, source in pages]
     if strategy != "standard":
         planned = [(page, text, source, sentence_units(text)) for page, text, source in pages]
         if sum(len(spans) for _, _, _, spans in planned) > MAX_UNITS:
