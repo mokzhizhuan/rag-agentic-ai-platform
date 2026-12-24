@@ -172,6 +172,11 @@ class NetworkStackTests(unittest.TestCase):
             for key in ('RAG_LANGSMITH_ENABLED', 'RAG_LANGFUSE_ENABLED', 'LANGSMITH_TRACING'):
                 self.assertEqual(environment[key], 'false')
 
+    def test_models_stay_loaded_between_questions(self):
+        # Resource admission unloads the model after 60 seconds by default, so each pause costs a reload.
+        for name in ('backend', 'celery-worker'):
+            self.assertEqual(self.services[name]['environment'].get('RAG_AI_KEEP_ALIVE_SECONDS'), '900')
+
     def test_data_is_separate_from_the_development_stack(self):
         self.assertEqual(yaml.safe_load(self.text)['name'], 'rag-workspace-network')
 
