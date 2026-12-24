@@ -27,6 +27,9 @@ ANSWER = f"The verification code is {CODE}."
 
 
 class AttachmentRegressionTests(TransactionTestCase):
+    def test_nul_characters_are_removed(self):
+        files = [SimpleUploadedFile('notes.txt', b'\x00\x00 Leave is 27 days.')]
+        self.assertNotIn('\x00', extract_chat_files(files)[0]['text'])
 
     def setUp(self):
         self.factory = APIRequestFactory()

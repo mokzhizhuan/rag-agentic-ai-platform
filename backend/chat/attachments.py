@@ -145,7 +145,8 @@ def extract_chat_files(files):
         if total>MAX_TOTAL_BYTES:raise AttachmentError('Maximum combined size is 10 MB')
         data=f.read(MAX_FILE_BYTES+1)
         if len(data)>MAX_FILE_BYTES:raise AttachmentError(f'{name}: maximum size is 5 MB')
-        text=_extract(name,data)
+        # NUL (from PDF icons, for example) cannot be stored in PostgreSQL.
+        text=_extract(name,data).replace('\x00','')
         if not text.strip():raise AttachmentError(f'{name}: no readable text was found (scanned files need OCR)')
         extracted.append({'filename':name,'text':text[:MAX_EXTRACTED_CHARS]})
     return extracted
