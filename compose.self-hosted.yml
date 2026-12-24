@@ -37,6 +37,8 @@ x-application-environment: &application-environment
   RAG_PHASE13_QUOTAS: "1"
   RAG_AI_RESOURCES: "1"
   RAG_AI_WAIT_SECONDS: "30"
+  # Keep models loaded for 15 minutes; reloading after every pause makes answers slow.
+  RAG_AI_KEEP_ALIVE_SECONDS: "900"
   LANGFLOW_ENABLED: "false"
   RAG_LANGSMITH_ENABLED: "false"
   RAG_LANGFUSE_ENABLED: "false"
