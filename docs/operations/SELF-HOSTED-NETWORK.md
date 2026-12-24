@@ -84,6 +84,7 @@ Backups contain private documents and an admin password. Keep a copy on another 
 ## Limits
 
 - On a computer without a graphics card, answers slow down when several people ask at once. Model calls wait in a queue, and a person may be asked to try again when it is full. Per-person limits are on.
+- Each answer uses the 5 closest passages (`RAG_TOP_K` in `compose.self-hosted.yml`). A small model such as `llama3.2` can still say it found nothing when the answer is there; asking a more specific question can help.
 - Models stay in memory for 15 minutes after the last question, so the first question after a longer break is slower. `ollama ps` shows whether a model is loaded and whether it uses the processor or the graphics card.
 - Cloud AI providers, web research and Langflow are not part of this setup.
 - Password reset by email needs a mail server. Until you configure one in Keycloak, reset passwords from the admin page.
