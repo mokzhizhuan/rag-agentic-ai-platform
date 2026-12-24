@@ -1,10 +1,11 @@
 import json
 from unittest.mock import patch
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from core.authentication import TokenUser
 from knowledge.models import KnowledgeDocument, KnowledgeChunk
 from knowledge.grounding import ABSTENTION
+from chat.document_names import names_document
 from chat.models import ChatMessage
 
 
@@ -96,3 +97,58 @@ class GroundedChatIntegrationTests(TestCase):
         self.assertIn('The authentication service is Keycloak. [1]', answer['content'])
         self.assertNotIn(bad, answer['content'])
         self.assertEqual([s['citation_id'] for s in answer['sources']], [1])
+
+
+class NamedDocumentTests(SimpleTestCase):
+    files = ['RAG Benchmarking Progress.pdf', 'Project Bluebird Technical Documentation.md', 'notes.txt', '年假政策手册.docx']
+
+    def test_named(self):
+        for question in ('What does the RAG benchmarking document say about multilingual questions?',
+                         'Summarise the RAG benchmark PDF', 'What is in rag_benchmarking_progress.pdf?',
+                         'Explain project bluebird technical documentation', 'What does the Bluebird document cover?',
+                         'What is in notes.txt?', '年假政策手册里写了什么？'):
+            self.assertTrue(names_document(question, self.files), question)
+
+    def test_general_questions_are_not_claimed(self):
+        for question in ('What is RAG?', 'How do I take good notes?', 'What is the purpose of a Word document?',
+                         'How do I open the config file in Linux?', 'What is the best PDF reader?',
+                         'Tell me about the project', 'How do I write technical documentation?', ''):
+            self.assertFalse(names_document(question, self.files), question)
+        self.assertFalse(names_document('What does the RAG benchmarking document say?', []))
+
+
+class AutoRoutingTests(TestCase):
+    question = 'What does the Atlas handbook document say about authentication?'
+    setUp = GroundedChatIntegrationTests.setUp
+    post = GroundedChatIntegrationTests.post
+    events = GroundedChatIntegrationTests.events
+
+    def ask(self, **options):
+        with patch('chat.views.config', return_value=('ollama', 'test')), \
+                patch('chat.views.embed', return_value=[[1., 0., 0.]]), \
+                patch('chat.views.plan_auto', return_value='general') as planner, \
+                patch('chat.views.stream_with_engine', return_value=(x for x in ['Keycloak. [1]'])):
+            events = self.events(self.post(question=self.question, mode='auto', retrieval_profile='standard', **options))
+        return planner, next(p['name'] for k, p in events if k == 'tool'), events
+
+    def test_naming_an_own_document_searches_it(self):
+        KnowledgeDocument.objects.filter(owner_sub='grounded-a').update(filename='Atlas Handbook.txt')
+        planner, tool, events = self.ask()
+        planner.assert_not_called()
+        self.assertEqual(tool, 'knowledge_search')
+        self.assertEqual(len(next(p['sources'] for k, p in events if k == 'sources')), 1)
+
+    def test_other_peoples_and_failed_documents_do_not_count(self):
+        KnowledgeDocument.objects.filter(owner_sub='grounded-b').update(filename='Atlas Handbook.txt')
+        KnowledgeDocument.objects.create(owner_sub='grounded-a', filename='Atlas Handbook.txt', byte_size=1, status='failed')
+        planner, tool, _ = self.ask()
+        planner.assert_called_once()
+        self.assertEqual(tool, 'general')
+
+    def test_langgraph_is_told_to_search(self):
+        for filename, expected in (('Atlas Handbook.txt', True), ('other.txt', False)):
+            KnowledgeDocument.objects.filter(owner_sub='grounded-a').update(filename=filename)
+            events = [{'type': 'graph_answer', 'payload': {'answer': 'Keycloak.'}}]
+            with patch('chat.views.stream_graph_events', return_value=iter(events)) as graph:
+                self.events(self.post(question=self.question, mode='auto', engine='langgraph', retrieval_profile='standard'))
+            self.assertIs(graph.call_args.kwargs['force_knowledge'], expected)
