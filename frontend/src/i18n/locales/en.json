@@ -1287,5 +1287,16 @@
   "The provider stopped partway through the answer.": "The provider stopped partway through the answer.",
   "The calculation could not be read.": "The calculation could not be read.",
   "The conversation was already answering another question.": "The conversation was already answering another question.",
-  "The edited message no longer had a reply to replace.": "The edited message no longer had a reply to replace."
+  "The edited message no longer had a reply to replace.": "The edited message no longer had a reply to replace.",
+  "Research": "Research",
+  "Research (compares documents)": "Research (compares documents)",
+  "Splits the question, searches each part and compares your documents. The answer appears only after its sources are checked.": "Splits the question, searches each part and compares your documents. The answer appears only after its sources are checked.",
+  "Another document disagrees with this source": "Another document disagrees with this source",
+  "Found through": "Found through",
+  "Planning the search...": "Planning the search...",
+  "Searching your documents...": "Searching your documents...",
+  "Checking the evidence...": "Checking the evidence...",
+  "Comparing sources...": "Comparing sources...",
+  "Writing and checking the answer before showing it...": "Writing and checking the answer before showing it...",
+  "Checking citations...": "Checking citations..."
 }

@@ -7,19 +7,19 @@ from math import log
 from time import perf_counter
 
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from . import ml_search
 from .bm25 import tokenize
 from .document_scope import DocumentScopeError, apply_document_scope
 from .embeddings import config
-from .entity_extraction import extract
+from .entity_extraction import mentions
 from .evidence_graph import decompose
 from .metadata_filters import apply_metadata_filters, normalize_filters
 from .models import KnowledgeChunk, KnowledgeDocument, KnowledgeGraphIndex, KnowledgeMention
 from .retrieval import RetrievalError
 
-VERSION = 1
+VERSION = 2             # Raise when extraction changes; older indexes are rebuilt on use.
 MAX_INDEX_ON_READ = 20
 MAX_EXPANSION = 60      # New chunks examined per hop.
 DECAY = 0.7
@@ -46,9 +46,9 @@ def _index(document_id):
             return 0
         KnowledgeMention.objects.filter(document=document).delete()
         KnowledgeMention.objects.bulk_create([
-            KnowledgeMention(document=document, chunk_id=pk, key=key, label=label, kind=kind)
+            KnowledgeMention(document=document, chunk_id=pk, **mention)
             for pk, text in document.chunks.values_list("pk", "text")
-            for key, label, kind in extract(text)], batch_size=1000)
+            for mention in mentions(text)], batch_size=1000)
         KnowledgeGraphIndex.objects.update_or_create(document=document, defaults={"version": VERSION})
         return 1
 
@@ -59,6 +59,26 @@ def ensure_index(owner_sub, document_ids=None, limit=None):
     if limit and len(pending) > limit:
         raise RetrievalError("Too many documents need graph indexing. Run manage.py index_graph first.")
     return sum(_index(pk) for pk in pending)
+
+
+def _aliases(base, keys):
+    """Other names for these keys, as written in documents in scope.
+
+    A name that documents equate with two different things is ambiguous and is
+    not followed.
+    """
+    pairs = set(KnowledgeMention.objects.filter(Q(key__in=keys) | Q(alias_of__in=keys), chunk__in=base)
+                .exclude(alias_of="").values_list("key", "alias_of"))
+    names = {}
+    for alias, _ in KnowledgeMention.objects.filter(key__in={a for a, _ in pairs}, chunk__in=base).exclude(
+            alias_of="").values_list("key", "alias_of").distinct():
+        names[alias] = names.get(alias, 0) + 1
+    result = {}
+    for alias, name in pairs:
+        if names[alias] == 1:
+            result.setdefault(alias, set()).add(name)
+            result.setdefault(name, set()).add(alias)
+    return {key: result[key] for key in keys if key in result}, sorted(a for a, count in names.items() if count > 1)
 
 
 def _specific_entities(base, chunk_ids):
@@ -105,11 +125,16 @@ def retrieve(question, owner_sub, *, document_ids=None, metadata_filters=None, m
             node["clauses"].append(clause)
             node["score"] = max(node["score"], row["relevance"])
     searched = perf_counter()
-    links, terms, frontier = {}, set(tokenize(question)), set(nodes)
+    links, terms, frontier, ambiguous = {}, set(tokenize(question)), set(nodes), set()
     for hop in range(1, max_hops + 1):
         if not frontier:
             break
         entities = _specific_entities(base, frontier)
+        aliases, unclear = _aliases(base, set(entities))
+        ambiguous.update(unclear)
+        for key, others in aliases.items():
+            for other in others - set(entities):
+                entities[other] = entities[key]
         connected = list(KnowledgeMention.objects.filter(key__in=entities, chunk__in=base)
                          .order_by("chunk_id", "key").values_list("chunk_id", "key"))
         fresh = {}
@@ -146,9 +171,9 @@ def retrieve(question, owner_sub, *, document_ids=None, metadata_filters=None, m
               "score", "hop", "path", "clauses")
     return dict(
         questions=parts, evidence=[{k: nodes[pk].get(k) for k in fields} for pk in kept],
-        links=[dict(left=a, right=b, entities=sorted(names)) for (a, b), names in sorted(links.items())
+        links=[dict(left=a, right=b, entities=sorted(names), kind="shared_entity", version=VERSION) for (a, b), names in sorted(links.items())
                if a in kept and b in kept],
         uncovered=[i for i in range(len(parts)) if i not in covered],
-        confidence=min(confidence), indexed_documents=indexed,
+        confidence=min(confidence), indexed_documents=indexed, ambiguous=sorted(ambiguous),
         timings=dict(indexing=round((ready - start) * 1000, 2), search=round((searched - ready) * 1000, 2),
                      expansion=round((finished - searched) * 1000, 2), total=round((finished - start) * 1000, 2)))

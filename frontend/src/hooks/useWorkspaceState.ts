@@ -85,7 +85,7 @@ export function useWorkspaceState() {
 
     const [langflowResult, setLangflowResult] =
         useState<LangflowChatResult | null>(null);
-    const [retrievalProfile, setRetrievalProfile] = useState<'standard' | 'advanced' | 'deep'>('standard');
+    const [retrievalProfile, setRetrievalProfile] = useState<'standard' | 'advanced' | 'deep' | 'research'>('standard');
     const [mode, setMode] = useState<'auto' | 'rag' | 'agent' | 'advanced'>('auto');
     const [graphExecution, setGraphExecution] = useState<GraphExecution>({ route: null, nodes: [], error: '' });
     const [toolStatus, setToolStatus] = useState('');

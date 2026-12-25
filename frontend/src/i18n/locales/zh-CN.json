@@ -1287,5 +1287,16 @@
   "The provider stopped partway through the answer.": "提供商在回答过程中停止。",
   "The calculation could not be read.": "无法识别该计算式。",
   "The conversation was already answering another question.": "该对话正在回答另一个问题。",
-  "The edited message no longer had a reply to replace.": "编辑的消息已没有可替换的回复。"
+  "The edited message no longer had a reply to replace.": "编辑的消息已没有可替换的回复。",
+  "Research": "研究",
+  "Research (compares documents)": "研究（比较文档）",
+  "Splits the question, searches each part and compares your documents. The answer appears only after its sources are checked.": "拆分问题、逐部分搜索并比较您的文档。来源核对完成后才会显示回答。",
+  "Another document disagrees with this source": "另一份文档与此来源说法不一致",
+  "Found through": "关联自",
+  "Planning the search...": "正在规划搜索…",
+  "Searching your documents...": "正在搜索您的文档…",
+  "Checking the evidence...": "正在检查依据…",
+  "Comparing sources...": "正在比较来源…",
+  "Writing and checking the answer before showing it...": "正在撰写并核对回答，核对后显示…",
+  "Checking citations...": "正在核对引用…"
 }

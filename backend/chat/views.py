@@ -391,6 +391,26 @@ def ask_stream(request):
                 sources, model = [], 'calculator'
                 yield _sse('tool', {'name': 'calculator', 'status': 'completed'})
                 yield _sse('token', {'text': answer})
+            elif retrieval_profile == 'research':
+                from contextlib import closing
+                from knowledge import research_chat
+                from knowledge.retrieval import RetrievalError
+                telemetry['route'] = 'knowledge_search'
+                try:
+                    # Closing the browser connection stops the run at the next step.
+                    with closing(research_chat.stream(question, owner_sub)) as progress:
+                        for kind, value in progress:
+                            if kind == 'status':
+                                yield _sse('status', {'stage': 'research', 'message': value})
+                except (RetrievalError, ValueError):
+                    yield _sse('error', {'code': 'provider_unavailable', 'detail': 'Research failed. Check local embedding configuration and service availability.'})
+                    return
+                telemetry['retrieved_chunks'] = value['retrieved']
+                answer, sources = value['answer'], value['sources']
+                model = {'answered': 'research (checked against sources)', 'conflict': 'research (sources disagree)',
+                         'excerpt': 'retrieved excerpts (not a verified answer)'}.get(value['status'], 'retrieval-only')
+                yield _sse('sources', {'sources': sources})
+                yield _sse('token', {'text': answer})
             elif retrieval_profile != 'standard':
                 from contextlib import closing
                 from knowledge.chat_grounding import prepare_chat, evidence_sufficient, checked_answer, chat_sources, fallback_excerpts

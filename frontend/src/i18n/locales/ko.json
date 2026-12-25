@@ -1287,5 +1287,16 @@
   "The provider stopped partway through the answer.": "제공업체가 답변 도중에 멈췄습니다.",
   "The calculation could not be read.": "계산식을 읽을 수 없습니다.",
   "The conversation was already answering another question.": "이 대화는 이미 다른 질문에 답변 중이었습니다.",
-  "The edited message no longer had a reply to replace.": "편집한 메시지에 교체할 답변이 없었습니다."
+  "The edited message no longer had a reply to replace.": "편집한 메시지에 교체할 답변이 없었습니다.",
+  "Research": "리서치",
+  "Research (compares documents)": "리서치(문서 비교)",
+  "Splits the question, searches each part and compares your documents. The answer appears only after its sources are checked.": "질문을 나누어 부분별로 검색하고 문서를 비교합니다. 답변은 출처 확인이 끝난 뒤 표시됩니다.",
+  "Another document disagrees with this source": "다른 문서가 이 출처와 다르게 설명합니다",
+  "Found through": "연결 경로",
+  "Planning the search...": "검색을 계획하는 중…",
+  "Searching your documents...": "문서를 검색하는 중…",
+  "Checking the evidence...": "근거를 확인하는 중…",
+  "Comparing sources...": "출처를 비교하는 중…",
+  "Writing and checking the answer before showing it...": "답변을 작성하고 확인한 뒤 표시합니다…",
+  "Checking citations...": "인용을 확인하는 중…"
 }

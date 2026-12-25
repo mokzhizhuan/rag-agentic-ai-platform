@@ -59,6 +59,11 @@ class KnowledgeMention(models.Model):
     key = models.CharField(max_length=120)
     label = models.CharField(max_length=120)
     kind = models.CharField(max_length=10)
+    # First position in the original chunk text; empty when it cannot be mapped back.
+    start = models.PositiveIntegerField(null=True)
+    end = models.PositiveIntegerField(null=True)
+    # Key of the other name, only when this chunk itself writes "Name (Other name)".
+    alias_of = models.CharField(max_length=120, blank=True, default='')
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['chunk', 'key'], name='unique_chunk_entity')]

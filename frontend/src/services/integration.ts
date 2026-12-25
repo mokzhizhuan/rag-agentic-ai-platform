@@ -38,7 +38,7 @@ export function chatSelectionError(engine: string, mode: string, files: number):
 }
 
 export function retrievalProfileError(profile: string, engine: string, mode: string, provider: string, files: number): string | null {
-    if (!['standard','advanced','deep'].includes(profile)) return 'Unsupported retrieval profile.';
+    if (!['standard','advanced','deep','research'].includes(profile)) return 'Unsupported retrieval profile.';
     if (profile !== 'standard' && (mode !== 'rag' || !['custom','langchain','llamaindex'].includes(engine) || provider !== 'ollama' || files > 0)) return 'Advanced retrieval requires RAG mode, local Ollama, a supported framework and no attachments.';
     return null;
 }

@@ -6,7 +6,7 @@ export function PipelinePanel({ workspace }: {
     const { engine, provider } = workspace;
 
     if (workspace.retrievalProfile !== 'standard') return <div className="ai-pipeline-panel">
-        <div className="ai-pipeline-title">{workspace.retrievalProfile === 'deep' ? ragText('Deep') : ragText('Advanced')} {ragText("RAG · Shared retrieval")}</div>
+        <div className="ai-pipeline-title">{workspace.retrievalProfile === 'research' ? ragText('Research') : workspace.retrievalProfile === 'deep' ? ragText('Deep') : ragText('Advanced')} {ragText("RAG · Shared retrieval")}</div>
         <div className="ai-pipeline-flow"><span>JWT</span><b>→</b><span>{ragText("Owner-filtered hybrid retrieval")}</span><b>→</b><span>{ragText("Rerank / compress")}</span><b>→</b><span>{engine} {ragText("generation")}</span><b>→</b><span>{ragText("Buffered citation check")}</span></div>
         <small className="ai-pipeline-note">{ragText("Local Ollama only; lexical sufficiency and literal citation checks are not semantic verification.")}</small>
     </div>;

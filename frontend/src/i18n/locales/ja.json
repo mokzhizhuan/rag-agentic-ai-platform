@@ -1287,5 +1287,16 @@
   "The provider stopped partway through the answer.": "プロバイダーが回答の途中で停止しました。",
   "The calculation could not be read.": "計算式を読み取れませんでした。",
   "The conversation was already answering another question.": "この会話では別の質問に回答中でした。",
-  "The edited message no longer had a reply to replace.": "編集したメッセージには置き換える返信がありませんでした。"
+  "The edited message no longer had a reply to replace.": "編集したメッセージには置き換える返信がありませんでした。",
+  "Research": "リサーチ",
+  "Research (compares documents)": "リサーチ（文書を比較）",
+  "Splits the question, searches each part and compares your documents. The answer appears only after its sources are checked.": "質問を分割し、部分ごとに検索して文書を比較します。回答は出典の確認後に表示されます。",
+  "Another document disagrees with this source": "別の文書がこの出典と食い違っています",
+  "Found through": "関連元",
+  "Planning the search...": "検索を計画しています…",
+  "Searching your documents...": "文書を検索しています…",
+  "Checking the evidence...": "根拠を確認しています…",
+  "Comparing sources...": "出典を比較しています…",
+  "Writing and checking the answer before showing it...": "回答を作成し、確認してから表示します…",
+  "Checking citations...": "引用を確認しています…"
 }

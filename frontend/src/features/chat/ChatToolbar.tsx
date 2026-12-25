@@ -171,9 +171,11 @@ export function ChatToolbar({
                     <option value="standard">{ragText("Standard (existing)")}</option>
                     <option value="advanced" disabled={mode !== 'rag' || provider !== 'ollama' || !!chatFiles.length || !['custom','langchain','llamaindex'].includes(engine)}>{ragText("Advanced (grounded)")}</option>
                     <option value="deep" disabled={mode !== 'rag' || provider !== 'ollama' || !!chatFiles.length || !['custom','langchain','llamaindex'].includes(engine)}>{ragText("Deep (grounded)")}</option>
+                    <option value="research" disabled={mode !== 'rag' || provider !== 'ollama' || !!chatFiles.length || !['custom','langchain','llamaindex'].includes(engine)}>{ragText("Research (compares documents)")}</option>
                 </select>
             </label>
-            {retrievalProfile !== 'standard' && <small className="muted">{ragText("Owner-wide indexed documents only. Standalone questions; answer buffered until literal validation. Select Standard for attachments or other modes.")}</small>}
+            {retrievalProfile === 'research' && <small className="muted">{ragText("Splits the question, searches each part and compares your documents. The answer appears only after its sources are checked.")}</small>}
+            {retrievalProfile !== 'standard' && retrievalProfile !== 'research' && <small className="muted">{ragText("Owner-wide indexed documents only. Standalone questions; answer buffered until literal validation. Select Standard for attachments or other modes.")}</small>}
             {isLlamaIndex && (
                 <small className="muted">
                     {ragText("LlamaIndex currently supports local Ollama inference only.")}

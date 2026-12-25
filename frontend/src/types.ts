@@ -23,7 +23,9 @@ export type Source = {
     excerpt: string;
     citation_id?: number;
     rerank_score?: number;
-    retrieval_profile?: 'advanced' | 'deep';
+    retrieval_profile?: 'advanced' | 'deep' | 'research';
+    conflict?: boolean;
+    path?: {filename: string; entity: string}[];
     source?: Record<string, string | number>;
     source_spans?: {start: number; end: number}[];
 };
