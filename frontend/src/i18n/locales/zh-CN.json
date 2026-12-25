@@ -1273,5 +1273,19 @@
   "Files that could not be generated": "未能生成的文件",
   "Recent runs": "最近运行",
   "Your account activity and file generation status.": "您的账户活动和文件生成状态。",
-  "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.": "统计仅涵盖当前登录账户，作业历史可能有限。这不是实时健康监控。"
+  "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.": "统计仅涵盖当前登录账户，作业历史可能有限。这不是实时健康监控。",
+  "Error": "错误",
+  "Cancelled by user": "用户已取消",
+  "Interrupted": "已中断",
+  "In progress": "进行中",
+  "Stopped or unknown": "已停止或未知",
+  "Errors in this period": "此期间的错误",
+  "This is history. An earlier error may no longer be a problem.": "这是历史记录，较早的错误可能已不再是问题。",
+  "No error details were recorded": "未记录错误详情",
+  "The AI provider did not respond. Check that it is running or try another one.": "AI 提供商没有响应。请检查其是否正在运行，或改用其他提供商。",
+  "The provider limit was reached. Wait or choose another provider.": "已达到提供商限额。请稍候或选择其他提供商。",
+  "The provider stopped partway through the answer.": "提供商在回答过程中停止。",
+  "The calculation could not be read.": "无法识别该计算式。",
+  "The conversation was already answering another question.": "该对话正在回答另一个问题。",
+  "The edited message no longer had a reply to replace.": "编辑的消息已没有可替换的回复。"
 }

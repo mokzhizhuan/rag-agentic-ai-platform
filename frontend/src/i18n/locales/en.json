@@ -1273,5 +1273,19 @@
   "Files that could not be generated": "Files that could not be generated",
   "Recent runs": "Recent runs",
   "Your account activity and file generation status.": "Your account activity and file generation status.",
-  "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.": "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor."
+  "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.": "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.",
+  "Error": "Error",
+  "Cancelled by user": "Cancelled by user",
+  "Interrupted": "Interrupted",
+  "In progress": "In progress",
+  "Stopped or unknown": "Stopped or unknown",
+  "Errors in this period": "Errors in this period",
+  "This is history. An earlier error may no longer be a problem.": "This is history. An earlier error may no longer be a problem.",
+  "No error details were recorded": "No error details were recorded",
+  "The AI provider did not respond. Check that it is running or try another one.": "The AI provider did not respond. Check that it is running or try another one.",
+  "The provider limit was reached. Wait or choose another provider.": "The provider limit was reached. Wait or choose another provider.",
+  "The provider stopped partway through the answer.": "The provider stopped partway through the answer.",
+  "The calculation could not be read.": "The calculation could not be read.",
+  "The conversation was already answering another question.": "The conversation was already answering another question.",
+  "The edited message no longer had a reply to replace.": "The edited message no longer had a reply to replace."
 }

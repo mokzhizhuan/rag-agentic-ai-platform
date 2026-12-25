@@ -3,12 +3,21 @@ import { i18n, ragText, ragUpdatedAt } from './../../ragLanguage';
 import type { Workspace } from '../../hooks/useWorkspace';
 import type { Page } from '../../services/routes';
 import { permits, permitsPage, type RbacProfile } from '../../services/rbacCandidate';
-import { summarise } from './activity';
+import { otherOf, summarise, totalOf } from './activity';
 import { ActivityChart } from './ActivityChart';
 import { countOf, readDashboard, type DashboardSnapshot } from './dashboardData';
 import './dashboard.css';
 
 const ranges = [7, 14, 30];
+/** What each recorded error code means and what to do about it. */
+const reasons: Record<string, string> = {
+  provider_unavailable: 'The AI provider did not respond. Check that it is running or try another one.',
+  provider_rate_limited: 'The provider limit was reached. Wait or choose another provider.',
+  partial_answer: 'The provider stopped partway through the answer.',
+  invalid_calculation: 'The calculation could not be read.',
+  conversation_busy: 'The conversation was already answering another question.',
+  edit_unavailable: 'The edited message no longer had a reply to replace.',
+};
 const seconds = (ms: number) => new Intl.NumberFormat(i18n.language, { style: 'unit', unit: 'second', maximumFractionDigits: ms < 10000 ? 1 : 0 }).format(ms / 1000);
 const size = (bytes: number) => new Intl.NumberFormat(i18n.language, { style: 'unit', unit: bytes < 1e6 ? 'kilobyte' : 'megabyte', maximumFractionDigits: 1 }).format(bytes / (bytes < 1e6 ? 1e3 : 1e6));
 
@@ -19,7 +28,7 @@ function Panel({ title, action, className = '', children }: { title: string; act
 export function OverviewPage({ workspace, navigate, profile, onAsk, onOpenChat }: {
   workspace: Workspace; navigate: (page: Page) => void; profile?: RbacProfile; onAsk: (text: string) => void; onOpenChat: (id: number) => void;
 }) {
-  const { api, docs, conversations, busy: answering } = workspace;
+  const { api, docs, docsLoaded, conversations, busy: answering } = workspace;
   const [draft, setDraft] = useState('');
   const [days, setDays] = useState(14);
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
@@ -54,9 +63,9 @@ export function OverviewPage({ workspace, navigate, profile, onAsk, onOpenChat }
   const approvals = countOf(snapshot?.workflows, 'awaiting_approval');
   const generating = countOf(snapshot?.jobs, 'queued', 'running');
   const figures = ([
-    can('documents') && ['documents', 'Documents ready', `${library.ready}/${docs.length}`, waiting ? `${waiting} ${ragText('being indexed')}` : ragText('Searchable by the assistant')],
-    can('observability') && ['observability', 'Questions answered', activity?.answered ?? missing, activity ? `${activity.failed} ${ragText('failed or stopped')}` : ''],
-    can('observability') && ['observability', 'Typical answer time', activity ? activity.medianMs === null ? ragText('No data') : seconds(activity.medianMs) : missing, ragText('Median of answered questions')],
+    can('documents') && ['documents', 'Documents ready', docsLoaded ? `${library.ready}/${docs.length}` : missing, !docsLoaded ? '' : waiting ? `${waiting} ${ragText('being indexed')}` : ragText('Searchable by the assistant')],
+    can('observability') && ['observability', 'Questions answered', activity?.answered ?? missing, activity ? `${ragText('Errors:')} ${activity.failed} · ${ragText('Stopped or unknown')}: ${otherOf(activity)}` : ''],
+    can('observability') && ['observability', 'Typical answer time', activity ? activity.medianMs === null ? ragText('No data') : seconds(activity.medianMs) : missing, activity ? `${ragText('Median of answered questions')} (${activity.measured})` : ''],
     can('workflows') && ['workflows', 'Workflows running', snapshot?.workflows ? running : missing, snapshot?.workflows ? `${ragText('Recent runs')}: ${snapshot.workflows.count}` : ''],
     can('create') && ['create', 'Files created', snapshot?.artifacts?.count ?? missing, generating ? `${generating} ${ragText('being generated')}` : ragText('In Create Studio')],
   ].filter(Boolean)) as [Page, string, ReactNode, string][];
@@ -67,7 +76,7 @@ export function OverviewPage({ workspace, navigate, profile, onAsk, onOpenChat }
     can('create') && countOf(snapshot?.jobs, 'failed') > 0 && ['create', countOf(snapshot?.jobs, 'failed'), 'Files that could not be generated', 'Review'],
   ].filter(Boolean)) as [Page, number, string, string][];
   // Say "nothing" only when every check that applies to this account has answered.
-  const checked = !!snapshot && (!permits(profile, 'knowledge.write') || snapshot.outdated !== null) && (!permits(profile, 'workflow') || !!snapshot.workflows) && (!permits(profile, 'artifact.read') || !!snapshot.jobs);
+  const checked = !!snapshot && (!can('documents') || docsLoaded) && (!permits(profile, 'knowledge.write') || snapshot.outdated !== null) && (!permits(profile, 'workflow') || !!snapshot.workflows) && (!permits(profile, 'artifact.read') || !!snapshot.jobs);
 
   return <section className="dash" aria-labelledby="dash-title">
     <div className="dash-head">
@@ -85,8 +94,11 @@ export function OverviewPage({ workspace, navigate, profile, onAsk, onOpenChat }
     <div className="dash-grid">
       {can('observability') && <Panel className="dash-wide" title={ragText('Activity')} action={link('observability', 'View all runs')}>
         {!activity ? <p className="dash-empty">{busy ? ragText('Checking…') : ragText('Activity could not be loaded. Refresh to try again.')}</p>
-          : activity.answered + activity.failed === 0 ? <p className="dash-empty">{ragText('No questions in this period. Ask one to see activity here.')}</p>
-          : <><ActivityChart activity={activity}/>{activity.truncated && <p className="dash-note">{ragText('Based on the latest 100 questions, so earlier days may be incomplete.')}</p>}</>}
+          : totalOf(activity) === 0 ? <p className="dash-empty">{ragText('No questions in this period. Ask one to see activity here.')}</p>
+          : <><ActivityChart activity={activity}/>{activity.truncated && <p className="dash-note">{ragText('Based on the latest 100 questions, so earlier days may be incomplete.')}</p>}
+            {activity.errors.length > 0 && <details className="dash-table dash-errors"><summary>{ragText('Errors in this period')} ({activity.errors.length})</summary>
+              <p className="dash-note">{ragText('This is history. An earlier error may no longer be a problem.')}</p>
+              <ul>{activity.errors.slice(0, 20).map(run => <li key={run.id}><time dateTime={run.startedAt}>{ragUpdatedAt(run.startedAt)}</time><span>{ragText(reasons[run.reason] ?? 'No error details were recorded')}</span><small>{[run.engine, run.provider].filter(Boolean).join(' · ')}</small></li>)}</ul></details>}</>}
       </Panel>}
       <Panel title={ragText('Needs attention')}>
         {attention.length > 0 && <ul className="dash-alerts">{attention.map(([page, count, text, action]) => <li key={text}><strong>{count}</strong><span>{ragText(text)}</span><button type="button" onClick={() => navigate(page)} aria-label={`${ragText(action)}: ${ragText(text)} (${count})`}>{ragText(action)}</button></li>)}</ul>}

@@ -1273,5 +1273,19 @@
   "Files that could not be generated": "生成できなかったファイル",
   "Recent runs": "最近の実行",
   "Your account activity and file generation status.": "アカウントのアクティビティとファイル生成の状況です。",
-  "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.": "集計は現在のアカウントが対象で、ジョブ履歴は限られる場合があります。リアルタイムの稼働監視ではありません。"
+  "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.": "集計は現在のアカウントが対象で、ジョブ履歴は限られる場合があります。リアルタイムの稼働監視ではありません。",
+  "Error": "エラー",
+  "Cancelled by user": "ユーザーがキャンセル",
+  "Interrupted": "中断",
+  "In progress": "処理中",
+  "Stopped or unknown": "停止または不明",
+  "Errors in this period": "この期間のエラー",
+  "This is history. An earlier error may no longer be a problem.": "これは履歴です。以前のエラーはすでに解消している場合があります。",
+  "No error details were recorded": "エラーの詳細は記録されていません",
+  "The AI provider did not respond. Check that it is running or try another one.": "AI プロバイダーが応答しませんでした。動作を確認するか、別のプロバイダーをお試しください。",
+  "The provider limit was reached. Wait or choose another provider.": "プロバイダーの上限に達しました。待つか、別のプロバイダーを選んでください。",
+  "The provider stopped partway through the answer.": "プロバイダーが回答の途中で停止しました。",
+  "The calculation could not be read.": "計算式を読み取れませんでした。",
+  "The conversation was already answering another question.": "この会話では別の質問に回答中でした。",
+  "The edited message no longer had a reply to replace.": "編集したメッセージには置き換える返信がありませんでした。"
 }

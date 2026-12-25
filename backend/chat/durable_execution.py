@@ -50,7 +50,7 @@ def finish(run, status, code='', state=None):
     if code in ('approval_state_changed','approval_evidence_changed','retrieval_evidence_changed','invalid_state'):
         append_event(run, {'status':'security_denied','error_code':code})
     append_event(run, {'status':status,'error_code':code})
-    meta={'engine':'langgraph','provider':'ollama','route':'multi' if run.mode=='multi' else 'advanced','status':{'completed':'success','cancelled':'interrupted','interrupted':'interrupted'}.get(status,'error')}
+    meta={'engine':'langgraph','provider':'ollama','route':'multi' if run.mode=='multi' else 'advanced','status':{'completed':'success','cancelled':'cancelled','interrupted':'interrupted'}.get(status,'error')}
     if state is not None and run.mode=='multi':
         meta.update(multi_tasks=len(state['tasks']),multi_model_calls=state['model_calls'],agent_tool_calls=state['tool_calls'],retrieved_chunks=len(state['evidence']))
     elif state is not None: meta.update(result_metadata(state))

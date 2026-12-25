@@ -1,17 +1,32 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { parseRuns, summarise, axisTop } = require('/tmp/dashboard-contracts/features/overview/activity.js');
+const { parseRuns, summarise, axisTop, totalOf } = require('/tmp/dashboard-contracts/features/overview/activity.js');
 const { readDashboard, tally, countOf } = require('/tmp/dashboard-contracts/features/overview/dashboardData.js');
 
 const now = new Date(2026, 11, 23, 9, 0);
 const at = (daysAgo, hour = 8) => new Date(2026, 11, 23 - daysAgo, hour).toISOString();
-const run = (daysAgo, status = 'success', durationMs = 1000) => ({ startedAt: at(daysAgo), status, durationMs });
+const run = (daysAgo, status = 'success', durationMs = 1000) => ({ id: 1, source: 'chat', startedAt: at(daysAgo), status, durationMs, engine: '', provider: '', reason: '' });
 
 test('groups runs into local days ending today', () => {
   const result = summarise([run(0), run(0, 'error'), run(6), run(7)], now, 7);
   assert.equal(result.days.length, 7);
   assert.deepEqual([result.days[6].answered, result.days[6].failed, result.days[0].answered], [1, 1, 1]);
   assert.deepEqual([result.answered, result.failed], [2, 1]);
+});
+test('only an explicit success is answered; stopped, pending and unknown runs are separate', () => {
+  const rows = ['success', 'error', 'cancelled', 'interrupted', 'running', '', 'constructor', 'completed'].map(status => run(0, status));
+  const result = summarise(rows, now, 7);
+  assert.deepEqual(['answered', 'failed', 'cancelled', 'interrupted', 'pending', 'unknown'].map(name => result[name]), [1, 1, 1, 1, 1, 3]);
+  assert.equal(totalOf(result), rows.length);
+  assert.equal(result.errors.length, 1);
+});
+test('benchmark runs are not questions', () => {
+  assert.equal(totalOf(summarise([{ ...run(0), source: 'benchmark' }], now, 7)), 0);
+});
+test('invalid durations are dropped', () => {
+  const rows = [-5, Infinity, NaN, '3', 0, 40].map((duration_ms, id) => ({ id, source: 'chat', started_at: at(0), metadata: { status: 'success', duration_ms } }));
+  const result = summarise(parseRuns({ runs: rows }), now, 7);
+  assert.deepEqual([result.medianMs, result.measured, result.answered], [20, 2, 6]);
 });
 test('a run just before midnight stays on its own day', () => {
   const result = summarise([{ startedAt: new Date(2026, 11, 22, 23, 59, 59).toISOString(), status: 'success', durationMs: 1 }], now, 7);

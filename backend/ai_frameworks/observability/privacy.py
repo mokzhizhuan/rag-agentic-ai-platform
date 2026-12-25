@@ -30,6 +30,17 @@ ALLOWED_STATUSES = {
     "success",
     "error",
     "interrupted",
+    "cancelled",
+}
+
+# Fixed codes only. Never add provider messages or exception text here.
+ALLOWED_REASONS = {
+    "provider_unavailable",
+    "provider_rate_limited",
+    "partial_answer",
+    "invalid_calculation",
+    "conversation_busy",
+    "edit_unavailable",
 }
 
 
@@ -44,6 +55,7 @@ def sanitize_metadata(metadata: dict) -> dict:
         "provider": ALLOWED_PROVIDERS,
         "route": ALLOWED_ROUTES,
         "status": ALLOWED_STATUSES,
+        "reason": ALLOWED_REASONS,
     }
 
     for field, allowed in allowed_fields.items():

@@ -1273,5 +1273,19 @@
   "Files that could not be generated": "생성하지 못한 파일",
   "Recent runs": "최근 실행",
   "Your account activity and file generation status.": "계정 활동과 파일 생성 상태입니다.",
-  "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.": "집계는 로그인한 계정만 대상으로 하며 작업 기록은 제한될 수 있습니다. 실시간 상태 모니터가 아닙니다."
+  "Counts cover the signed-in account, and job history may be limited. They are not a real-time health monitor.": "집계는 로그인한 계정만 대상으로 하며 작업 기록은 제한될 수 있습니다. 실시간 상태 모니터가 아닙니다.",
+  "Error": "오류",
+  "Cancelled by user": "사용자가 취소함",
+  "Interrupted": "중단됨",
+  "In progress": "진행 중",
+  "Stopped or unknown": "중지 또는 알 수 없음",
+  "Errors in this period": "이 기간의 오류",
+  "This is history. An earlier error may no longer be a problem.": "과거 기록입니다. 이전 오류는 이미 해결되었을 수 있습니다.",
+  "No error details were recorded": "오류 세부 정보가 기록되지 않았습니다",
+  "The AI provider did not respond. Check that it is running or try another one.": "AI 제공업체가 응답하지 않았습니다. 실행 중인지 확인하거나 다른 제공업체를 사용해 보세요.",
+  "The provider limit was reached. Wait or choose another provider.": "제공업체 한도에 도달했습니다. 기다리거나 다른 제공업체를 선택하세요.",
+  "The provider stopped partway through the answer.": "제공업체가 답변 도중에 멈췄습니다.",
+  "The calculation could not be read.": "계산식을 읽을 수 없습니다.",
+  "The conversation was already answering another question.": "이 대화는 이미 다른 질문에 답변 중이었습니다.",
+  "The edited message no longer had a reply to replace.": "편집한 메시지에 교체할 답변이 없었습니다."
 }
