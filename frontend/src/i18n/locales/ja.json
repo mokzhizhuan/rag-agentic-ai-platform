@@ -1298,5 +1298,7 @@
   "Checking the evidence...": "根拠を確認しています…",
   "Comparing sources...": "出典を比較しています…",
   "Writing and checking the answer before showing it...": "回答を作成し、確認してから表示します…",
-  "Checking citations...": "引用を確認しています…"
+  "Checking citations...": "引用を確認しています…",
+  "Incomplete answer, not saved": "未完成の回答（保存されていません）",
+  "The provider stopped partway. This part was not saved. Send the question again to get a full answer.": "プロバイダーが途中で停止しました。この部分は保存されていません。完全な回答を得るには質問を再送信してください。"
 }

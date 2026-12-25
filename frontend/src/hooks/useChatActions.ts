@@ -8,7 +8,7 @@ import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
 import { safeApiError } from '../services/requestPolling';
 import { freshToken, sendRequest } from '../services/connection';
-import { readChatStream } from '../services/chatStream';
+import { PartialAnswerError, readChatStream } from '../services/chatStream';
 import { validateChatAttachments } from '../services/chatAttachmentValidation';
 export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keycloak, refresh: ReturnType<typeof useWorkspaceRefresh>['refresh']) {
     const { 
@@ -122,7 +122,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setToolStatus('');
         setGraphExecution({ route: null, nodes: [], error: '' });
         if (!edit) setQuestion('');
-        let completed = false;
+        let completed = false, partial = false;
         try {
             const token = await freshToken(keycloak);
             controller.signal.throwIfAborted();
@@ -217,6 +217,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                 setNotice('Response stopped in browser. Server may still finish; check history before retrying.');
                 setGraphExecution({ route: null, nodes: [], error: '' });
             } else {
+                partial = e instanceof PartialAnswerError;
                 setChatRequestError(e instanceof Error ? e.message : String(e));
                 if (!completed && engine === 'langgraph') setGraphExecution(v => ({ ...v, error: String(e) }));
             }
@@ -229,7 +230,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                 setBusy(false);
                 setStreamStatus('');
                 setToolStatus('');
-                if (!completed) {
+                if (!completed && !partial) {
                     setStreamText('');
                     setStreamSources([]);
                     setPendingQuestion('');
@@ -345,6 +346,9 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                 setGraphExecution({ route: null, nodes: [], error: '' });
                 setActiveId(null);
                 setMessages([]);
+                setPendingQuestion('');
+                setStreamText('');
+                setStreamSources([]);
             }
             await refresh();
         }

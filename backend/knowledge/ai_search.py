@@ -37,6 +37,8 @@ def generator(question, owner, ids):
             usage["budget_reached"] = True
             raise
         usage.update(route=result["route"], tier=result["tier"], calls=usage["calls"] + 1)
+        if result["fallback_reason"]:  # Present only when the first choice did not answer.
+            usage["fallback_reason"] = result["fallback_reason"]
         for key in ("input_tokens", "output_tokens", "cost_micros"):
             usage[key] += result[key]
         return result["answer"]

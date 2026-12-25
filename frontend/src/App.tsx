@@ -89,6 +89,7 @@ function AuthorizedWorkspace({keycloak,profile}: {keycloak: Keycloak; profile:Rb
   function newChat() {
     if (busy) return;
     workspace.setGraphExecution({ route: null, nodes: [], error: '' }); workspace.setActiveId(null); workspace.setMessages([]); workspace.setChatFiles([]);
+    workspace.setPendingQuestion(''); workspace.setStreamText(''); workspace.setStreamSources([]);
   }
   function ask(text: string) {
     if (!busy) {

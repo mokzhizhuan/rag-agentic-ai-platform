@@ -82,9 +82,40 @@ class ModelUsage(models.Model):
     cost_micros = models.PositiveBigIntegerField(default=0)
     reserved_tokens = models.PositiveBigIntegerField(default=0)
     reserved_micros = models.PositiveBigIntegerField(default=0)
+    # Calls whose outcome is unknown. Estimates, kept apart from measured usage but counted against limits.
+    uncertain_tokens = models.PositiveBigIntegerField(default=0)
+    uncertain_micros = models.PositiveBigIntegerField(default=0)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['owner_sub', 'day', 'route'], name='unique_daily_model_usage')]
+
+
+class ModelReservation(models.Model):
+    """One model call. The unique request ID makes a repeated delivery harmless.
+
+    reserved -> settled (measured), released (certainly not run) or uncertain
+    (may have run). An uncertain call keeps its reservation until an operator
+    reconciles it. Never add prompt or answer text here.
+    """
+    owner_sub = models.CharField(max_length=120)
+    request_id = models.UUIDField()
+    attempt = models.PositiveSmallIntegerField()
+    usage = models.ForeignKey(ModelUsage, related_name='reservations', on_delete=models.CASCADE)
+    status = models.CharField(max_length=10, default='reserved')
+    tokens = models.PositiveBigIntegerField()
+    micros = models.PositiveBigIntegerField()
+    input_tokens = models.PositiveBigIntegerField(null=True)
+    output_tokens = models.PositiveBigIntegerField(null=True)
+    cost_micros = models.PositiveBigIntegerField(null=True)
+    reason = models.CharField(max_length=20, blank=True)
+    first_token_ms = models.FloatField(null=True)
+    elapsed_ms = models.FloatField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['owner_sub', 'request_id', 'attempt'], name='unique_model_attempt')]
+        indexes = [models.Index(fields=['status', 'expires_at'], name='kb_reservation_expiry_idx')]
 
 
 class AiRun(models.Model):

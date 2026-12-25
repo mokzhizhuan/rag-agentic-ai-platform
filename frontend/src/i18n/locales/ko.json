@@ -1298,5 +1298,7 @@
   "Checking the evidence...": "근거를 확인하는 중…",
   "Comparing sources...": "출처를 비교하는 중…",
   "Writing and checking the answer before showing it...": "답변을 작성하고 확인한 뒤 표시합니다…",
-  "Checking citations...": "인용을 확인하는 중…"
+  "Checking citations...": "인용을 확인하는 중…",
+  "Incomplete answer, not saved": "불완전한 답변(저장되지 않음)",
+  "The provider stopped partway. This part was not saved. Send the question again to get a full answer.": "제공자가 도중에 멈췄습니다. 이 부분은 저장되지 않았습니다. 전체 답변을 받으려면 질문을 다시 보내세요."
 }

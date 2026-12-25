@@ -24,6 +24,8 @@ ADVANCED_AI_TESTS = [
     'knowledge.model_router_integration_test',
     'knowledge.production_benchmark_integration_test',
     'knowledge.research_integration_test',
+    'knowledge.route_reliability_integration_test',
+    'chat.provider_retry_test',
     'knowledge.retrieval_security_test',
     'knowledge.test_adaptive_agent',
     'knowledge.test_advanced_search',

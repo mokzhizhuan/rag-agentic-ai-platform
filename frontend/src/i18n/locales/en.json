@@ -1298,5 +1298,7 @@
   "Checking the evidence...": "Checking the evidence...",
   "Comparing sources...": "Comparing sources...",
   "Writing and checking the answer before showing it...": "Writing and checking the answer before showing it...",
-  "Checking citations...": "Checking citations..."
+  "Checking citations...": "Checking citations...",
+  "Incomplete answer, not saved": "Incomplete answer, not saved",
+  "The provider stopped partway. This part was not saved. Send the question again to get a full answer.": "The provider stopped partway. This part was not saved. Send the question again to get a full answer."
 }

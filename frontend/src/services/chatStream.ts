@@ -101,6 +101,11 @@ export class ChatSseParser {
 }
 
 /** Completion is authoritative only after a validated done event. */
+/** The provider stopped after text was shown. The text is kept on screen but was not saved. */
+export class PartialAnswerError extends Error {
+    constructor() { super('The provider stopped partway. This part was not saved. Send the question again to get a full answer.'); }
+}
+
 export async function readChatStream(body: ReadableStream<Uint8Array>, onEvent: (event: ChatStreamEvent) => void, signal?: AbortSignal): Promise<void> {
     const reader = body.getReader();
     const abort = () => { void reader.cancel().catch(() => {}); };
@@ -114,6 +119,7 @@ export async function readChatStream(body: ReadableStream<Uint8Array>, onEvent: 
         if (event.event === 'error') {
             if (event.payload.code === 'provider_unavailable')
                 throw new Error('The selected AI provider could not respond. Try again or choose another provider.');
+            if (event.payload.code === 'partial_answer') throw new PartialAnswerError();
             if (event.payload.code === 'invalid_calculation')
                 throw new Error('Unable to calculate this expression. Check the numbers and operators.');
             if (event.payload.code === 'conversation_busy')

@@ -354,6 +354,7 @@ def ask_stream(request):
 
     def execute_events(c, thread_id=None, *, edited_turn=None):
         nonlocal saved_exchange
+        answer = ''
         try:
             stream_log.info(
                 "AI engine=%s provider=%s mode=%s",
@@ -755,7 +756,8 @@ def ask_stream(request):
             raise
         except ChatProviderError:
             yield _sse('error', {
-                'code': 'provider_unavailable',
+                # Text the reader already saw stays on screen, but it is never saved as an answer.
+                'code': 'partial_answer' if answer else 'provider_unavailable',
                 'detail': 'The selected AI provider could not complete the request.',
             })
         except LlamaIndexRAGError as exc:

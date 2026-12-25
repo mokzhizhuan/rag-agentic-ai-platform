@@ -1298,5 +1298,7 @@
   "Checking the evidence...": "正在检查依据…",
   "Comparing sources...": "正在比较来源…",
   "Writing and checking the answer before showing it...": "正在撰写并核对回答，核对后显示…",
-  "Checking citations...": "正在核对引用…"
+  "Checking citations...": "正在核对引用…",
+  "Incomplete answer, not saved": "回答不完整，未保存",
+  "The provider stopped partway. This part was not saved. Send the question again to get a full answer.": "提供方中途停止，这部分内容未保存。请重新发送问题以获取完整回答。"
 }

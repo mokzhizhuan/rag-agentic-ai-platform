@@ -53,7 +53,8 @@ def summarize(owner, days=7):
             mean_confidence=round(sum(r.confidence for r in rows) / len(rows), 3),
             statuses=dict(Counter(r.status for r in rows)), by_language=dict(Counter(r.language for r in rows)),
             stage_p95_ms={name: _percentile(values, .95) for name, values in stages.items()})
-    fields = ("day", "route", "calls", "failures", "input_tokens", "output_tokens", "cost_micros")
+    fields = ("day", "route", "calls", "failures", "input_tokens", "output_tokens", "cost_micros",
+              "uncertain_tokens", "uncertain_micros")
     usage = list(ModelUsage.objects.filter(owner_sub=owner, day__gte=since.date()).order_by("-day", "route").values(*fields))
     return dict(days=days, modes=modes, usage=usage, truncated=len(runs) == MAX_ROWS)
 
