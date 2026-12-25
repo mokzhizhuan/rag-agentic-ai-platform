@@ -2,6 +2,7 @@
 import re
 
 from .entity_extraction import mentions
+from .evidence_text import attributes
 from .query_profile import profile
 
 MAX_EXPANSION = 3
@@ -49,6 +50,12 @@ def plan(question, limit=MAX_EXPANSION):
     elif len(names) >= 2:
         extra = [_tidy(s) for s in _JOIN.split(question) if any(n in s for n in names)]
         extra = extra if len(extra) > 1 else []
+    elif len(names) == 1:
+        # "the price of X and its warranty": one name, several attributes.
+        extra = [_tidy(s) for s in _JOIN.split(question)]
+        asked = [attributes(s) for s in extra]
+        extra = ([s if names[0] in s else f"{names[0]} {s}" for s in extra]
+                 if len(extra) > 1 and all(asked) and len(set(map(frozenset, asked))) == len(extra) else [])
     else:
         extra = []
     seen, queries = {question.casefold()}, [question]

@@ -6,6 +6,16 @@ from .query_planner import plan
 
 
 class PlannerTests(unittest.TestCase):
+    def test_one_name_with_several_attributes_is_split(self):
+        for question, first, second in (
+                ("What is the maximum pressure of the HP-200 and its warranty period?", "pressure", "warranty"),
+                ("HP-200的价格和保修期是多少？", "价格", "保修"), ("HP-200の価格と保証期間は？", "価格", "保証"),
+                ("HP-200의 가격과 보증 기간은?", "가격", "보증")):
+            parts = plan(question)["queries"][1:]
+            self.assertEqual(len(parts), 2, question)
+            self.assertTrue(all("HP-200" in p for p in parts) and first in parts[0] and second in parts[1], parts)
+        self.assertEqual(len(plan("What is the price and cost of the HP-200?")["queries"]), 1)
+
     def test_simple_question_is_not_expanded(self):
         for question in ("What is SKU-42?", "SKU-42的价格是多少？", "SKU-42の価格はいくらですか", "SKU-42의 가격은 얼마입니까"):
             self.assertEqual(plan(question)["queries"], [question])

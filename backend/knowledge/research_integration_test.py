@@ -75,6 +75,12 @@ class ResearchTests(ResearchCase):
             self.assertEqual({e["document_id"] for e in result["evidence"]} >= {a.pk, b.pk}, True)
             self.assertEqual(len(result["citations"]), 2)
 
+    def test_question_and_documents_in_different_languages(self):
+        self.add("港口水泵HP-200的最大压力是8巴。"); self.add("HP-200の保証期間は24か月です。"); self.add("HP-200 costs SGD 125.")
+        result = self.ask("What is the maximum pressure of the HP-200 and its warranty period?", "not a quote")
+        self.assertEqual((result["status"], result["unanswered"]), ("excerpt", []))
+        self.assertIn("8巴", result["answer"]); self.assertIn("24か月", result["answer"]); self.assertNotIn("125", result["answer"])
+
     def test_excerpts_cover_both_parts_when_the_model_fails(self):
         self.add("SKU-42 costs SGD 125."); self.add("SKU-77 has a warranty of 24 months.")
         result = self.ask("What is the price of SKU-42 and the warranty of SKU-77?", "It is free! [1]")

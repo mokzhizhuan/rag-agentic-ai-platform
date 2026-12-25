@@ -41,6 +41,7 @@ export function MessageList({ workspace }: {
           <div className="message-label">{ragText("You")}</div>
           <p>{pendingQuestion}</p>
         </div>}
+        {workspace.memoriesUsed.length > 0 && <small className="muted">{ragText("Used your saved memories")}: {workspace.memoriesUsed.map(m => m.content.slice(0, 80)).join('; ')}</small>}
         {!busy && pendingQuestion && streamText && <div className="message assistant">
           <div className="message-label">{ragText("Incomplete answer, not saved")}</div>
           <p>{streamText}</p>

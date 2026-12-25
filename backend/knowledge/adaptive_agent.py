@@ -5,8 +5,10 @@ grounding validator accepts as literally supported by a cited sentence, or that
 an optional calibrated verifier accepts. Research runs also split compound
 questions, search each part, and show both sides when documents disagree.
 """
+import json
 import os
 import re
+from hashlib import sha256
 from time import monotonic
 from typing import TypedDict
 
@@ -125,6 +127,35 @@ def _entailed(claims, registry, verifier):
         c["text"], "\n".join(texts[n] for n in c["citations"])) == "supported") for c in claims)
 
 
+def checkpoint(state):
+    """JSON-safe progress without passage, draft or conflict text."""
+    rows = [{k: v for k, v in r.items() if k in ("chunk_id", "document_id", "score", "path")} for r in state["evidence"].values()]
+    keep = ("strategies", "targets", "queries", "rounds", "links", "confidence", "grade", "trace")
+    digest = {str(r["chunk_id"]): sha256(r["text"].encode()).hexdigest() for r in state["evidence"].values()}
+    return json.loads(json.dumps(dict({k: state[k] for k in keep if k in state}, evidence=rows, digests=digest)))
+
+
+def restore(saved, owner, ids):
+    """Rebuild state from current rows, or return None when anything is missing or changed."""
+    from .models import KnowledgeChunk
+    chunks = {c.pk: c for c in KnowledgeChunk.objects.select_related("document").filter(
+        pk__in=[r["chunk_id"] for r in saved["evidence"]], document__owner_sub=owner, document_id__in=ids)}
+    evidence = {}
+    for row in saved["evidence"]:
+        chunk = chunks.get(row["chunk_id"])
+        if chunk is None or sha256(chunk.text.encode()).hexdigest() != saved["digests"][str(row["chunk_id"])]:
+            return None
+        evidence[chunk.pk] = dict(row, text=chunk.text, filename=chunk.document.filename, page=chunk.page,
+                                  chunk_index=chunk.index)
+    if evidence:
+        try:
+            _reauthorize(list(evidence.values()), owner, ids)
+        except ValueError:
+            return None
+    return dict({k: v for k, v in saved.items() if k != "digests"}, evidence=evidence, registry=[], withheld=0,
+                attempts=0, answer="", conflicts=[], unanswered=[], verification="")
+
+
 def _plan(question):
     details = profile(question)
     graph_first = details["kind"] in ("multi", "compare", "broad")
@@ -139,11 +170,15 @@ def run(question, owner_sub, **options):
 
 
 def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambda: False,
-            timeout=None, max_rounds=3, research=False, verifier=None):
+            timeout=None, max_rounds=3, research=False, verifier=None, checkpoints=False, resume=None):
     """Yield ("step", trace entry) while working, then ("result", outcome).
 
     generate(prompt) -> text. Limits are checked between steps, not inside a
-    model call. Steps carry no question, source or draft text.
+    model call. Steps carry no question, source or draft text. With
+    checkpoints=True, ("checkpoint", state) follows each search step; it holds
+    passage IDs and scores but no passage or draft text. Pass it as resume to
+    continue: passages are read again under the owner's current access, and the
+    work starts over if any of them changed.
     """
     caps = limits() if research else dict(expansion=0, evidence=MAX_EVIDENCE, characters=12000, seconds=90)
     timeout = caps["seconds"] if timeout is None else timeout
@@ -325,21 +360,25 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     for name, action in (("plan", plan), ("retrieve", retrieve), ("grade_evidence", grade),
                          ("generate", answer), ("verify", verify)):
         graph.add_node(name, step("grade" if name == "grade_evidence" else name, action))
-    graph.add_edge(START, "plan")
+    after_grade = lambda s: END if s.get("status") else (
+        "generate" if s["grade"]["sufficient"] or s["rounds"] >= len(s["strategies"]) else "retrieve")
+    graph.add_conditional_edges(START, lambda s: {"plan": "retrieve", "retrieve": "grade_evidence", "grade": after_grade(s)}[
+        s["trace"][-1]["step"].split(":")[0]] if s["trace"] else "plan", ["plan", "retrieve", "grade_evidence", "generate", END])
     graph.add_edge("plan", "retrieve")
     graph.add_edge("retrieve", "grade_evidence")
-    graph.add_conditional_edges("grade_evidence", lambda s: END if s.get("status") else (
-        "generate" if s["grade"]["sufficient"] or s["rounds"] >= len(s["strategies"]) else "retrieve"),
-        ["generate", "retrieve", END])
+    graph.add_conditional_edges("grade_evidence", after_grade, ["generate", "retrieve", END])
     graph.add_conditional_edges("generate", lambda s: END if s.get("status") else "verify", ["verify", END])
     graph.add_conditional_edges("verify", lambda s: END if s.get("status") else "generate", ["generate", END])
     state = State(rounds=0, evidence={}, links=[], confidence=0.0, registry=[], withheld=0, attempts=0, answer="",
                   trace=[], queries=[question], targets=[question], conflicts=[], unanswered=[], verification="")
-    seen = 0
+    state = restore(resume, owner_sub, ids) or state if resume else state
+    seen = len(state["trace"])
     for state in graph.compile().stream(state, config={"recursion_limit": 20}, stream_mode="values"):
         for event in state["trace"][seen:]:
             yield "step", event
-        seen = len(state["trace"])
+        fresh, seen = len(state["trace"]) > seen, len(state["trace"])
+        if checkpoints and fresh and not state.get("status") and not state["attempts"]:
+            yield "checkpoint", checkpoint(state)
     if state["evidence"]:
         # Access can end while a model is writing, so check again before anything is shown.
         try:

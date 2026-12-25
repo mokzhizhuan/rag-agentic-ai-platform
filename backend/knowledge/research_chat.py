@@ -58,15 +58,24 @@ def sources(result):
             for c in result["citations"]]
 
 
-def stream(question, owner):
-    """Yield ("status", message) while working, then ("result", outcome)."""
+def documents(owner):
+    """The owner's searchable documents, newest first."""
     provider, model = config()
     if provider != "ollama":
         raise RetrievalError("Research needs local embeddings.")
-    ids = list(KnowledgeDocument.objects.filter(owner_sub=owner, status="ready", embedding_provider=provider,
-                                                embedding_model=model).order_by("-pk").values_list("pk", flat=True)[:MAX_DOCUMENTS])
+    return list(KnowledgeDocument.objects.filter(owner_sub=owner, status="ready", embedding_provider=provider,
+                                                 embedding_model=model).order_by("-pk").values_list("pk", flat=True)[:MAX_DOCUMENTS])
+
+
+def nothing_found(question):
+    return _TEXT[language(question)][0]
+
+
+def stream(question, owner):
+    """Yield ("status", message) while working, then ("result", outcome)."""
+    ids = documents(owner)
     if not ids:
-        yield "result", dict(answer=_TEXT[language(question)][0], sources=[], status="no_evidence", usage=None, retrieved=0)
+        yield "result", dict(answer=nothing_found(question), sources=[], status="no_evidence", usage=None, retrieved=0)
         return
     generate, usage = ai_search.generator(question, owner, ids)
     for kind, value in adaptive_agent.iterate(question, owner, document_ids=ids, generate=generate, research=True,

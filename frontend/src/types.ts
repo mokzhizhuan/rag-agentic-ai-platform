@@ -44,6 +44,10 @@ export type Conversation = {
 export type Memory = {
     id: number;
     content: string;
+    version: number;
+    source: 'manual' | 'auto' | 'research';
+    conversation_id: number | null;
+    expires_at: string | null;
 };
 export type CharacterProfile = {
     id: number;

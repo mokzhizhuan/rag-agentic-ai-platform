@@ -26,7 +26,7 @@ export function validateChatEvent(event: string, payload: unknown): ChatStreamEv
             break;
         }
         case 'graph_tool_error': valid = str('message'); break;
-        case 'memory_saved': valid = Array.isArray(payload.memories) && payload.memories.every(m => object(m) && id(m.id) && typeof m.content === 'string'); break;
+        case 'memory_saved': case 'memory_used': valid = Array.isArray(payload.memories) && payload.memories.every(m => object(m) && id(m.id) && typeof m.content === 'string'); break;
         case 'error': valid = str('detail'); break;
         case 'done': {
             const message = (m: unknown, role: string) => object(m) && id(m.id) && m.role === role && typeof m.content === 'string' && Array.isArray(m.sources);

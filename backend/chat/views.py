@@ -1,10 +1,11 @@
 from core.quotas import limit_inflight
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from time import perf_counter
 from ai_frameworks.observability.recorder import record
 from ai_frameworks.observability.stream_outcome import observe_stream
 from django.db import transaction
+from django.utils.timezone import now
 from rest_framework.renderers import BaseRenderer, JSONRenderer
 
 class EventStreamRenderer(BaseRenderer):
@@ -195,7 +196,7 @@ from .web_research import should_search, research, context as web_context, WebRe
 # Phase 5: bounded, in-memory attachment extraction. Original binaries are not retained.
 from .attachments import AttachmentError
 from .attachments import extract_chat_files
-from .memory import conversation_context, update_summary, memory_system_context, auto_remember
+from .memory import conversation_context, update_summary, memory_system_context, auto_remember, rejected
 
 
 stream_log = logging.getLogger(__name__)
@@ -301,7 +302,7 @@ def ask_stream(request):
     retrieval_profile = request.data.get('retrieval_profile', 'standard')
     try:
         validate_chat_profile(retrieval_profile, mode, selected_engine, selected_provider, bool(incoming), question)
-        if retrieval_profile != 'standard' and set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id', 'retrieval_profile', 'edit_message_id'}:
+        if retrieval_profile != 'standard' and set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id', 'retrieval_profile', 'edit_message_id', 'memory'}:
             raise ValueError('Unsupported advanced retrieval request fields.')
     except ValueError as exc:
         return Response({'detail': str(exc)}, status=400)
@@ -313,7 +314,7 @@ def ask_stream(request):
         except ValueError: return Response({'detail':'Invalid advanced agent objective.'},status=400)
         if selected_engine != 'langgraph' or selected_provider != 'ollama':
             return Response({'detail': 'Advanced agent requires LangGraph and local Ollama.'}, status=400)
-        if set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id', 'edit_message_id'}:
+        if set(request.data) - {'question', 'provider', 'mode', 'engine', 'conversation_id', 'edit_message_id', 'memory'}:
             return Response({'detail': 'Unsupported advanced agent request fields.'}, status=400)
     # Phase 10.8 - LlamaIndex currently supports
     # local Ollama generation only.
@@ -328,6 +329,9 @@ def ask_stream(request):
             },
             status=400
         )
+    use_memory = request.data.get('memory', 'on')
+    if use_memory not in ('on', 'off'):
+        return Response({'detail': 'memory must be on or off'}, status=400)
     cid = request.data.get('conversation_id')
     if isinstance(cid, str) and cid.isdecimal():
         cid = int(cid)
@@ -503,8 +507,12 @@ def ask_stream(request):
                     history = []
                 if chat_files:
                     conversation_summary = ''
+                used_memories = []
                 extra_context = memory_system_context(owner_sub, question, conversation_summary,
-                                                      use_personal=(mode != 'rag' and not chat_files))
+                                                      use_personal=(mode != 'rag' and not chat_files and use_memory == 'on'),
+                                                      conversation_id=c and c.pk, used=used_memories)
+                if used_memories:
+                    yield _sse('memory_used', {'memories': [_memory(m) for m in used_memories]})
                 attachment_passages = [dict(document_id=0, filename=f['filename'], page=None,
                     chunk_index=i, text=f['text'], similarity=1.0, attachment=True,
                     saved_file_id=f.get('saved_file_id')) for i, f in enumerate(chat_files)]
@@ -662,8 +670,12 @@ def ask_stream(request):
                 # The current attachment is authoritative: don't mix preceding file discussions.
                 if chat_files:
                     history, conversation_summary = [], ''
+                used_memories = []
                 extra_context = memory_system_context(owner_sub, question, conversation_summary,
-                                                      use_personal=(mode != 'rag' and not chat_files))
+                                                      use_personal=(mode != 'rag' and not chat_files and use_memory == 'on'),
+                                                      conversation_id=c and c.pk, used=used_memories)
+                if used_memories:
+                    yield _sse('memory_used', {'memories': [_memory(m) for m in used_memories]})
                 if web_results:
                     extra_context += '\n' + web_context(web_results)
                 answer = ''
@@ -742,9 +754,9 @@ def ask_stream(request):
             saved_exchange = True
             # Saving chat history must succeed even if memory extraction has a problem.
             try:
-                added_memories = [] if mode == 'advanced' or retrieval_profile != 'standard' else auto_remember(owner_sub, question, has_attachments=bool(chat_files))
+                added_memories = [] if mode == 'advanced' or retrieval_profile != 'standard' or use_memory == 'off' else auto_remember(owner_sub, question, has_attachments=bool(chat_files))
                 if added_memories:
-                    yield _sse('memory_saved', {'memories': [{'id': m.pk, 'content': m.content} for m in added_memories]})
+                    yield _sse('memory_saved', {'memories': [_memory(m) for m in added_memories]})
             except Exception:
                 stream_log.exception('Auto memory extraction failed')
             yield _sse('done', {
@@ -834,14 +846,43 @@ def ask_stream(request):
 
 
 
-@api_view(['GET', 'POST'])
+def _memory(item):
+    return {'id': item.pk, 'content': item.content, 'version': item.version, 'source': item.source,
+            'conversation_id': item.conversation_id, 'expires_at': item.expires_at and item.expires_at.isoformat(),
+            'created_at': item.created_at.isoformat()}
+
+
+def _memory_fields(data):
+    """Validated content and expiry from a create or edit request. Raises ValueError with a safe message."""
+    fields = {}
+    if 'content' in data:
+        content = data['content']
+        if not isinstance(content, str) or not 3 <= len(content.strip()) <= 1200:
+            raise ValueError('Memory must be 3–1200 characters')
+        reason = rejected(content)
+        if reason:
+            raise ValueError(reason)
+        fields['content'] = content.strip()
+    if 'expires_in_days' in data:
+        days = data['expires_in_days']
+        if days is not None and (type(days) is not int or not 1 <= days <= 3650):
+            raise ValueError('Expiry must be 1–3650 days, or empty')
+        fields['expires_at'] = days and now() + timedelta(days=days)
+    return fields
+
+
+@api_view(['GET', 'POST', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def memories(request):
     owner_sub = request.user.sub
+    if request.method == 'DELETE':
+        return Response({'deleted': UserMemory.objects.filter(owner_sub=owner_sub).delete()[0]})
     if request.method == 'GET':
+        # Expired notes are already unused; remove them when their owner looks.
+        UserMemory.objects.filter(owner_sub=owner_sub, expires_at__lte=now()).delete()
         items = UserMemory.objects.filter(owner_sub=owner_sub)[:100]
         pref = MemoryPreference.objects.filter(owner_sub=owner_sub).first()
-        return Response({'memories': [{'id': m.pk, 'content': m.content} for m in items],
+        return Response({'memories': [_memory(m) for m in items],
                          'mode': pref.mode if pref else 'manual'})
     mode = request.data.get('mode', None)
     if mode is not None:
@@ -849,18 +890,39 @@ def memories(request):
             return Response({'detail': 'Memory mode must be manual or auto'}, status=400)
         MemoryPreference.objects.update_or_create(owner_sub=owner_sub, defaults={'mode': mode})
         return Response({'mode': mode})
-    content = request.data.get('content', '')
-    if not isinstance(content,str) or not (3 <= len(content.strip()) <= 1200):
-        return Response({'detail':'Memory must be 3–1200 characters'},status=400)
+    try:
+        fields = _memory_fields({'content': '', **request.data})
+    except ValueError as exc:
+        return Response({'detail': str(exc)}, status=400)
+    cid = request.data.get('conversation_id')
+    if cid is not None:
+        if type(cid) is not int or cid < 1:
+            return Response({'detail': 'conversation_id must be an integer'}, status=400)
+        fields['conversation'] = get_object_or_404(Conversation, pk=cid, owner_sub=owner_sub)
     if UserMemory.objects.filter(owner_sub=owner_sub).count() >= 100:
         return Response({'detail':'Maximum 100 personal memories'},status=400)
-    item=UserMemory.objects.create(owner_sub=owner_sub,content=content.strip())
-    return Response({'id':item.pk,'content':item.content},status=201)
+    return Response(_memory(UserMemory.objects.create(owner_sub=owner_sub, **fields)), status=201)
 
 
-@api_view(['DELETE'])
+@api_view(['PATCH', 'DELETE'])
 @permission_classes([IsAuthenticated])
 def memory_detail(request,pk):
     item=get_object_or_404(UserMemory,pk=pk,owner_sub=request.user.sub)
-    item.delete()
-    return Response(status=204)
+    if request.method == 'DELETE':
+        item.delete()
+        return Response(status=204)
+    data, version = request.data, None
+    if isinstance(data, Mapping):
+        version = data.get('version')
+    if type(version) is not int or set(data) - {'version', 'content', 'expires_in_days'} or len(data) < 2:
+        return Response({'detail': 'Send the current version and the fields to change'}, status=400)
+    try:
+        fields = _memory_fields(data)
+    except ValueError as exc:
+        return Response({'detail': str(exc)}, status=400)
+    changed = UserMemory.objects.filter(pk=pk, owner_sub=request.user.sub, version=version).update(
+        version=version + 1, updated_at=now(), **fields)
+    if not changed:
+        return Response({'detail': 'This memory was changed elsewhere. Reload and try again.'}, status=409)
+    item.refresh_from_db()
+    return Response(_memory(item))

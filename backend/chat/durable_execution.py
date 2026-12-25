@@ -21,6 +21,7 @@ from .durable_models import AgentRun, AgentEvent
 from . import approvals
 
 ACTIVE = ('queued','running','awaiting_approval')
+MAX_RECOVERIES = 3
 NODES = {'initialize':'advanced_initialize','plan':'advanced_plan','tool':'advanced_tool','observe':'advanced_observe','final':'advanced_finalize'}
 
 
@@ -34,28 +35,31 @@ def finish(run, status, code='', state=None):
     if status=='completed':
         try:
             if state is None: raise ValueError('Missing result.')
-            publication_guard(state['evidence'] if run.mode=='multi' else state['retrieved_evidence'],
+            if run.mode!='research': publication_guard(state['evidence'] if run.mode=='multi' else state['retrieved_evidence'],
                               run.owner_sub,state['answer'] if run.mode=='multi' else state['final_answer'])
         except Exception:
             status='failed'; code='retrieval_evidence_changed'; state=None
     approvals.close_open(run)
     run.answer=''; run.sources=[]
     run.status=status; run.error_code=code; run.finished_at=timezone.now()
-    run.in_flight=False; run.next_node='end'; run.checkpoint={}
+    # A stopped research run may be continued. Its checkpoint holds passage IDs, never passage text.
+    if not (run.mode=='research' and status in ('cancelled','interrupted')): run.checkpoint={}
+    run.in_flight=False; run.next_node='end'
     if status=='completed' and state is not None:
-        run.answer=state['answer'] if run.mode=='multi' else state['final_answer']
+        run.answer=state['final_answer'] if run.mode=='single' else state['answer']
         # No raw document passages are kept in completed run records.
-        run.sources=[{k:p[k] for k in ('document_id','chunk_index','page','filename','similarity')} for p in (state['evidence'] if run.mode=='multi' else state['retrieved_evidence'])]
+        run.sources=state['sources'] if run.mode=='research' else [{k:p[k] for k in ('document_id','chunk_index','page','filename','similarity')} for p in (state['evidence'] if run.mode=='multi' else state['retrieved_evidence'])]
     run.save()
     if code in ('approval_state_changed','approval_evidence_changed','retrieval_evidence_changed','invalid_state'):
         append_event(run, {'status':'security_denied','error_code':code})
     append_event(run, {'status':status,'error_code':code})
-    meta={'engine':'langgraph','provider':'ollama','route':'multi' if run.mode=='multi' else 'advanced','status':{'completed':'success','cancelled':'cancelled','interrupted':'interrupted'}.get(status,'error')}
+    meta={'engine':'langgraph','provider':'ollama','route':{'multi':'multi','research':'knowledge_search'}.get(run.mode,'advanced'),'status':{'completed':'success','cancelled':'cancelled','interrupted':'interrupted'}.get(status,'error')}
     if state is not None and run.mode=='multi':
         meta.update(multi_tasks=len(state['tasks']),multi_model_calls=state['model_calls'],agent_tool_calls=state['tool_calls'],retrieved_chunks=len(state['evidence']))
+    elif state is not None and run.mode=='research': meta.update(retrieved_chunks=state['retrieved'])
     elif state is not None: meta.update(result_metadata(state))
     Execution.objects.create(owner_sub=run.owner_sub,source='chat',started_at=run.created_at,ended_at=run.finished_at,
-        metadata=sanitize_metadata(meta),nodes=sanitize_nodes(list(run.events.exclude(payload__node__isnull=True).values_list('payload__node',flat=True)) if run.mode=='multi' else (state['execution_path'] if state else [])))
+        metadata=sanitize_metadata(meta),nodes=sanitize_nodes(list(run.events.exclude(payload__node__isnull=True).values_list('payload__node',flat=True)) if run.mode!='single' else (state['execution_path'] if state else [])))
 
 
 @transaction.atomic
@@ -69,6 +73,17 @@ def cancel_run(owner, run_id):
 
 
 @transaction.atomic
+def resume_run(owner, run_id):
+    """Queue a stopped research run again. Returns (run, accepted)."""
+    run=AgentRun.objects.select_for_update().get(pk=run_id,owner_sub=owner)
+    if run.mode!='research' or run.status not in ('cancelled','interrupted') or run.events.filter(payload__status='resumed').count()>=MAX_RECOVERIES:
+        return run, False
+    run.status='queued'; run.cancel_requested=False; run.finished_at=None; run.error_code=''; run.next_node='initialize'
+    run.save(); append_event(run,{'status':'resumed'})
+    return run, True
+
+
+@transaction.atomic
 def claim_next():
     # Called only while holding the shared cross-process advanced admission lock.
     # Expire bounded pending/approved requests even if no other work is queued.
@@ -79,6 +94,13 @@ def claim_next():
     if run:
         # Crash while executing a node: the operation may already have happened.
         # Never repeat it or refund budgets. Evidence-bearing checkpoints are not replayed.
+        if run.mode=='research':
+            # Search steps only read, and a repeated model request is refused by its ID, so continuing is safe.
+            if run.cancel_requested: finish(run,'cancelled'); return None
+            if run.events.filter(payload__status='recovered').count()>=MAX_RECOVERIES:
+                finish(run,'interrupted','uncertain_execution'); return None
+            append_event(run,{'status':'recovered'})
+            return run.pk
         if not run.in_flight and run.approval_policy=='manual' and approvals.open_approval(run):
             a=approvals.open_approval(run)
             if a.status=='approved' and approvals.intact(run,a) and not run.cancel_requested:
@@ -166,7 +188,11 @@ def process_one():
         run_id=claim_next()
         if run_id is None: return False
         try:
-            if AgentRun.objects.get(pk=run_id).mode=='multi':
+            mode=AgentRun.objects.get(pk=run_id).mode
+            if mode=='research':
+                from .research_execution import drive_research
+                drive_research(run_id)
+            elif mode=='multi':
                 from .multi_execution import drive_multi
                 drive_multi(run_id)
             else: drive(run_id)

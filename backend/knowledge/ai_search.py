@@ -23,8 +23,8 @@ def public(rows):
                  score=round(r.get("score", r.get("relevance", 0)), 4)) for r in rows]
 
 
-def generator(question, owner, ids):
-    """Bind the router to this owner and collect usage for the response."""
+def generator(question, owner, ids, *, request=lambda: None, cancelled=lambda: False):
+    """Bind the router to this owner and collect usage. request() gives each call its idempotency ID."""
     model = model_router.default_router()
     usage = dict(route=None, tier=None, input_tokens=0, output_tokens=0, cost_micros=0, calls=0,
                  budget_reached=False)
@@ -32,7 +32,7 @@ def generator(question, owner, ids):
 
     def generate(prompt):
         try:
-            result = model.generate(prompt, owner, difficulty=level)
+            result = model.generate(prompt, owner, difficulty=level, request_id=request(), cancelled=cancelled)
         except model_router.BudgetExceeded:
             usage["budget_reached"] = True
             raise
