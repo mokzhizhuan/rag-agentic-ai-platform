@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 _context = ContextVar('operational_id', default=None)
 logger = logging.getLogger('rag.operations')
-EVENTS = {'http.completed', 'http.stream.closed', 'ai.failure', 'worker.tick'}
+EVENTS = {'http.completed', 'http.stream.closed', 'ai.failure', 'worker.tick', 'tool.completed'}
 FAILURES = {'admission', 'connect_timeout', 'uncertain_timeout', 'connection', 'upstream_unavailable', 'upstream_rejected', 'other'}
 
 
@@ -25,6 +25,7 @@ def emit(event, **fields):
             data[key] = value
     for key, allowed in [('method', {'GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'}),
                          ('failure', FAILURES), ('provider', {'ollama'}),
+                         ('tool', {'library_overview','create_draft'}),
                          ('worker', {'generation','agent','workflow','evaluation'}), ('outcome', {'success','busy','error','closed','exhausted'})]:
         value = fields.get(key)
         if isinstance(value, str) and value in allowed:

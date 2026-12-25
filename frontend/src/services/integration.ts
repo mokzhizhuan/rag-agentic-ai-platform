@@ -116,3 +116,18 @@ export function quotaHttpError(retryAfter: string | null): string {
     }
     return `${base} Finish outstanding work or free storage before trying again.`;
 }
+
+const toolErrors: Record<string,string> = {
+    tool_not_allowed: 'You are not allowed to use this tool.',
+    request_id_used: 'This request was already sent. Refresh the list.',
+    approver_not_allowed: 'Someone else must approve this request.',
+    already_decided: 'This request was already decided.',
+    request_expired: 'This request expired. Create a new one.',
+    request_changed: 'This request changed after it was shown. Nothing was done.',
+    nothing_to_check: 'There is nothing to check yet. Try again in a minute.',
+};
+export function toolHttpError(status: number, body: unknown): string {
+    const code = body && typeof body === 'object' && 'code' in body ? body.code : undefined;
+    if (typeof code === 'string' && Object.hasOwn(toolErrors, code)) return toolErrors[code];
+    return status === 400 ? 'Check the text. Passwords and keys are not accepted.' : 'The tool request failed. Refresh and try again.';
+}

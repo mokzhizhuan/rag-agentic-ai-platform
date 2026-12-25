@@ -122,3 +122,12 @@ main.rag-shell .workflow-studio button {
 main.rag-shell .workflow-studio label.workflow-check {display:flex;align-items:center;gap:8px;}
 main.rag-shell .workflow-studio input[type=checkbox] {width:18px;min-height:18px;accent-color:var(--accent);}
 .workflow-studio .workflow-export code {color:var(--ink);overflow-wrap:anywhere;}
+
+.tool-panel form { display: grid; gap: 12px; max-width: 640px; }
+.tool-panel form button { justify-self: start; }
+main.rag-shell .workflow-studio .tool-requests { list-style: none; margin: 0; padding: 0; }
+.tool-requests > li { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--rag-border, var(--line)); }
+.tool-requests time { color: var(--rag-muted, var(--ink-2)); font-size: 13px; }
+.tool-requests dl { display: grid; gap: 6px; margin: 0; padding: 12px; background: var(--rag-bg, var(--sunken)); border-radius: 8px; }
+.tool-requests dt { font-weight: 600; font-size: 13px; }
+.tool-requests dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

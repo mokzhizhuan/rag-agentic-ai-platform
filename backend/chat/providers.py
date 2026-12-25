@@ -130,7 +130,7 @@ def stream_generate(question, passages, history, provider_override=None, system_
             return
         except ChatBusyError as exc:
             outcome, wait = 'failed', min(exc.retry_after, 300)
-            if last or wait > 5:
+            if last or wait > 5 or require_complete:  # Document writers do their own retrying.
                 raise
         finally:
             health.report(key, outcome, probe, wait)
