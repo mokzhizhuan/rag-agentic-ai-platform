@@ -11,6 +11,7 @@ from core import ai_resources
 
 from . import answer_planner, embeddings, evidence_reader, evidence_routing, model_router
 from . import evidence_routing_test as routed
+from .embedding_cache import VectorCache
 
 row = lambda n, text: dict(chunk_id=n, text=text, filename="f", document_id=n, page=None, chunk_index=0, score=1)
 
@@ -149,6 +150,23 @@ class TurnTests(TransactionTestCase):
             self.assertEqual(ai_resources.settings()["wait"], 90)
         with patch.dict("os.environ", RAG_AI_QUEUE_SECONDS="121"), self.assertRaises(ValueError):
             ai_resources.settings()
+
+    def test_two_questions_of_one_person_never_wait_for_each_other(self):
+        cache, started, seconds = VectorCache(), threading.Event(), []
+
+        def embed(texts):
+            started.set()
+            with ai_resources.short_call():
+                return [[1.0]] * len(texts)
+        with patch.dict("os.environ", RAG_AI_QUEUE_SECONDS="60"):
+            with ai_resources.one_turn():
+                other = threading.Thread(target=cache.get_many, args=("a", "ollama", "m", ["same words"], embed)); other.start()
+                started.wait(5)                                  # It is embedding the same words, and waits for our turn.
+                began = time.monotonic()
+                self.assertEqual(cache.get_many("a", "ollama", "m", ["same words"], embed), [[1.0]])
+                seconds.append(time.monotonic() - began)
+            other.join()
+        self.assertLess(seconds[0], 5)
 
     def test_without_admission_control_the_turns_of_this_process_are_used(self):
         with patch.dict("os.environ", RAG_AI_RESOURCES="0"), ai_resources.one_turn(), ai_resources.short_call():

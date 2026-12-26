@@ -218,6 +218,11 @@ def short_call(provider='ollama'):
         yield
 
 
+def has_turn():
+    """Whoever holds the turn must not wait for a request that is still waiting for it."""
+    return _held.get()
+
+
 @contextmanager
 def one_turn():
     """One turn for several short calls of one question, so it does not wait behind a written answer for each of them.
