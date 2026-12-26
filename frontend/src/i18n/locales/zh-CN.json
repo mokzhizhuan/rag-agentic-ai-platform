@@ -1550,5 +1550,9 @@
   "Background research": "后台研究",
   "No answer because": "未回答的原因",
   "Stopped after": "停止前的步骤",
-  "Start": "开始"
+  "Start": "开始",
+  "Second sealed set, measured once": "第二个密封题集，仅测量过一次",
+  "Third development set": "第三个开发题集",
+  "Fourth development set": "第四个开发题集",
+  "Wrong among the answers": "已回答中的错误"
 }

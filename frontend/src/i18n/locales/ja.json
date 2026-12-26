@@ -1550,5 +1550,9 @@
   "Background research": "バックグラウンド調査",
   "No answer because": "回答しなかった理由",
   "Stopped after": "停止前の手順",
-  "Start": "開始"
+  "Start": "開始",
+  "Second sealed set, measured once": "2つ目の封印済み質問集（測定は1回）",
+  "Third development set": "3つ目の開発用質問集",
+  "Fourth development set": "4つ目の開発用質問集",
+  "Wrong among the answers": "回答のうち誤り"
 }

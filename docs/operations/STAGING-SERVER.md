@@ -159,11 +159,9 @@ The rehearsal of this uses synthetic people, documents, embeddings, workflows an
 
 ## What was tested
 
-All nine services ran together in containers with their limits, on a 4-processor, 16 GB machine without a graphics card: sign-in, a scanned table, answers from the local model, a connected folder, privacy between two people, and a role removed in Keycloak, which hid the copied document at the next sign-in. Published ports, accounts, blocked internet access and a complete backup, wipe and restore were checked with the release before.
+All nine services ran together in containers with their limits, on a 4-processor, 16 GB machine without a graphics card: sign-in with four accounts, roles, a scanned table, linked answers across languages, privacy between two people and from an administrator, a role removed and a sign-in ended. The worker was killed during a research run and another finished it; the queue was stopped, and waiting work finished afterwards. Published ports, accounts, blocked internet access and a complete backup, wipe and restore were checked with a release before.
 
-Memory in use after these steps was about 5 GB. **Ollama used 3.3 of its 3.5 GB**, so a larger language model does not fit, and the server needs swap.
-
-The worker's health check in the release before could never succeed; it now follows the worker's own activity notes and was tried with the queue stopped.
+Memory in use after these steps was about 4.8 GB. **Ollama used 3.3 of its 3.5 GB**, so a larger language model does not fit, and the server needs swap. The first questions after a start took 7 to 15 seconds while the models loaded.
 
 **Not tested:** IPv6, a real domain and certificate, a real server with 8 GB, and a full day of use.
 

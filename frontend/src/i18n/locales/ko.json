@@ -1550,5 +1550,9 @@
   "Background research": "백그라운드 조사",
   "No answer because": "답변하지 않은 이유",
   "Stopped after": "중지 전 단계",
-  "Start": "시작"
+  "Start": "시작",
+  "Second sealed set, measured once": "두 번째 봉인 질문, 한 번만 측정",
+  "Third development set": "세 번째 개발 질문",
+  "Fourth development set": "네 번째 개발 질문",
+  "Wrong among the answers": "답변 중 오답"
 }

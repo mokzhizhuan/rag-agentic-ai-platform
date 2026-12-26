@@ -7,7 +7,7 @@ type Latency = { p50_ms: number | null; p95_ms: number | null };
 type Split = { by_language: Record<string, Rate>; by_category: Record<string, Rate>; errors: Record<string, number>; disclosures: number };
 type Retrieval = Split & { recall: Rate; mrr: Rate; ndcg: Rate; cold: Latency; warm: Latency; questions_per_second: number | null };
 type Answers = Split & {
-    completed: Rate; correct: Rate; correct_abstention: Rate; false_abstention: Rate; conflict_shown: Rate;
+    completed: Rate; correct: Rate; correct_abstention: Rate; false_abstention: Rate; wrong?: Rate; conflict_shown: Rate;
     citations_supported: Rate; latency: Latency; first_token: Latency; fabricated_citations: number;
     stages?: Record<string, Latency & { n: number }>; model_calls?: number;
 };
@@ -41,7 +41,7 @@ const checks: Record<string, string> = {
 };
 
 const sets: Record<string, string> = {
-    holdout2: 'Sealed questions, not used while building', holdout: 'First sealed set, opened and then used', regression: 'Original questions, used while building', development: 'Development questions', development2: 'Second development set',
+    holdout3: 'Sealed questions, not used while building', holdout2: 'Second sealed set, measured once', holdout: 'First sealed set, opened and then used', regression: 'Original questions, used while building', development: 'Development questions', development2: 'Second development set', development3: 'Third development set', development4: 'Fourth development set',
 };
 const stageNames: Record<string, string> = {
     queue: 'Waiting for the model', embedding: 'Understanding the question', retrieval: 'Searching', reranking: 'Ranking', graph: 'Following links', reading: 'Reading sources',
@@ -122,7 +122,7 @@ export function ReliabilityReport({ api }: { api: ReturnType<typeof createApi> }
                 {available.length > 0 && <label>{ragText('Questions')} <select value={set || available[0]} onChange={e => setSet(e.target.value)}>{available.map(name => <option key={name} value={name}>{ragText(sets[name])}</option>)}</select></label>}
                 <button type="button" onClick={download}>{ragText('Download results')}</button>
             </div>
-            {live.settings.question_set !== 'holdout2' && <p className="muted">{ragText('These questions were used while building, so results on new questions can be lower.')}</p>}
+            {!['holdout2', 'holdout3'].includes(live.settings.question_set ?? '') && <p className="muted">{ragText('These questions were used while building, so results on new questions can be lower.')}</p>}
             {!!live.settings.earlier_holdout_runs && <p className="muted">{ragText('This set was measured before, so it no longer counts as unseen. Earlier runs')}: {live.settings.earlier_holdout_runs}</p>}
             <p className="reliability-settings">
                 {new Date(live.created).toLocaleString()} · {live.settings.questions} {ragText('questions')} · {live.settings.documents} {ragText('documents')} · {live.settings.k} {ragText('passages')} · {live.settings.embedding_model}
@@ -139,8 +139,8 @@ export function ReliabilityReport({ api }: { api: ReturnType<typeof createApi> }
                     time(r.warm.p50_ms), time(r.warm.p95_ms), time(r.cold.p95_ms), r.questions_per_second ?? '–', total(r.errors)])} />
             {live.retrieval[system] && <Breakdown title="Found" name={system} split={live.retrieval[system]} />}
             {answers.length > 0 && <Table caption="Complete answers" selected={profile} onSelect={setProfile}
-                columns={['Correct', 'Citations that support the answer', 'Refused correctly', 'Refused wrongly', 'Conflicts shown', 'Finished', 'First words', 'Typical time', 'Slowest 5%', 'Errors']}
-                rows={answers.map(([name, r]) => [name, percent(r.correct), percent(r.citations_supported), percent(r.correct_abstention), percent(r.false_abstention),
+                columns={['Correct', 'Citations that support the answer', 'Refused correctly', 'Refused wrongly', 'Wrong among the answers', 'Conflicts shown', 'Finished', 'First words', 'Typical time', 'Slowest 5%', 'Errors']}
+                rows={answers.map(([name, r]) => [name, percent(r.correct), percent(r.citations_supported), percent(r.correct_abstention), percent(r.false_abstention), r.wrong ? percent(r.wrong) : '–',
                     percent(r.conflict_shown), percent(r.completed), time(r.first_token.p50_ms), time(r.latency.p50_ms), time(r.latency.p95_ms), total(r.errors)])} />}
             {live.answers[profile] && <Breakdown title="Correct" name={profile} split={live.answers[profile]} />}
             {live.paired?.map(p => <p key={p.a + p.b}>{ragText('Same questions compared')}: {ragText(systems[p.a] ?? p.a)} {ragText('only')} {p.only_a}, {ragText(systems[p.b] ?? p.b)} {ragText('only')} {p.only_b}, {ragText('both')} {p.both}, {ragText('neither')} {p.neither}. {p.p < .05 ? ragText('The difference is unlikely to be chance.') : ragText('The difference may be chance.')}</p>)}
