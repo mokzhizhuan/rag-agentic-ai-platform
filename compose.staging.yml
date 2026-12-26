@@ -77,8 +77,9 @@ services:
     cpus: 1.0
     networks: !override [data, cache, broker, models]
     healthcheck:
-      # Asks this worker for a reply through the queue, so a dead queue connection counts as unhealthy.
-      test: ["CMD-SHELL", "celery -A config.celery_app:app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      # Remote control is off, so the worker cannot be asked. It notes every task it takes from the queue
+      # and gets one every few seconds; when the notes stop, the queue or the worker has stopped.
+      test: ["CMD", "python", "-c", "import sys; from core.worker_activity import observation; sys.exit(observation()['status'] != 'observed')"]
       interval: 60s
       timeout: 30s
       retries: 3

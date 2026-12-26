@@ -14,7 +14,7 @@ _CHINESE_PARTICLES = re.compile(r"[的是在了]")
 _HANGUL_PARTICLE = re.compile(r"(?<=[가-힣A-Za-z0-9])(?:에서|으로|은|는|이|가|을|를|의|와|과|에)(?=\s|[?？.。]|$)")
 # The same attribute named in each language, so facts can be compared across documents.
 ATTRIBUTES = {
-    "price": r"price|costs?|fee|charge|价格|售价|费用|单价|価格|料金|費用|値段|가격|비용|요금|단가",
+    "price": r"price|costs?|\brates?\b|fee|charge(?! of)|价格|售价|费用|单价|価格|料金|費用|値段|가격|비용|요금|단가",
     "warranty": r"warrant(?:y|ies)|guarantees?|保修|质保|保証|보증",
     "delivery": r"deliver\w*|shipp?(?:ing|ed|s)|lead time|交货|交付|配送|发货|納期|納品|出荷|배송|납기|납품",
     "weight": r"weigh\w*|重量|重さ|무게|중량",
@@ -22,8 +22,11 @@ ATTRIBUTES = {
     "temperature": r"temperature|温度|온도",
     "deadline": r"deadline|due date|expir\w+|截止|到期|期限|締切|締め切り|마감|기한|만료",
     "capacity": r"capacit(?:y|ies)|容量|产能|定員|용량|정원",
-    "maker": r"manufactur\w*|makers?|made by|built by|builds|produced by|supplier|制造|生产商|厂家|製造|メーカー|제조|생산",
-    "person": r"manage[sd]?|manager|owner|responsible|led by|负责|经理|責任者|担当|管理者|담당|책임자",
+    "supplier": r"suppl(?:y|ies|ied|iers?)\b|vendors?|供应|供货|供給|納入元|공급|납품업체",
+    "maker": r"manufactur\w*|makers?|makes\b|made by|built by|builds|produced by|制造|生产商|厂家|製造|メーカー|제조|생산",
+    "site": r"\bvenue\b|takes? place|held at|located|位于|所在|会場|行われ|개최|열[리립]|위치",
+    "upkeep": r"maintain\w*|maintenance|servic(?:es|ed|ing)\b|repair\w*|inspect\w*|维护|维修|保养|检修|保守|点検|整備|修理|점검|정비|수리",
+    "person": r"in charge|run by|manage[sd]?|manager|owner|responsible|led by|leads?\b|leader|heads?\b(?! office)|captain|professor|主任|主管|教授|讲师|강사|소장|관장|负责|领导|带领|说了算|经理|まとめて|率い|이끌|이끄|총괄|責任者|担当|管理者|담당|책임자",
     "colour": r"colou?rs?|painted|颜色|色は|色を|색상|색깔",
     "date": r"launch\w*|open(?:s|ed|ing)|start(?:s|ed|ing)?|release\w*|发布|启动|开业|開始|発売|開業|출시|시작|개업",
 }

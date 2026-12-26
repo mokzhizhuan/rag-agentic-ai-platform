@@ -8,6 +8,7 @@ export type Doc = {
     embedding_model: string;
     ingestion_engine?: IngestionEngine;
     chunking_strategy?: ChunkingStrategy;
+    source?: {name: string; file: string} | null;
 };
 export type ChunkingStrategy = 'standard' | 'semantic' | 'hierarchical';
 export type IngestionEngine =
@@ -19,6 +20,7 @@ export type Source = {
     filename: string;
     page: number | null;
     chunk_index: number;
+    chunk_id?: number;
     similarity: number | null;
     excerpt: string;
     citation_id?: number;

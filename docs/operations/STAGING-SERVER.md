@@ -73,6 +73,9 @@ From another computer, only 80 and 443 should answer. Check both `curl -4` and `
 1. Take a backup (below) and write down the current commit: `git rev-parse HEAD`.
 2. Update the code, run `prepare.py check`, then the start command again. Migrations run first; the web service waits for them.
 3. The research and tools release adds one database migration to `chat` (0011), one to `enterprise_workflows` (0005) and three to `knowledge` (0012–0014), and one Python package, `mcp`.
+4. The evidence and sources release adds the `connectors` app (0001), the Python package `pdfplumber` and the system package `tesseract-ocr` with three languages, so the image is about 200 MB larger. Existing documents keep working; upload a PDF again to read its tables or scans.
+
+`python3 deploy/staging/prepare.py manifest` lists every migration, setting name, secret name, image, port and memory limit of the current code, without values.
 
 To roll back, undo those migrations with the **new** code still running, then check out the old commit and start again. This deletes tool requests, drafts, call reservations and stored measurements, and the expiry date and source of saved memories. Documents and conversations stay.
 
@@ -81,6 +84,8 @@ docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.sta
 ```
 
 Repeat with `chat 0010` and `enterprise_workflows 0004`. If in doubt, restore the backup instead.
+
+To undo only the evidence and sources release, use `migrate connectors zero`. This forgets the connections; the copied documents stay as ordinary documents, and those that were hidden stay hidden. `RAG_RESEARCH_READER=0` and `RAG_DOCUMENT_LAYOUT=0` switch its other parts off without a rollback.
 
 ## Change the secrets
 
@@ -108,7 +113,13 @@ mkdir -m 700 staging-backup && for d in ragdb keycloak; do docker compose --env-
 docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml run --rm --no-deps -T backend tar -czf - -C /var/lib/rag/media . > staging-backup/media.tar.gz
 ```
 
-The backup holds private documents. Copy it off the server, encrypted, and keep `secrets/staging` separately: without the Django key, restored audit history no longer verifies.
+Encrypt all three files before they leave the server. Type a long passphrase and keep it somewhere else:
+
+```bash
+cd staging-backup && for f in ragdb.dump keycloak.dump media.tar.gz; do gpg --symmetric --cipher-algo AES256 "$f" && rm "$f"; done && sha256sum *.gpg > checksums.txt
+```
+
+To restore, check them with `sha256sum -c checksums.txt` and open each with `gpg --output NAME --decrypt NAME.gpg`. A wrong passphrase or a changed file is refused. Keep `secrets/staging` separately: without the Django key, restored audit history no longer verifies.
 
 Restore only into a **new, empty** installation. Start just the data services:
 
@@ -132,13 +143,19 @@ docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.sta
 
 It changes nothing. It reports missing migrations, records linked to another person's records, missing files, broken audit history and unfinished work, without names or text. Then sign in as two different people and confirm each sees only their own documents.
 
-The rehearsal of this with synthetic people, real `pg_dump` and `pg_restore` is `python manage.py test core.restore_rehearsal_test`, run where the PostgreSQL client tools are installed. CI runs only its damage check, because the application image does not contain those tools.
+The rehearsal of this uses synthetic people, documents, embeddings, workflows and files, with real `pg_dump`, `gpg` and `pg_restore`. It checks file hashes, owners, deleted records and refused access. It is `python manage.py test core.restore_rehearsal_test`, run where the PostgreSQL client tools and `gpg` are installed. CI runs only its damage check, because the application image does not contain those tools.
 
 **Old Cedar backups are untrusted.** Take only database rows and document files from them, into a disposable installation first. Never restore scripts, programs, SSH keys, passwords, queues or whole disks. The operator does any real recovery; no command in this repository starts one.
 
 ## What was tested
 
-The stack was run in full except Ollama, with synthetic people: sign-in, upload, privacy between two people, published ports, accounts and privileges of every service, blocked internet access, and a complete backup, wipe and restore. **Not tested:** IPv6, a real domain and certificate, a real server, and answers under these memory limits.
+All nine services ran together in containers with their limits, on a 4-processor, 16 GB machine without a graphics card: sign-in, a scanned table, answers from the local model, a connected folder, privacy between two people, and a role removed in Keycloak, which hid the copied document at the next sign-in. Published ports, accounts, blocked internet access and a complete backup, wipe and restore were checked with the release before.
+
+Memory in use after these steps was about 5 GB. **Ollama used 3.3 of its 3.5 GB**, so a larger language model does not fit, and the server needs swap.
+
+The worker's health check in the release before could never succeed; it now follows the worker's own activity notes and was tried with the queue stopped.
+
+**Not tested:** IPv6, a real domain and certificate, a real server with 8 GB, and a full day of use.
 
 ## Who can see what
 

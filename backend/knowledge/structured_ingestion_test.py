@@ -9,6 +9,8 @@ class StructuredIngestionTests(unittest.TestCase):
         result = extract_structured('data.csv', b'Name,Value\nBluebird,"a,b"\n')
         self.assertEqual(result[1][1], '["Bluebird", "a,b"]')
         self.assertEqual(result[1][2]['source']['row'], 2)
+        self.assertEqual((result[1][2]['source']['headers'], result[1][2]['source']['cells']), (['Name', 'Value'], ['Bluebird', 'a,b']))
+        self.assertNotIn('headers', extract_structured('data.csv', b'1,2\n3,4\n')[1][2]['source'])
 
     def test_csv_invalid(self):
         for binary in (b'', b'"unterminated', b'\xff', b'\n'):

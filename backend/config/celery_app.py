@@ -54,6 +54,11 @@ app.conf.update(
             'schedule': 5.0,
             'options': {'expires': 6},
         },
+        'source-sync-tick': {
+            'task': 'rag.connectors.sync_tick',
+            'schedule': 5.0,
+            'options': {'expires': 6},
+        },
         'agent-tick': {
             'task': 'rag.phase13.agent_tick',
             'schedule': 2.0,

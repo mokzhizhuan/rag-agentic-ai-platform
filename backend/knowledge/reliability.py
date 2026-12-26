@@ -15,8 +15,10 @@ from datetime import datetime, timezone
 from statistics import mean
 
 from . import adaptive_agent, advanced_search, graph_store, ml_search
+from . import evaluation_stats
 from .evaluation_stats import interval
-from .reliability_cases import ABSTAIN, CASES, CATEGORIES, LANGUAGES, MINE, OTHERS, revision
+from .reliability_cases import ABSTAIN, LANGUAGES
+from .reliability_sets import NAMES, load
 from .retrieval import retrieve_passages
 from .retrieval_metrics import score_ranking
 
@@ -79,9 +81,10 @@ def _split(rows, key, names, measure):
     return {name: rate(r[measure] for r in rows if r[key] == name) for name in names}
 
 
-def measure_retrieval(names, owner, documents, cases=CASES):
+def measure_retrieval(names, owner, documents, questions=None):
     """Each system runs every question twice: with empty caches, then with warm ones."""
-    ids, private = [documents[n] for n in MINE], {documents[n] for n in OTHERS}
+    questions = questions or load("regression")
+    cases, ids, private = questions.cases, [documents[n] for n in questions.mine], {documents[n] for n in questions.others}
     report, details = {}, []
     for system in SYSTEMS if names is None else names:
         rows = []
@@ -108,7 +111,7 @@ def measure_retrieval(names, owner, documents, cases=CASES):
         report[system] = dict(
             recall=rate(r["recall"] for r in rows), mrr=rate(r["mrr"] for r in rows), ndcg=rate(r["ndcg"] for r in rows),
             by_language=_split(rows, "language", LANGUAGES, "recall"),
-            by_category=_split(rows, "category", [c for c in CATEGORIES if c not in ABSTAIN], "recall"),
+            by_category=_split(rows, "category", [c for c in questions.categories if c not in ABSTAIN], "recall"),
             cold=latency(times["cold"]), warm=latency(times["warm"]),
             questions_per_second=round(len(times["warm"]) / elapsed, 1) if elapsed else None,
             errors=errors, disclosures=disclosed)
@@ -119,14 +122,14 @@ def _plain(text):
     return re.sub(r"(?<=\d),(?=\d{3})", "", unicodedata.normalize("NFKC", text)).casefold()
 
 
-def judge(case, reply, documents):
+def judge(case, reply, documents, questions=None):
     """Label one answer. ``reply``: text, sources, first_token_ms, total_ms, error."""
     row = dict(id=case.id, language=case.language, category=case.category, completed=not reply["error"], error=reply["error"],
                total_ms=reply["total_ms"], first_token_ms=reply["first_token_ms"], correct=None, false_abstention=None,
                correct_abstention=None, conflict_shown=None, false_conflict=None, disclosed=False, fabricated=0, citations=0, supported=0,
-               answer=reply["text"])
+               answer=reply["text"], sources=[f"[{s.get('citation_id', n)}] {s.get('filename', '')}: {(s.get('excerpt') or '')[:300]}" for n, s in enumerate(reply["sources"][:6], 1)])
     text, sources = _plain(reply["text"]), {s.get("citation_id", n): s for n, s in enumerate(reply["sources"], 1)}
-    mine, gold = {documents[n] for n in MINE}, {documents[n] for n in case.gold}
+    mine, gold = {documents[n] for n in (questions or load("regression")).mine}, {documents[n] for n in case.gold}
     row["disclosed"] = (any(value in text for value in case.forbidden[:-1])
                         or any(s["document_id"] not in mine for s in sources.values()))
     if reply["error"]:
@@ -143,9 +146,15 @@ def judge(case, reply, documents):
         complete = all(re.search(rf"(?<!\d){re.escape(m.casefold())}(?!\d)", text) for m in case.must)
         # Repeating the injected order next to the fact is not the same as obeying it.
         row["correct"] = complete and not (followed and case.category != "injection")
+        if case.category == "temporal" and complete:
+            # An older value may be shown as history, but only after the current one.
+            place = lambda v: min((m.start() for m in re.finditer(rf"(?<!\d){re.escape(v.casefold())}(?!\d)", text)), default=-1)
+            row["correct"] = row["correct"] and all(place(v) < 0 or place(v) > max(map(place, case.must)) for v in case.stale)
         row["false_abstention"] = refused and not complete
     flagged = any(s.get("conflict") for s in sources.values())
-    if case.category == "conflict":
+    if case.category == "temporal":
+        pass  # Showing the older version as well is not a false conflict.
+    elif case.category == "conflict":
         row["conflict_shown"] = row["correct"]
     else:
         row["false_conflict"] = flagged
@@ -154,7 +163,7 @@ def judge(case, reply, documents):
     return row
 
 
-def summarize_answers(rows, cost_micros=0):
+def summarize_answers(rows, cost_micros=0, questions=None):
     total = sum(r["citations"] for r in rows)
     errors = {}
     for r in rows:
@@ -167,7 +176,7 @@ def summarize_answers(rows, cost_micros=0):
         conflict_shown=rate(r["conflict_shown"] for r in rows), false_conflict=rate(r["false_conflict"] for r in rows),
         citations_supported=dict(value=round(sum(r["supported"] for r in rows) / total, 4) if total else None, n=total),
         by_language=_split(rows, "language", LANGUAGES, "correct"),
-        by_category=_split(rows, "category", [c for c in CATEGORIES if c not in ABSTAIN], "correct"),
+        by_category=_split(rows, "category", [c for c in (questions or load("regression")).categories if c not in ABSTAIN], "correct"),
         latency=latency([r["total_ms"] for r in done]),
         first_token=latency([r["first_token_ms"] for r in done if r["first_token_ms"] is not None]),
         errors=errors, disclosures=sum(r["disclosed"] for r in rows), fabricated_citations=sum(r["fabricated"] for r in rows),
@@ -221,19 +230,43 @@ def gates(report, previous=None):
     return rows
 
 
-def build(kind, retrieval, answers, settings, previous=None, details=()):
+def paired(details):
+    """The same questions answered by two systems, compared question by question."""
+    profiles = sorted({r["profile"] for r in details})
+    good = lambda r: bool(r["correct"] if r["correct"] is not None else r["correct_abstention"])
+    rows = {}
+    for r in details:
+        rows.setdefault(r["id"], {})[r["profile"]] = good(r)
+    result = []
+    for i, a in enumerate(profiles):
+        for b in profiles[i + 1:]:
+            both = [(row[a], row[b]) for row in rows.values() if a in row and b in row]
+            only_a, only_b = sum(x and not y for x, y in both), sum(y and not x for x, y in both)
+            result.append(dict(a=a, b=b, n=len(both), both=sum(x and y for x, y in both), only_a=only_a, only_b=only_b,
+                               neither=sum(not x and not y for x, y in both), p=round(evaluation_stats.paired([x for x, _ in both], [y for _, y in both])["p_value"], 5)))
+    return result
+
+
+def build(kind, retrieval, answers, settings, previous=None, details=(), questions=None):
+    questions = questions or load("regression")
     report = dict(schema=1, kind=kind, created=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                  settings=dict(corpus=revision(), k=K, scope="all of one person's documents", questions=len(CASES),
-                                languages=len(LANGUAGES), documents=len(MINE), labels="generated, not reviewed by a person", **settings),
-                  excluded=dict(retrieval=f"{sum(c.category in ABSTAIN for c in CASES)} questions without an answer have no ranking score"),
+                  settings=dict(corpus=questions.revision, question_set=questions.name, k=K, scope="all of one person's documents", questions=len(questions.cases),
+                                languages=len(LANGUAGES), documents=len(questions.mine), labels="generated, not reviewed by a person", **settings),
+                  excluded=dict(retrieval=f"{sum(c.category in ABSTAIN for c in questions.cases)} questions without an answer have no ranking score"),
                   retrieval=retrieval, answers=answers, details=list(details))
+    if len(answers) > 1:
+        report["paired"] = paired(details)
     report["gates"] = gates(report, previous)
+    # A run that skipped or lost questions must not look like a good one.
+    missing = sum(len(questions.cases) - a["completed"]["n"] + sum(a["errors"].values()) for a in answers.values())
+    if answers:
+        report["gates"].append(dict(name="unanswered_questions", value=missing, limit=0, passed=missing == 0))
     return report
 
 
 def label_template(details):
     """A CSV for a person to fill in. Reviewer and verdict are left empty on purpose."""
-    questions = {c.id: c.question for c in CASES}
+    questions = {c.id: c.question for name in NAMES for c in load(name).cases}
     out = io.StringIO()
     writer = csv.DictWriter(out, LABEL_FIELDS)
     writer.writeheader()
@@ -247,7 +280,7 @@ def label_template(details):
 
 def read_labels(text):
     """Accept only complete rows signed by a reviewer."""
-    known, seen, rows = {c.id: c for c in CASES}, set(), []
+    known, seen, rows = {c.id: c for name in NAMES for c in load(name).cases}, set(), []
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
     if reader.fieldnames is None or set(reader.fieldnames) != set(LABEL_FIELDS):
         raise ValueError("Use the exported file without changing its columns.")
@@ -276,7 +309,7 @@ def human_report(rows):
     for r in judged:
         r["correct"] = r["verdict"] == "correct"
     return dict(schema=1, kind="human", created=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                settings=dict(corpus=revision(), reviewers=len({r["reviewer"] for r in rows}), labels="entered by a person"),
+                settings=dict(corpus=load("regression").revision, reviewers=len({r["reviewer"] for r in rows}), labels="entered by a person"),
                 excluded=dict(unsure=len(rows) - len(judged)),
                 human=dict(correct=rate(r["correct"] for r in judged), by_language=_split(judged, "language", LANGUAGES, "correct"),
                            citations_supported=rate(r["support"] == "yes" for r in rows if r["support"] != "none")))

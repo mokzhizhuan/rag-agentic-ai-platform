@@ -6,6 +6,7 @@ import { Pagination, usePagination } from '../shared/Pagination';
 import type { Workspace } from '../../hooks/useWorkspace';
 import { ReindexNotice } from './ReindexNotice';
 import { IngestionPanel } from './IngestionPanel';
+import { ConnectorPanel } from './ConnectorPanel';
 
 export function KnowledgePage({
     workspace
@@ -51,7 +52,7 @@ export function KnowledgePage({
                 <h3>{ragText("Upload knowledge document")}</h3>
 
                 <p className="muted">
-                    {ragText("Text-based PDF, DOCX, TXT, Markdown, CSV or XLSX • maximum 10 MiB per file")}
+                    {ragText("PDF (also scanned), DOCX, TXT, Markdown, CSV, XLSX, PNG or JPG • maximum 10 MiB per file")}
                 </p>
 
                 <details className="r7-ingestion-settings"><summary>{ragText("Advanced ingestion settings")}</summary><IngestionPanel workspace={workspace} /></details>
@@ -62,7 +63,7 @@ export function KnowledgePage({
                         disabled={busy}
                         id="doc-file"
                         type="file"
-                        accept=".pdf,.docx,.txt,.md,.csv,.xlsx"
+                        accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.png,.jpg,.jpeg"
                         onChange={e => {
                             setFile(e.target.files?.[0] ?? null);
                             setUploadFeedback(null);
@@ -103,6 +104,8 @@ export function KnowledgePage({
                     </div>
                 )}
             </article>
+
+            <ConnectorPanel api={workspace.api} onSynced={workspace.refresh} />
 
             {/* SECTION 3 - Semantic retrieval */}
             <article>
@@ -200,6 +203,8 @@ export function KnowledgePage({
                             </p>
 
                             </details>
+                            {d.source && <p className="muted">{ragText("Copied from")} {d.source.name}: {d.source.file}</p>}
+                            {d.status === 'withdrawn' && <p role="note">{ragText("Hidden from answers until access to its source is confirmed again.")}</p>}
                             {/* Indexing error */}
                             {d.error && (
                                 <p className="error">

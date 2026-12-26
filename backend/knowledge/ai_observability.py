@@ -12,6 +12,7 @@ from .query_profile import profile
 
 log = logging.getLogger(__name__)
 MAX_ROWS = 5000
+UNFINISHED = ("error", "timeout", "cancelled", "withdrawn")  # Counted, but kept out of the times of finished runs.
 
 
 def _save(owner, question, **fields):
@@ -31,8 +32,12 @@ def record(owner, question, result, elapsed_ms):
           route=(result.get("model") or {}).get("route") or "")
 
 
+def record_stopped(owner, mode, question, status, elapsed_ms):
+    _save(owner, question, mode=mode, status=status, elapsed_ms=elapsed_ms)
+
+
 def record_failure(owner, mode, question, elapsed_ms):
-    _save(owner, question, mode=mode, status="error", elapsed_ms=elapsed_ms)
+    record_stopped(owner, mode, question, "error", elapsed_ms)
 
 
 def _percentile(values, share):
@@ -45,14 +50,16 @@ def summarize(owner, days=7):
     modes = {}
     for mode in sorted({r.mode for r in runs}):
         rows = [r for r in runs if r.mode == mode]
+        good = [r for r in rows if r.status not in UNFINISHED] or rows
         stages = {name: [r.stages[name] for r in rows if name in r.stages]
                   for name in sorted({n for r in rows for n in r.stages})}
         modes[mode] = dict(
-            runs=len(rows), p50_ms=_percentile([r.elapsed_ms for r in rows], .5),
-            p95_ms=_percentile([r.elapsed_ms for r in rows], .95),
+            runs=len(rows), timed_runs=len(good), p50_ms=_percentile([r.elapsed_ms for r in good], .5),
+            p95_ms=_percentile([r.elapsed_ms for r in good], .95),
             mean_confidence=round(sum(r.confidence for r in rows) / len(rows), 3),
             statuses=dict(Counter(r.status for r in rows)), by_language=dict(Counter(r.language for r in rows)),
-            stage_p95_ms={name: _percentile(values, .95) for name, values in stages.items()})
+            stage_p95_ms={name: _percentile(values, .95) for name, values in stages.items()},
+            stages={name: dict(p50_ms=_percentile(values, .5), p95_ms=_percentile(values, .95), n=len(values)) for name, values in stages.items()})
     fields = ("day", "route", "calls", "failures", "input_tokens", "output_tokens", "cost_micros",
               "uncertain_tokens", "uncertain_micros")
     usage = list(ModelUsage.objects.filter(owner_sub=owner, day__gte=since.date()).order_by("-day", "route").values(*fields))

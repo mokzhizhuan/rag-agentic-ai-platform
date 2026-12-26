@@ -65,7 +65,7 @@ def run(data, owner):
     result = engine(question, owner, document_ids=ids, **options)
     keep = ("confidence", "links", "timings", "lexical", "reranker", "reranker_source", "questions", "uncovered",
             "status", "answer", "citations", "rounds", "trace", "withheld", "conflicts", "unanswered", "verification",
-            "ambiguous")
+            "ambiguous", "reasons", "older")
     if answer:  # Fail closed: an answer that cannot be audited is not returned.
         governance.audit(owner, "answer", dict(
             status=result["status"], documents=ids, cited=[c["chunk_id"] for c in result["citations"]],

@@ -1,7 +1,8 @@
 """Research answers for the assistant. Progress is streamed; draft text never is."""
 import os
+from time import perf_counter
 
-from . import adaptive_agent, ai_search, governance
+from . import adaptive_agent, ai_observability, ai_search, document_layout, governance
 from .embeddings import config
 from .grounding import ABSTENTION
 from .models import KnowledgeDocument
@@ -9,7 +10,7 @@ from .query_profile import language
 from .retrieval import RetrievalError
 
 MAX_DOCUMENTS = 200
-STAGES = dict(plan="Planning the search...", retrieve="Searching your documents...", grade="Checking the evidence...",
+STAGES = dict(read="Checking citations...", plan="Planning the search...", retrieve="Searching your documents...", grade="Checking the evidence...",
               compare="Comparing sources...", generate="Writing and checking the answer before showing it...",
               verify="Checking citations...")
 _TEXT = {
@@ -21,6 +22,19 @@ _TEXT = {
     "ko": ("문서에서 이 질문에 답할 근거를 충분히 찾지 못했습니다.", "문서의 내용이 서로 다릅니다. 두 내용을 모두 표시합니다:",
            "다음 연도와 관련이 있을 수 있습니다:", "문서에서 찾지 못함:"),
 }
+# Why there is no answer, in the words of the question's language.
+_REASONS = {
+    "en": dict(subject_missing="Your documents do not mention what you asked about.", attribute_missing="Your documents mention it, but do not state this.",
+               broken_link="One step is documented, but the document that completes it is missing.", ambiguous="More than one match is possible. Name the one you mean.",
+               uncertain="A scanned value could not be read reliably. Check the original page."),
+    "zh": dict(subject_missing="您的文档中没有提到所问的对象。", attribute_missing="您的文档提到了它，但没有说明这一点。",
+               broken_link="文档说明了其中一步，但缺少能够接上的内容。", ambiguous="有多个可能的对象，请说明您指的是哪一个。", uncertain="扫描件中的数值无法可靠识别，请查看原页面。"),
+    "ja": dict(subject_missing="文書には、お尋ねの対象が出てきません。", attribute_missing="文書に対象は出てきますが、この点は書かれていません。",
+               broken_link="途中までは確認できましたが、続きを示す文書がありません。", ambiguous="該当するものが複数あります。どれのことか指定してください。", uncertain="スキャンされた値を確実に読み取れませんでした。元のページを確認してください。"),
+    "ko": dict(subject_missing="문서에 질문하신 대상이 나오지 않습니다.", attribute_missing="문서에 대상은 나오지만 이 내용은 적혀 있지 않습니다.",
+               broken_link="한 단계는 확인했지만 다음 단계를 보여 주는 문서가 없습니다.", ambiguous="해당하는 대상이 여러 개입니다. 어느 것인지 알려 주세요.", uncertain="스캔한 값을 확실하게 읽지 못했습니다. 원본 페이지를 확인하세요."),
+}
+_OLDER = {"en": "Replaced by a newer version:", "zh": "已被新版本取代：", "ja": "新しい版に置き換えられた内容：", "ko": "새 버전으로 대체된 내용:"}
 
 
 def enabled():
@@ -30,9 +44,13 @@ def enabled():
 def compose(question, result):
     """The message shown to the user: verified lines plus fixed wording in the question's language."""
     nothing, disagree, dates, missing = _TEXT[language(question)]
+    why = [_REASONS[language(question)][r] for r in dict.fromkeys(r["reason"] for r in result.get("reasons", ())) if r in _REASONS["en"]]
     if result["answer"] in (None, "", ABSTENTION):
-        return nothing
-    lines = [result["answer"]]
+        return "\n".join([nothing, *why])
+    older = result.get("older", [])
+    lines = [line for line in result["answer"].split("\n") if line not in older]
+    if older:
+        lines += [_OLDER[language(question)], *older]
     if result["conflicts"]:
         lines.insert(0, disagree)
         years = sorted({y for c in result["conflicts"] for y in c["years"]})
@@ -43,6 +61,14 @@ def compose(question, result):
     return "\n".join(lines)
 
 
+def _excerpt(row):
+    """A table row is shown with its column names, not as it is stored."""
+    source = (row.get("chunk_metadata") or {}).get("source") or {}
+    if source.get("headers") and source.get("cells"):
+        return document_layout.row_text(source["headers"], source["cells"])
+    return row["text"][:2000]
+
+
 def sources(result):
     """Only passages the answer cites, with the path that led to each one."""
     rows = {r["chunk_id"]: r for r in result["evidence"]}
@@ -50,7 +76,7 @@ def sources(result):
     names = {pk: r["filename"] for pk, r in rows.items()}
     return [dict(document_id=rows[c["chunk_id"]]["document_id"], filename=c["filename"], page=c["page"],
                  chunk_index=rows[c["chunk_id"]]["chunk_index"], chunk_id=c["chunk_id"], citation_id=c["citation_id"],
-                 excerpt=rows[c["chunk_id"]]["text"][:2000], similarity=None,
+                 excerpt=_excerpt(rows[c["chunk_id"]]), similarity=None,
                  rerank_score=round(rows[c["chunk_id"]]["score"], 4), retrieval_profile="research",
                  conflict=c["chunk_id"] in disputed,
                  path=[dict(filename=names[s["chunk_id"]], entity=s["entity"])
@@ -73,17 +99,29 @@ def nothing_found(question):
 
 def stream(question, owner):
     """Yield ("status", message) while working, then ("result", outcome)."""
+    began, first = perf_counter(), None
+    elapsed = lambda: (perf_counter() - began) * 1000
     ids = documents(owner)
     if not ids:
         yield "result", dict(answer=nothing_found(question), sources=[], status="no_evidence", usage=None, retrieved=0)
         return
     generate, usage = ai_search.generator(question, owner, ids)
-    for kind, value in adaptive_agent.iterate(question, owner, document_ids=ids, generate=generate, research=True,
-                                              verifier=ai_search.verifier(owner)):
-        if kind == "step":
-            yield "status", STAGES[value["step"].split(":")[0]]
+    try:
+        for kind, value in adaptive_agent.iterate(question, owner, document_ids=ids, generate=generate, research=True,
+                                                  verifier=ai_search.verifier(owner)):
+            if kind == "step":
+                first = first or elapsed()
+                yield "status", STAGES[value["step"].split(":")[0]]
+    except GeneratorExit:  # The browser went away; nothing more is computed.
+        ai_observability.record_stopped(owner, "assistant", question, "cancelled", elapsed())
+        raise
+    except Exception:
+        ai_observability.record_stopped(owner, "assistant", question, "error", elapsed())
+        raise
     # Fail closed: an answer that cannot be audited is not shown.
     governance.audit(owner, "answer", dict(status=value["status"], documents=len(ids), route=usage["route"],
                                            cited=[c["chunk_id"] for c in value["citations"]], withheld=value["withheld"]))
+    times = dict(value["timings"], first_progress=round(first or 0, 2), first_answer=round(elapsed(), 2))
+    ai_observability.record(owner, question, dict(value, mode="assistant", timings=times, model=usage), elapsed())
     yield "result", dict(answer=compose(question, value), sources=sources(value), status=value["status"],
                          usage=usage, retrieved=len(value["evidence"]))

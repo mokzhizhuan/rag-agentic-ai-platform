@@ -7,6 +7,7 @@ import os
 import threading
 import time
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 import requests
@@ -78,6 +79,7 @@ class Breaker:
 
 
 _state = Breaker()
+queued = ContextVar('ai_queue_ms', default=0.0)  # Time this request has waited for the local model, in total.
 _mutex = threading.Lock()
 
 
@@ -140,7 +142,9 @@ def local_call(provider='ollama'):
         return
     cfg = settings()
     # Acquire the cross-process lock before updating the process-local breaker.
+    asked = time.monotonic()
     with inference_slot(cfg):
+        queued.set(queued.get() + (time.monotonic() - asked) * 1000)
         probe = _enter(cfg)
         outcome = 'other'
         try:

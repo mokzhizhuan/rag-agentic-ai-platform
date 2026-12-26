@@ -136,5 +136,9 @@ def compare_frameworks(request):
 def reliability_reports(request):
     """The newest report of each kind. They cover synthetic questions only, so every signed-in person may read them."""
     from knowledge.models import ReliabilityRun
+    from knowledge.reliability_sets import NAMES
     newest = {kind: ReliabilityRun.objects.filter(kind=kind).order_by("-id").first() for kind in ("live", "human")}
-    return Response({kind: row and {k: v for k, v in row.report.items() if k != "details"} for kind, row in newest.items()})
+    shown = lambda row: row and {k: v for k, v in row.report.items() if k != "details"}
+    # Results on questions used while building say little about new ones, so each set is shown on its own.
+    sets = {name: shown(ReliabilityRun.objects.filter(kind="live", report__settings__question_set=name).order_by("-id").first()) for name in NAMES}
+    return Response({**{kind: shown(row) for kind, row in newest.items()}, "sets": {name: row for name, row in sets.items() if row}})

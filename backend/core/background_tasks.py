@@ -69,3 +69,14 @@ def agent_tick():
         return False
     finally:
         close_old_connections()
+
+
+@app.task(name='rag.connectors.sync_tick', ignore_result=True, max_retries=0)
+def source_sync_tick():
+    _require_mode()
+    from connectors.sync import process_one
+    close_old_connections()
+    try:
+        return observed_tick('source_sync', process_one)
+    finally:
+        close_old_connections()

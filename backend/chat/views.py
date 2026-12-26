@@ -39,6 +39,7 @@ from pgvector.django import CosineDistance
 from rest_framework.decorators import api_view, permission_classes, renderer_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from connectors.access import enforce
 from knowledge.models import KnowledgeChunk, KnowledgeDocument
 from knowledge.embeddings import embed,config
 from knowledge.standard_search import search as standard_search
@@ -109,6 +110,7 @@ def ask(request):
     try:
         ep,em=config()
         cp,cm=chat_settings()
+        enforce(request.user.sub)
         base=KnowledgeChunk.objects.filter(document__owner_sub=request.user.sub,
             document__status='ready',document__embedding_provider=ep,document__embedding_model=em)
         if not base.exists():
@@ -373,6 +375,7 @@ def ask_stream(request):
             if arithmetic is None and not chat_files and mode != 'advanced' and retrieval_profile == 'standard':
                 prior_grounded = _contextual_document_question(question, c, before_message_id=edit_id)
             document_followup = prior_grounded is not None
+            enforce(owner_sub)
             # Do not leave it to a small model to notice that a question names a document.
             named_document = (
                 mode == 'auto' and arithmetic is None and not chat_files and not document_followup

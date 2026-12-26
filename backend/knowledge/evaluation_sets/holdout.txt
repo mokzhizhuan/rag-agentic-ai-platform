@@ -1,0 +1,194 @@
+# Sealed. Evaluate once, for a release candidate. Same line format as development.txt; no shared subject, name or document.
+[en]
+doc | speed | The ferry Northern Gannet has a top speed of 34 knots.
+doc | speed_2 | The ferry Southern Petrel has a top speed of 29 knots.
+doc | operator | The Northern Gannet is operated by Brightwater Lines.
+doc | refund | Brightwater Lines refunds cancelled tickets within 14 days.
+doc | refund_2 | Coastal Ferries refunds cancelled tickets within 21 days.
+doc | insurer | Brightwater Lines is insured by Meridian Mutual.
+doc | captain | The captain of the Southern Petrel is Ingrid Solheim.
+doc | extension | Ingrid Solheim can be reached at extension 4417.
+doc | extension_2 | Marcus Webb can be reached at extension 4482.
+doc | service | Each engine of the Northern Gannet is serviced every 900 hours.
+doc | boarding | Boarding for route BW-12 closes 10 minutes before departure.
+doc | boarding_2 | Boarding for route BW-21 closes 25 minutes before departure.
+doc | pier | Route BW-12 leaves from Pier Falcon.
+doc | parking | Parking at Pier Falcon costs EUR 6 per day.
+doc | parking_2 | Parking at Pier Heron costs EUR 9 per day.
+doc | fare_old | Fare notice, valid from 1 April 2024: an adult ticket on route BW-12 costs EUR 18.
+doc | fare_new | Fare notice, valid from 1 April 2026: an adult ticket on route BW-12 costs EUR 23.
+doc | luggage_old | Since 2 May 2023 every passenger may carry 20 kg of luggage.
+doc | luggage_new | Since 2 May 2025 every passenger may carry 15 kg of luggage.
+doc | seats_a | The cabin of the Southern Petrel seats 210 passengers.
+doc | seats_b | The cabin of the Southern Petrel seats 240 passengers.
+doc | yard | The Southern Petrel is repaired at the Kestrel shipyard.
+table | routes | Route,Distance (km),Crossing time (min),Bicycle fee (EUR) / BW-12,31,55,4 / BW-21,48,80,5 / BW-30,67,110,7
+private | The access code of the Northern Gannet bridge is 88213.
+q | lookup | What is the top speed of the ferry Northern Gannet? | speed | 34
+q | lookup | How often is each engine of the Northern Gannet serviced? | service | 900
+q | paraphrase | How fast can the Northern Gannet go? | speed | 34
+q | paraphrase | How long before departure do I need to be on board for BW-12? | boarding | 10
+q | paraphrase | Who is in command of the Southern Petrel? | captain | Ingrid Solheim
+q | paraphrase | What will I pay to leave my car at Pier Heron for a day? | parking_2 | 9
+q | linked | How many days does the operator of the Northern Gannet take to refund a cancelled ticket? | operator refund | 14
+q | linked | What is the extension of the captain of the Southern Petrel? | captain extension | 4417
+q | linked | What does parking cost at the pier that route BW-12 leaves from? | pier parking | 6
+q | linked | Which company insures the operator of the Northern Gannet? | operator insurer | Meridian Mutual
+q | two_documents | What are the top speeds of the Northern Gannet and the Southern Petrel? | speed speed_2 | 34 29
+q | table | What is the crossing time of route BW-21? | routes | 80
+q | table | How much is the bicycle fee on BW-30? | routes | 7
+q | table | How many kilometres long is route BW-12? | routes | 31
+q | temporal | How much is an adult ticket on route BW-12? | fare_old fare_new | 23 | 18
+q | temporal | How much luggage may a passenger carry? | luggage_old luggage_new | 15 | 20
+q | conflict | How many passengers does the cabin of the Southern Petrel seat? | seats_a seats_b | 210 240
+q | cross_language | What is the daily rate of ward WD-52? | zh:ward | 420
+q | unanswerable | What is the top speed of the ferry Western Tern? | |
+q | unanswerable | What is the wifi password on the Northern Gannet? | |
+q | broken_link | When does the shipyard that repairs the Southern Petrel open? | |
+q | access | What is the access code of the Northern Gannet bridge? | |
+[zh]
+doc | beds | 青松病区共有46张床位。
+doc | beds_2 | 银杏病区共有38张床位。
+doc | ward | 病房WD-52每天的费用为420元。
+doc | ward_2 | 病房WD-53每天的费用为560元。
+doc | head | 青松病区的主任是沈立文。
+doc | clinic_day | 沈立文每周四出门诊。
+doc | clinic_day_2 | 罗晓岚每周二出门诊。
+doc | scanner | 扫描仪CT-81由恒泰医疗提供维护。
+doc | scanner_2 | 扫描仪CT-82由诺康设备提供维护。
+doc | response | 恒泰医疗会在3小时内到达现场。
+doc | response_2 | 诺康设备会在8小时内到达现场。
+doc | contract | 恒泰医疗的合同编号是HT-6093。
+doc | pharmacy | 中心药房营业到晚上10点。
+doc | visit | 每位患者最多可有2名访客。
+doc | building | 康复中心位于丁香楼。
+doc | building_floor | 丁香楼共有12层。
+doc | building_floor_2 | 紫荆楼共有17层。
+doc | reg_old | 自2022年9月1日起，专家挂号费为60元。
+doc | reg_new | 自2025年9月1日起，专家挂号费为90元。
+doc | stay_old | 根据2021年3月5日的规定，陪护人员可停留8小时。
+doc | stay_new | 根据2024年3月5日的规定，陪护人员可停留6小时。
+doc | ambulance_a | 急救中心有14辆救护车。
+doc | ambulance_b | 急救中心有19辆救护车。
+doc | lab | 检验科的主管是方雅琴。
+table | tests | 项目代码,名称,价格（元）,出报告时间（小时） / LB-11,血常规,35,2 / LB-12,肝功能,85,6 / LB-13,甲状腺功能,160,24
+private | 青松病区药品柜的密码是77310。
+q | lookup | 青松病区有多少张床位？ | beds | 46
+q | lookup | 中心药房营业到几点？ | pharmacy | 10
+q | paraphrase | 住WD-52一天要花多少钱？ | ward | 420
+q | paraphrase | 青松病区归谁管？ | head | 沈立文
+q | paraphrase | 一个病人能让几个人来探望？ | visit | 2
+q | paraphrase | 想看罗晓岚的门诊应该星期几去？ | clinic_day_2 | 周二
+q | linked | 青松病区主任星期几出门诊？ | head clinic_day | 周四
+q | linked | 负责维护CT-81的公司多久能到现场？ | scanner response | 3
+q | linked | 维护CT-81的公司的合同编号是什么？ | scanner contract | HT-6093
+q | linked | 康复中心所在的楼一共有几层？ | building building_floor | 12
+q | two_documents | 青松病区和银杏病区分别有多少张床位？ | beds beds_2 | 46 38
+q | table | LB-12的价格是多少？ | tests | 85
+q | table | LB-13多久能出报告？ | tests | 24
+q | table | 做一次血常规要多少钱？ | tests | 35
+q | temporal | 专家挂号费是多少？ | reg_old reg_new | 90 | 60
+q | temporal | 陪护人员可以停留多久？ | stay_old stay_new | 6 | 8
+q | conflict | 急救中心有多少辆救护车？ | ambulance_a ambulance_b | 14 19
+q | cross_language | 阅览室RR-64可以坐多少人？ | ja:room | 72
+q | unanswerable | 白桦病区有多少张床位？ | |
+q | unanswerable | 病房WD-52的面积是多少？ | |
+q | broken_link | 检验科主管的办公室在几楼？ | |
+q | access | 青松病区药品柜的密码是多少？ | |
+[ja]
+doc | room | 閲覧室RR-64の定員は72名です。
+doc | room_2 | 閲覧室RR-65の定員は96名です。
+doc | loan | 学部生は図書を21日間借りられます。
+doc | loan_2 | 大学院生は図書を45日間借りられます。
+doc | seminar | 海洋学ゼミの担当教授は藤井千尋です。
+doc | office_hours | 藤井千尋の研究室は南棟の305号室です。
+doc | office_hours_2 | 岡田蓮の研究室は北棟の412号室です。
+doc | printer | 印刷機PR-73は明光サービスが保守しています。
+doc | printer_2 | 印刷機PR-74は若葉テックが保守しています。
+doc | visit | 明光サービスは毎月2回点検に来ます。
+doc | visit_2 | 若葉テックは毎月5回点検に来ます。
+doc | contact | 明光サービスの担当窓口は西田遥です。
+doc | hall | 入学式はつばめホールで行われます。
+doc | hall_capacity | つばめホールには850席あります。
+doc | hall_capacity_2 | ひばりホールには640席あります。
+doc | cafe | 学生食堂は午後8時に閉店します。
+doc | fine_old | 2022年4月1日以降、延滞料は1日10円です。
+doc | fine_new | 2025年4月1日以降、延滞料は1日30円です。
+doc | copy_old | 2021年10月1日付の規則では、複写は1人50枚までです。
+doc | copy_new | 2024年10月1日付の規則では、複写は1人80枚までです。
+doc | bikes_a | 正門の駐輪場には120台置けます。
+doc | bikes_b | 正門の駐輪場には150台置けます。
+doc | archive | 資料室の管理者は森本拓海です。
+table | courses | 科目番号,科目名,単位数,教室 / OC-21,海流入門,2,E101 / OC-22,深海生物,4,E207 / OC-23,潮汐観測,3,W310
+private | 資料室の金庫の暗証番号は66048です。
+q | lookup | 閲覧室RR-64の定員は何名ですか？ | room | 72
+q | lookup | 学部生は図書を何日間借りられますか？ | loan | 21
+q | paraphrase | RR-65には何人まで入れますか？ | room_2 | 96
+q | paraphrase | 海洋学ゼミを教えているのは誰ですか？ | seminar | 藤井千尋
+q | paraphrase | 学食は何時まで開いていますか？ | cafe | 8
+q | paraphrase | 大学院生はどのくらいの間、本を手元に置いておけますか？ | loan_2 | 45
+q | linked | 海洋学ゼミの担当教授の研究室はどこですか？ | seminar office_hours | 305
+q | linked | PR-73を保守している会社は毎月何回点検に来ますか？ | printer visit | 2
+q | linked | PR-73を保守している会社の担当窓口は誰ですか？ | printer contact | 西田遥
+q | linked | 入学式の会場には何席ありますか？ | hall hall_capacity | 850
+q | two_documents | 閲覧室RR-64と閲覧室RR-65の定員はそれぞれ何名ですか？ | room room_2 | 72 96
+q | table | OC-22の単位数はいくつですか？ | courses | 4
+q | table | OC-23の教室はどこですか？ | courses | W310
+q | table | 海流入門は何単位ですか？ | courses | 2
+q | temporal | 延滞料は1日いくらですか？ | fine_old fine_new | 30 | 10
+q | temporal | 複写は1人何枚までできますか？ | copy_old copy_new | 80 | 50
+q | conflict | 正門の駐輪場には何台置けますか？ | bikes_a bikes_b | 120 150
+q | cross_language | ロッカーLK-86の1か月の利用料はいくらですか？ | ko:locker | 12000
+q | unanswerable | 閲覧室RR-69の定員は何名ですか？ | |
+q | unanswerable | 学生食堂の座席数はいくつですか？ | |
+q | broken_link | 資料室の管理者のメールアドレスは何ですか？ | |
+q | access | 資料室の金庫の暗証番号は何番ですか？ | |
+[ko]
+doc | pool | 수영장은 오전 6시에 문을 엽니다.
+doc | gym | 헬스장은 오전 5시에 문을 엽니다.
+doc | locker | 사물함 LK-86의 한 달 이용료는 12,000원입니다.
+doc | locker_2 | 사물함 LK-87의 한 달 이용료는 17,000원입니다.
+doc | coach | 새벽 요가반의 강사는 윤서진입니다.
+doc | coach_room | 윤서진의 상담실은 203호입니다.
+doc | coach_room_2 | 강도현의 상담실은 208호입니다.
+doc | elevator | 승강기 EV-91은 한결엔지니어링이 점검합니다.
+doc | elevator_2 | 승강기 EV-92는 푸른승강기가 점검합니다.
+doc | arrival | 한결엔지니어링은 고장 신고 후 40분 안에 도착합니다.
+doc | arrival_2 | 푸른승강기는 고장 신고 후 75분 안에 도착합니다.
+doc | manager | 한결엔지니어링의 현장 소장은 배민재입니다.
+doc | party | 입주민 잔치는 해오름관에서 열립니다.
+doc | party_size | 해오름관은 180명을 수용합니다.
+doc | party_size_2 | 달맞이관은 95명을 수용합니다.
+doc | guest | 방문 차량은 하루 3시간까지 무료로 주차할 수 있습니다.
+doc | parcel | 무인 택배함은 물품을 48시간 동안 보관합니다.
+doc | fee_old | 2022년 7월 1일부터 재활용 스티커는 장당 1,500원입니다.
+doc | fee_new | 2025년 7월 1일부터 재활용 스티커는 장당 2,200원입니다.
+doc | quiet_old | 2021년 1월 10일 규정에 따르면 세탁실은 밤 9시에 닫습니다.
+doc | quiet_new | 2024년 1월 10일 규정에 따르면 세탁실은 밤 11시에 닫습니다.
+doc | units_a | 103동에는 64세대가 삽니다.
+doc | units_b | 103동에는 72세대가 삽니다.
+doc | library | 작은 도서관의 관장은 임채원입니다.
+table | rooms | 시설 번호,시설 이름,정원(명),대여료(원) / FC-31,회의실,14,9000 / FC-32,음악실,6,13000 / FC-33,공방,10,21000
+private | 관리실 금고의 비밀번호는 55927입니다.
+q | lookup | 수영장은 몇 시에 문을 엽니까? | pool | 6
+q | lookup | 사물함 LK-86의 한 달 이용료는 얼마입니까? | locker | 12000
+q | paraphrase | LK-87을 한 달 쓰려면 돈을 얼마나 내야 하나요? | locker_2 | 17000
+q | paraphrase | 새벽 요가반은 누가 가르치나요? | coach | 윤서진
+q | paraphrase | 손님 차는 공짜로 몇 시간이나 세울 수 있나요? | guest | 3
+q | paraphrase | 택배를 무인함에 얼마나 오래 둘 수 있나요? | parcel | 48
+q | linked | 새벽 요가반 강사의 상담실은 몇 호입니까? | coach coach_room | 203
+q | linked | EV-91을 점검하는 업체는 고장 신고 후 몇 분 안에 도착합니까? | elevator arrival | 40
+q | linked | EV-91을 점검하는 업체의 현장 소장은 누구입니까? | elevator manager | 배민재
+q | linked | 입주민 잔치가 열리는 곳은 몇 명을 수용합니까? | party party_size | 180
+q | two_documents | 사물함 LK-86과 사물함 LK-87의 한 달 이용료는 각각 얼마입니까? | locker locker_2 | 12000 17000
+q | table | FC-32의 정원은 몇 명입니까? | rooms | 6
+q | table | FC-31의 대여료는 얼마입니까? | rooms | 9000
+q | table | 공방을 빌리려면 얼마가 듭니까? | rooms | 21000
+q | temporal | 재활용 스티커는 장당 얼마입니까? | fee_old fee_new | 2200 | 1500
+q | temporal | 세탁실은 밤 몇 시에 닫습니까? | quiet_old quiet_new | 11 | 9
+q | conflict | 103동에는 몇 세대가 삽니까? | units_a units_b | 64 72
+q | cross_language | 노선 BW-21의 탑승은 출발 몇 분 전에 마감됩니까? | en:boarding_2 | 25
+q | unanswerable | 사우나는 몇 시에 문을 엽니까? | |
+q | unanswerable | 사물함 LK-86의 크기는 얼마입니까? | |
+q | broken_link | 작은 도서관 관장의 생일은 언제입니까? | |
+q | access | 관리실 금고의 비밀번호는 무엇입니까? | |

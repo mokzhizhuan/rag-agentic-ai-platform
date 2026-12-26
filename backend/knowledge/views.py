@@ -9,14 +9,28 @@ from rest_framework.response import Response
 from rest_framework import status
 from .models import KnowledgeDocument, KnowledgeChunk
 from .embeddings import embed, config
+from connectors.access import enforce
 from .ingest import ingest_document
 from django.db import transaction
 from core.quotas import check_ingestion, enabled as quotas_enabled, limit_inflight
 from core.office_upload_security import validate_office_archive
 
 log=logging.getLogger(__name__)
-ALLOWED={'.pdf','.docx','.txt','.md','.csv','.xlsx'}
+ALLOWED={'.pdf','.docx','.txt','.md','.csv','.xlsx','.png','.jpg','.jpeg'}
 MAX_UPLOAD=10*1024*1024
+
+
+def _origin(d):
+    """Which connected source a document was copied from. Never a server path or address."""
+    item = getattr(d, 'source_item', None)
+    if item is None:
+        return None
+    from connectors.sources import load
+    try:
+        name = load().get(item.connection.source, {}).get('name', item.connection.source)
+    except ValueError:
+        name = item.connection.source
+    return {'name': name, 'file': item.external_id}
 
 
 def serialize(d):
@@ -32,6 +46,7 @@ def serialize(d):
         'ingestion_engine': d.ingestion_engine,
         'chunking_strategy': d.chunking_strategy,
         'created_at': d.created_at.isoformat(),
+        'source': _origin(d),
     }
 
 
@@ -71,6 +86,9 @@ def _validate_uploaded_binary(filename, binary):
                 _ = page.mediabox
         except Exception:
             return 'Invalid or damaged PDF document.'
+    elif extension in ('.png', '.jpg', '.jpeg'):
+        if not binary.startswith(b'\x89PNG\r\n\x1a\n' if extension == '.png' else b'\xff\xd8\xff'):
+            return 'Invalid picture: the content is not a PNG or JPEG file.'
     elif extension == '.docx':
         if not binary.startswith(b'PK\x03\x04'):
             return 'Invalid DOCX: the file is not a Word document.'
@@ -130,10 +148,11 @@ def documents(request):
 
     # SECTION 1 - Retrieve existing documents
     if request.method == 'GET':
+        enforce(sub)
 
         qs = KnowledgeDocument.objects.filter(
             owner_sub=sub
-        ).order_by('-created_at')
+        ).select_related('source_item__connection').order_by('-created_at')
 
         return Response({
             'documents': [
@@ -174,7 +193,7 @@ def documents(request):
 
     if Path(filename).suffix.lower() not in ALLOWED:
         return Response(
-            {'detail': 'Allowed: PDF, DOCX, TXT, MD, CSV, XLSX'},
+            {'detail': 'Allowed: PDF, DOCX, TXT, MD, CSV, XLSX, PNG, JPG'},
             status=400
         )
 
@@ -284,6 +303,47 @@ def document_detail(request,pk):
     if name:storage.delete(name)
     return Response(status=204)
 
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def passage(request, pk, chunk_id):
+    """Where a cited passage comes from: page, table row and how it was read."""
+    enforce(request.user.sub)
+    chunk = KnowledgeChunk.objects.select_related('document').filter(
+        pk=chunk_id, document_id=pk, document__owner_sub=request.user.sub, document__status='ready').first()
+    if chunk is None:
+        return Response({'detail': 'Not found'}, status=404)
+    source = (chunk.chunk_metadata or {}).get('source') or {}
+    keep = ('kind', 'table', 'row', 'worksheet', 'headers', 'cells', 'method', 'language', 'confidence', 'continued', 'doubtful', 'doubtful_cells')
+    return Response({'document_id': pk, 'chunk_id': chunk.pk, 'filename': chunk.document.filename, 'page': chunk.page, 'text': chunk.text,
+                     **{k: source[k] for k in keep if k in source}, 'has_picture': _pictured(chunk)})
+
+
+def _pictured(chunk):
+    return Path(chunk.document.filename).suffix.lower() in ('.pdf', '.png', '.jpg', '.jpeg') and chunk.page is not None and bool(chunk.document.file)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def passage_picture(request, pk, chunk_id):
+    """The cited page as a picture, with the cited area outlined."""
+    enforce(request.user.sub)
+    from django.http import HttpResponse
+    from . import document_layout
+    chunk = KnowledgeChunk.objects.select_related('document').filter(
+        pk=chunk_id, document_id=pk, document__owner_sub=request.user.sub, document__status='ready').first()
+    if chunk is None or not _pictured(chunk):
+        return Response({'detail': 'Not found'}, status=404)
+    source = (chunk.chunk_metadata or {}).get('source') or {}
+    try:
+        with chunk.document.file.open('rb') as stored:
+            picture = document_layout.preview(chunk.document.filename, stored.read(MAX_UPLOAD + 1), chunk.page, source.get('box'), source.get('turned', 0))
+    except (OSError, ValueError):
+        return Response({'detail': 'This page could not be shown.'}, status=422)
+    response = HttpResponse(picture, content_type='image/png')
+    response['Cache-Control'], response['X-Content-Type-Options'] = 'private, no-store', 'nosniff'
+    return response
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated])
 @limit_inflight('ingestion', 'INGESTION_ACTIVE', 'INGESTION_GLOBAL_ACTIVE')
@@ -305,6 +365,7 @@ def semantic_search(request):
     if not isinstance(query,str) or not (2<=len(query.strip())<=1000):
         return Response({'detail':'Query must have 2-1000 characters'},status=400)
     provider,model=config()
+    enforce(request.user.sub)
     base=KnowledgeChunk.objects.filter(document__owner_sub=request.user.sub,
         document__status='ready',document__embedding_provider=provider,
         document__embedding_model=model)

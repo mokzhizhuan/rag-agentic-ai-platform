@@ -1,0 +1,28 @@
+.source-view {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    margin-top: 8px;
+}
+
+.source-view-table {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.source-view table {
+    border-collapse: collapse;
+}
+
+.source-view :is(th, td) {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.source-view img {
+    max-width: 100%;
+    max-height: 70vh;
+    border: 1px solid var(--line);
+}

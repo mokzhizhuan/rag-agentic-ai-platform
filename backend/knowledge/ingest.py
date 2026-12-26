@@ -4,6 +4,7 @@ from docx import Document as WordDocument
 from pypdf import PdfReader
 from .embeddings import embed, config
 from .models import KnowledgeChunk
+from . import document_layout
 from .structured_ingestion import extract_structured
 from django.db import transaction
 from .advanced_chunking import STRATEGIES, MAX_UNITS, advanced_chunks, sentence_units
@@ -29,6 +30,23 @@ def extract(filename, binary):
     if suffix in ('.txt','.md'):
         return [(None,binary.decode('utf-8-sig'))]
     raise ValueError('Unsupported document format')
+
+
+def extract_pages(filename, binary):
+    """[(page, text, metadata)] for a PDF or picture, with tables and scanned pages when switched on."""
+    picture = Path(filename).suffix.lower() in document_layout.PICTURES
+    native = [] if picture else extract(filename, binary)
+    if not document_layout.enabled():
+        if picture:
+            raise ValueError("Pictures need text recognition, which is switched off on this server.")
+        return [(page, text, {}) for page, text in native]
+    try:
+        return document_layout.pages(filename, binary, native)
+    except ValueError:
+        # Ordinary text stays usable when only the extra layout step fails.
+        if picture or not all(len(text.strip()) >= 40 for _, text in native):
+            raise
+        return [(page, text, {}) for page, text in native]
 
 
 def split_text(text, size=1000, overlap=160):
@@ -63,7 +81,8 @@ def ingest_document(doc, binary):
     parts = []
     suffix = Path(doc.filename).suffix.lower()
     structured = suffix in (".csv", ".xlsx") or (strategy != "standard" and suffix in (".pdf", ".docx"))
-    pages = extract_structured(doc.filename, binary) if structured else [(page, text, {}) for page, text in extract(doc.filename, binary)]
+    layout = strategy == "standard" and suffix in (".pdf", *document_layout.PICTURES)
+    pages = extract_structured(doc.filename, binary) if structured else extract_pages(doc.filename, binary) if layout else [(page, text, {}) for page, text in extract(doc.filename, binary)]
     # PDF icons and emoji can be extracted as NUL, which PostgreSQL text rejects.
     pages = [(page, text.replace('\x00', ''), source) for page, text, source in pages]
     if strategy != "standard":
@@ -74,7 +93,10 @@ def ingest_document(doc, binary):
             parts.extend((page, chunk, {**metadata, **source}) for chunk, metadata in advanced_chunks(text, strategy, embed, spans=spans))
     for page, text, source in (pages if strategy == "standard" else []):
 
-        if engine == "langchain":
+        if (source.get("source") or {}).get("kind") == "table_row":
+            chunks = [text[:4000]]  # A row stays whole, so a value is never cut from its column.
+
+        elif engine == "langchain":
             chunks = split_text_langchain(text)
 
         elif engine == "llamaindex":

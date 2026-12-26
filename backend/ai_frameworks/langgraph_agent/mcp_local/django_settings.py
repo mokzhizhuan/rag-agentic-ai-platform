@@ -6,7 +6,7 @@ import os
 import secrets
 
 SECRET_KEY = secrets.token_urlsafe(32)
-INSTALLED_APPS = ['knowledge']
+INSTALLED_APPS = ['knowledge', 'connectors']
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 USE_TZ = True
 DATABASES = {'default': {

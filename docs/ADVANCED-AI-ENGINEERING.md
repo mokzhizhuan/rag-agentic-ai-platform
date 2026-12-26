@@ -24,10 +24,15 @@ API: `POST /api/knowledge/ai-search/` with `question`, `ids` (1–20) and `mode`
 | `RAG_RERANKER_WEIGHTS` | shipped weights | File written by `train_reranker --save` |
 | `RAG_CROSS_ENCODER_DIR` | empty | Folder with `model.onnx` and `tokenizer.json`; needs `requirements-ml.txt` |
 | `RAG_RESEARCH_MODE` | `1` | `0` removes the research answer mode everywhere |
+| `RAG_RESEARCH_READER` | `1` | Answer from a matching source statement before asking a model. `0` always asks the model |
 | `RAG_RESEARCH_EXPANSION`, `_EVIDENCE`, `_CHARACTERS`, `_SECONDS` | `3`, `8`, `12000`, `90` | Extra searches, passages, text and time per research answer |
 | `RAG_ENTAILMENT_MODEL` | empty | Local model that may confirm paraphrases. It stays off until `calibrate_entailment` passes for that exact model |
 | `RAG_SHARED_ROUTE_HEALTH` | off, on in the network stack | Shares provider cooldowns between processes through Redis |
 | `RAG_ROUTE_CREDENTIAL_LABEL` | `default` | Any label, never a key. Change it after replacing a key so an old cooldown does not apply |
+| `RAG_DOCUMENT_LAYOUT` | `1` | Tables, scanned pages and pictures. `0` reads plain text only |
+| `RAG_OCR_LANGUAGES`, `RAG_OCR_PAGES`, `RAG_LAYOUT_SECONDS` | `eng,chi_sim,jpn,kor`, `20`, `120` | Languages and limits for text recognition |
+| `RAG_SOURCES` | empty | Folders and repositories people may copy files from. See [Connected sources](CONNECTORS.md) |
+| `RAG_SOURCE_SYNC_MINUTES`, `RAG_SOURCE_MAX_AGE_HOURS` | `60`, `72` | Time between syncs (`0` stops regular syncs), and how long access counts without being confirmed |
 | `RAG_MCP_TOOLS`, `RAG_MCP_APPROVERS` | empty | See [Governed tools](GOVERNED-TOOLS.md#local-tools-over-mcp) |
 
 ## Operator commands
@@ -46,6 +51,25 @@ Run inside the backend container, for example `docker compose exec backend pytho
 | `ai_governance purge --run-days 90 --audit-days 365` | Apply retention |
 
 `python -m knowledge.evaluation_stats --save run.json` stores a benchmark run; `--previous run.json` exits with code 2 on a regression.
+
+## How a research answer is made
+
+1. The question is split into parts, and each part becomes a need: the thing, the property, and the kind of value (money, time, person, place and so on).
+2. The reader looks for a sentence or table cell where all three fit. Codes and names must match exactly. Words the source does not repeat must mean the same; that is measured on those words alone.
+3. If no statement fits, it follows a link: "made by Tanaka Industrial", then a statement *about* Tanaka Industrial. At most three statements, each shown as a source.
+4. Dated rules: the version in force answers, and older ones are marked as replaced. Different values without dates are shown side by side.
+5. Everything shown is copied from a source and checked for access once more. Otherwise the answer is a refusal with its reason.
+
+A language model is asked only for explanations ("how do I…", "summarise…"). Its text must still match the sources.
+
+## Tables, scans and pictures
+
+- PDF text is used when a page has any. Only pages without it, and PNG or JPG files, go through local text recognition (Tesseract) in English, Simplified Chinese, Japanese and Korean.
+- Ruled tables keep their column names, also on the next page and under merged headers. Tables without lines are read as plain text.
+- Uncertain digits are marked and never used as an answer. A product code misread on a Korean or Chinese page may lead to a refusal.
+- Files are opened in a separate process without passwords or write access, with limits: 100 pages for tables, 20 scanned pages, 24 million pixels, 2 minutes.
+- Charts, photos, handwriting and formulas are not interpreted.
+- Documents uploaded earlier are not read again by themselves. Delete and upload a file to get its tables.
 
 ## Measured results
 

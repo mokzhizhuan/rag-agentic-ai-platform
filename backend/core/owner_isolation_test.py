@@ -24,6 +24,7 @@ from core.rbac_policy import ROLES, ROUTES
 from ai_frameworks.evaluation.models import EvaluationRun, QualityDataset, QualityJob
 from ai_frameworks.observability.models import Execution
 from enterprise_workflows.models import ToolRequest, Workflow, WorkflowRun, WorkflowVersion
+from connectors.models import Connection
 from knowledge.models import AiAuditEvent, KnowledgeChunk, KnowledgeDocument
 
 MARKER = "PRIVATE-MARKER-5521"
@@ -66,15 +67,17 @@ class OwnerIsolationTests(TestCase):
         score = EvaluationRun.objects.create(**own, name=MARKER, schema_version="1", bundle_sha256=digest)
         dataset = QualityDataset.objects.create(**own, number=1, name=MARKER, cases=[], digest=digest)
         quality = QualityJob.objects.create(**own, dataset=dataset, request_id=uuid4(), configuration={"m": MARKER})
+        link = Connection.objects.create(**own, source="handbook", selection=[MARKER], confirmed_at=now)
         AiAuditEvent.objects.create(**own, created_at=now, action="answer", detail={"m": MARKER}, digest=digest)
         self.ids = {
             "api/artifacts/<int:pk>/": [dict(pk=made.pk)], "api/artifacts/characters/<int:pk>/": [dict(pk=person.pk)],
             "api/artifacts/jobs/<int:pk>/": [dict(pk=job.pk)], "api/chat/agent-runs/<uuid:run_id>/": [dict(run_id=run.pk, approval_id=approval.pk)],
             "api/chat/conversations/<int:pk>/": [dict(pk=talk.pk)], "api/chat/folders/<int:pk>/": [dict(pk=place.pk)],
             "api/chat/memories/<int:pk>/": [dict(pk=memory.pk)], "api/chat/organization/conversations/<int:pk>/": [dict(pk=talk.pk)],
+            "api/connectors/<uuid:connection_id>/": [dict(connection_id=link.pk)],
             "api/evaluation/<int:pk>/": [dict(pk=score.pk)], "api/evaluation/quality/jobs/<uuid:job_id>/": [dict(job_id=quality.pk)],
             "api/evaluation/quality/review/<str:kind>/<uuid:run_id>/": [dict(kind="agent", run_id=run.pk), dict(kind="workflow", run_id=work.pk)],
-            "api/knowledge/documents/<int:pk>/": [dict(pk=doc.pk)], "api/observability/<int:pk>/": [dict(pk=trace.pk, provider="langfuse")],
+            "api/knowledge/documents/<int:pk>/": [dict(pk=doc.pk, chunk_id=doc.chunks.first().pk)], "api/observability/<int:pk>/": [dict(pk=trace.pk, provider="langfuse")],
             "api/lifecycle/activities/<str:kind>/<str:ident>/": [
                 dict(kind=k, ident=i.pk) for k, i in dict(workflow=work, generation=job, agent=run, approval=approval, quality=quality, ingestion=doc).items()],
             "api/quality-provenance/workflows/<uuid:ident>/": [dict(ident=work.pk)],
@@ -116,7 +119,9 @@ class OwnerIsolationTests(TestCase):
         # The owner gets past the ownership check on all of these; the record itself lacks what the route needs
         # (an Office file, a project, checkpoint tables). Workflow files are covered in schema_five_integration_test.
         self.assertEqual(refused, {"api/artifacts/<int:pk>/preview/": 400, "api/artifacts/<int:pk>/validate-project/": 400,
-                                   "api/chat/conversations/<int:pk>/checkpoints/": 500, "api/workflows/runs/<uuid:run_id>/artifact/": 404})
+                                   "api/chat/conversations/<int:pk>/checkpoints/": 500, "api/connectors/<uuid:connection_id>/files/": 404,
+                                   "api/knowledge/documents/<int:pk>/passages/<int:chunk_id>/picture/": 404,  # A text file has no page to draw.
+                                   "api/workflows/runs/<uuid:run_id>/artifact/": 404})
 
     def test_nobody_else_can_read_or_change_anything(self):
         before, probes = self.snapshot(), 0

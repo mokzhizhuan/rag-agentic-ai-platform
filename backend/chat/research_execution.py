@@ -14,7 +14,7 @@ from knowledge import adaptive_agent, ai_search, governance, research_chat
 
 from .durable_models import AgentRun
 
-ROLES = dict(plan="planner", retrieve="retriever", grade="verifier", compare="verifier", generate="writer", verify="verifier")
+ROLES = dict(plan="planner", read="verifier", retrieve="retriever", grade="verifier", compare="verifier", generate="writer", verify="verifier")
 COUNTS = ("found", "queries", "conflicts", "attempt", "sufficient", "available", "elapsed_ms")
 SOURCE_FIELDS = ("document_id", "chunk_index", "page", "filename", "similarity", "citation_id", "conflict", "path")
 

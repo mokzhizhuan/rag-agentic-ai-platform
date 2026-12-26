@@ -37,6 +37,12 @@ def report():
         if any(f.name == "status" for f in model._meta.fields):
             if waiting := rows.filter(status__in=UNFINISHED).count():
                 result["unfinished_work"][name] = waiting
+    # Copies from connected sources belong to whoever made the connection.
+    from connectors.models import SourceItem, SyncRun
+    if wrong := SourceItem.objects.exclude(document=None).exclude(document__owner_sub=F("connection__owner_sub")).count():
+        result["mixed_owners"]["connectors.SourceItem.document"] = wrong
+    if waiting := SyncRun.objects.filter(status__in=UNFINISHED).count():
+        result["unfinished_work"]["connectors.SyncRun"] = waiting
     for model in apps.get_models():
         for field in model._meta.fields:
             if isinstance(field, FileField):
