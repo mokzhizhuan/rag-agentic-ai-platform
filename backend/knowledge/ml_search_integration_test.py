@@ -1,9 +1,9 @@
 """Real PostgreSQL coverage for scope, caching and lexical retrieval."""
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
-from . import ml_search
+from . import ml_search, neural_rerank
 from .models import KnowledgeChunk, KnowledgeDocument
 from .retrieval import RetrievalError
 
@@ -72,3 +72,22 @@ class MlSearchTests(TestCase):
         for k in (0, 21, True):
             with self.assertRaises(ValueError):
                 ml_search.search("coolant pump", "a", top_k=k)
+
+
+class SiblingCodeTests(SimpleTestCase):
+    def order(self, question, *texts):
+        rows = [dict(chunk_id=n, text=t, similarity=.5, rrf_score=.03, keyword_score=0) for n, t in enumerate(texts, 1)]
+        return [r["text"] for r in neural_rerank.rerank(question, rows, neural_rerank.default_model())]
+
+    def test_exact_code_beats_a_sibling_in_the_question_language(self):
+        wanted, sibling = "水泵HP-310的价格是1,360新元。", "The price of the pump HP-201 is SGD 2113."
+        self.assertEqual(self.order("What is the price of the pump HP-310?", sibling, wanted)[0], wanted)
+
+    def test_other_code_families_and_plain_text_keep_their_rank(self):
+        question, seal = "What does the pump HP-310 seal cost?", "The pump seal S-12 costs SGD 5; the pump seal cost includes tax."
+        warranty = "The pump warranty is 24 months."
+        rows = [dict(chunk_id=n, text=t, similarity=.5, rrf_score=.03, keyword_score=0) for n, t in enumerate((seal, warranty), 1)]
+        model = neural_rerank.default_model()
+        expected = model.predict(neural_rerank.features(question, rows)).tolist()
+        found = {r["chunk_id"]: r["relevance"] for r in neural_rerank.rerank(question, rows, model)}
+        self.assertEqual([found[1], found[2]], expected)

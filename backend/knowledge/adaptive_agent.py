@@ -14,7 +14,7 @@ from typing import TypedDict
 
 from . import conflicts, query_planner
 from .chat_grounding import fallback_excerpts
-from .evidence_text import SENTENCE, attributes, coverage, supports
+from .evidence_text import SENTENCE, attributes, codes, coverage, supports
 from .governance import suspicious
 from .grounding import ABSTENTION, build_grounded_prompt, build_paraphrase_prompt, validate_grounded_answer
 from .keyword_query import content_terms
@@ -66,7 +66,7 @@ def _reauthorize(rows, owner, ids):
 
 def _rewrite(question):
     """Drop question phrasing so lexical search focuses on content terms."""
-    terms = " ".join(content_terms(question))
+    terms = " ".join([*content_terms(question), *("-".join(c) for c in sorted(codes(question)))])  # Codes stay whole.
     return terms if len(terms) >= 2 and terms != question.casefold() else question
 
 

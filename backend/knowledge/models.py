@@ -148,3 +148,13 @@ class AiAuditEvent(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=['owner_sub', 'id'], name='kb_aiaudit_owner_idx')]
+
+
+class ReliabilityRun(models.Model):
+    """One measured report. Holds results on synthetic questions, never anyone's documents."""
+    kind = models.CharField(max_length=10)  # synthetic, live or human
+    report = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['kind', '-id'], name='kb_reliability_kind_idx')]

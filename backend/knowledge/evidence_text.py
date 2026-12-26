@@ -43,6 +43,19 @@ def _compile(patterns):
 _ATTRIBUTES, _QUALIFIERS = _compile(ATTRIBUTES), _compile(QUALIFIERS)
 
 
+_CODE = re.compile(r"(?<![A-Z0-9-])([A-Z]{1,12})-([0-9]{1,10})(?![A-Z0-9])")
+
+
+def codes(text):
+    return set(_CODE.findall(unicodedata.normalize("NFKC", text).upper()))
+
+
+def sibling(asked, text):
+    """True when a passage is about another item of the asked series only, such as HP-201 for HP-310."""
+    named = codes(text)
+    return not named & asked and any(prefix in {p for p, _ in asked} for prefix, _ in named)
+
+
 def fold(text):
     return unicodedata.normalize("NFKC", text)
 
@@ -82,6 +95,8 @@ def supports(question, claim, context=""):
     Returns True, False, or None when the wording is too different to tell. A
     question about a known attribute is never answered by text lacking it.
     """
+    if sibling(codes(question), claim):
+        return False
     asked, everything = attributes(question), f"{claim}\n{context}"
     if asked and not asked & attributes(everything if context else claim):
         return False

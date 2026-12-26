@@ -31,7 +31,7 @@ Run inside the backend container, for example `docker compose exec backend pytho
 | Command | Purpose |
 |---|---|
 | `train_reranker --live --save /app/reranker.json` | Measure real embeddings on held-out topics and train weights for them |
-| `index_graph --owner X` | Index documents ahead of time; required once when more than 20 are unindexed |
+| `index_graph --owner X` | Index documents ahead of time. Optional: each graph question also indexes up to 20 waiting documents |
 | `benchmark_production --owner X --documents 1 2 --question "..."` | P50/P95, throughput and errors; exits non-zero when P95 exceeds `--max-p95-ms` (3000) |
 | `ai_governance verify --owner X` | Check the audit chain |
 | `ai_governance purge --run-days 90 --audit-days 365` | Apply retention |

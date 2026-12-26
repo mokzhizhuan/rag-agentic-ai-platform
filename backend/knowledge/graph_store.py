@@ -54,11 +54,8 @@ def _index(document_id):
 
 
 def ensure_index(owner_sub, document_ids=None, limit=None):
-    """Index missing documents once and return how many were processed."""
-    pending = list(_pending(owner_sub, document_ids).values_list("pk", flat=True)[:limit and limit + 1])
-    if limit and len(pending) > limit:
-        raise RetrievalError("Too many documents need graph indexing. Run manage.py index_graph first.")
-    return sum(_index(pk) for pk in pending)
+    """Index missing documents once, at most ``limit`` now, and return how many were processed."""
+    return sum(_index(pk) for pk in list(_pending(owner_sub, document_ids).values_list("pk", flat=True)[:limit]))
 
 
 def _aliases(base, keys):
@@ -109,6 +106,7 @@ def retrieve(question, owner_sub, *, document_ids=None, metadata_filters=None, m
     if not base.exists():
         return dict(questions=parts, evidence=[], links=[], uncovered=list(range(len(parts))),
                     confidence=0.0, timings={"total": round((perf_counter() - start) * 1000, 2)})
+    # A large library catches up over several questions; passages are found either way, links appear as it does.
     indexed = ensure_index(owner_sub, document_ids, MAX_INDEX_ON_READ)
     ready = perf_counter()
     if len(parts) > 1:

@@ -128,3 +128,13 @@ def compare_frameworks(request):
             },
             status=503,
         )
+
+
+@api_view(["GET"])
+@authentication_classes([KeycloakJWTAuthentication])
+@permission_classes([IsAuthenticated])
+def reliability_reports(request):
+    """The newest report of each kind. They cover synthetic questions only, so every signed-in person may read them."""
+    from knowledge.models import ReliabilityRun
+    newest = {kind: ReliabilityRun.objects.filter(kind=kind).order_by("-id").first() for kind in ("live", "human")}
+    return Response({kind: row and {k: v for k, v in row.report.items() if k != "details"} for kind, row in newest.items()})

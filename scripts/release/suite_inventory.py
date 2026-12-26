@@ -29,6 +29,7 @@ ADVANCED_AI_TESTS = [
     'chat.memory_test',
     'enterprise_workflows.tool_requests_test',
     'chat.research_execution_test',
+    'knowledge.reliability_integration_test',
     'knowledge.retrieval_security_test',
     'knowledge.test_adaptive_agent',
     'knowledge.test_advanced_search',

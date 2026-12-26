@@ -1,0 +1,108 @@
+"""Operator command: measure this installation on synthetic questions, or import human labels."""
+import json
+import os
+import platform
+from pathlib import Path
+from uuid import uuid4
+
+from django.core.files.base import ContentFile
+from django.core.management.base import BaseCommand, CommandError
+from django.conf import settings
+from django.db.models import Sum
+
+from ... import reliability
+from ...embeddings import config
+from ...ingest import ingest_document
+from ...models import KnowledgeDocument, ModelUsage, ReliabilityRun
+from ...reliability_cases import CASES, MINE, OTHERS
+from .benchmark_production import peak_memory_mb
+
+
+class Command(BaseCommand):
+    help = ("Compare retrieval and answers on 48 synthetic questions in four languages. Creates two temporary "
+            "people with synthetic documents and removes them afterwards.")
+
+    def add_arguments(self, parser):
+        parser.add_argument("--systems", nargs="*", choices=list(reliability.SYSTEMS), help="Retrieval systems (default: all)")
+        parser.add_argument("--answers", nargs="*", choices=reliability.ANSWER_PROFILES, default=[],
+                            help="Also ask the local model every question with these profiles. Takes minutes.")
+        parser.add_argument("--save", type=Path, help="Write the full report, with answers, to this JSON file")
+        parser.add_argument("--compare", type=Path, help="Earlier report with the same settings, for the regression gates")
+        parser.add_argument("--labels-template", type=Path, help="Write the answers to a CSV for a person to review")
+        parser.add_argument("--import-labels", type=Path, help="Store a reviewed CSV. Measures nothing")
+
+    def handle(self, systems, answers, save, compare, labels_template, import_labels, **options):
+        if import_labels:
+            try:
+                report = reliability.human_report(reliability.read_labels(import_labels.read_text("utf-8-sig")))
+            except ValueError as error:
+                raise CommandError(str(error)) from None
+            ReliabilityRun.objects.create(kind="human", report=report)
+            self.stdout.write(json.dumps(report, ensure_ascii=False, indent=2))
+            return
+        if config()[0] != "ollama":
+            raise CommandError("Local embeddings are required.")
+        if labels_template and not answers:
+            raise CommandError("--labels-template needs --answers.")
+        previous = json.loads(compare.read_text("utf-8")) if compare else None
+        people = f"reliability:{uuid4()}", f"reliability:{uuid4()}"
+        try:
+            documents = {}
+            for owner, texts in zip(people, (MINE, OTHERS)):
+                for name, text in texts.items():
+                    documents[name] = self.add(owner, name, text)
+            retrieval, _ = reliability.measure_retrieval(systems, people[0], documents)
+            measured, details = {}, []
+            for profile in answers:
+                measured[profile], rows = self.ask(profile, people[0], documents)
+                details += [dict(profile=profile, **row) for row in rows]
+        finally:
+            self.clean(people)
+        report = reliability.build("live", retrieval, measured, dict(
+            embedding_model=config()[1], chat_model=os.getenv("OLLAMA_CHAT_MODEL", "llama3.2") if answers else None,
+            processors=os.cpu_count(), machine=platform.machine(), peak_memory_mb=peak_memory_mb(),
+            memory_scope="this command only, without the model server"), previous, details)
+        if save:
+            save.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", "utf-8")
+        if labels_template:
+            labels_template.write_text(reliability.label_template(details), "utf-8-sig")
+        shown = {k: v for k, v in report.items() if k != "details"}
+        ReliabilityRun.objects.create(kind="live", report=shown)
+        self.stdout.write(json.dumps(shown, ensure_ascii=False, indent=2))
+        failed = [g["name"] for g in report["gates"] if not g["passed"]]
+        if failed:
+            raise CommandError("Checks not met: " + ", ".join(failed))
+
+    def add(self, owner, name, text):
+        binary = text.encode()
+        doc = KnowledgeDocument(owner_sub=owner, filename=name.replace(":", "-") + ".txt", byte_size=len(binary))
+        doc.file.save(doc.filename, ContentFile(binary), save=True)
+        ingest_document(doc, binary)
+        return doc.pk
+
+    def ask(self, profile, owner, documents):
+        """Real requests through the assistant, so routing, streaming and saving are included."""
+        from rest_framework.test import APIClient
+        from core.authentication import TokenUser
+        api = APIClient()
+        api.force_authenticate(user=TokenUser({"sub": owner}))
+        host = next((h for h in settings.ALLOWED_HOSTS if not h.startswith((".", "*"))), "localhost")
+        rows = []
+        for number, case in enumerate(CASES, 1):
+            response = api.post("/api/chat/ask-stream/", dict(
+                question=case.question, mode="rag", engine="custom", provider="ollama", retrieval_profile=profile), HTTP_HOST=host)
+            if response.status_code != 200:
+                reply = dict(text="", sources=[], first_token_ms=None, total_ms=0.0, error=f"http_{response.status_code}")
+            else:
+                reply = reliability.read_stream(response.streaming_content)
+            rows.append(reliability.judge(case, reply, documents))
+            self.stderr.write(f"{profile} {number}/{len(CASES)}")
+        cost = ModelUsage.objects.filter(owner_sub=owner).aggregate(total=Sum("cost_micros"))["total"] or 0
+        return reliability.summarize_answers(rows, cost), rows
+
+    def clean(self, people):
+        from chat.models import Conversation
+        Conversation.objects.filter(owner_sub__in=people).delete()
+        for doc in KnowledgeDocument.objects.filter(owner_sub__in=people):
+            doc.file.delete(save=False)
+            doc.delete()

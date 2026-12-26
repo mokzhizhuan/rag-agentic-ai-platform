@@ -95,6 +95,15 @@ class ResearchTests(ResearchCase):
         self.assertIn("SGD 125", result["answer"]); self.assertIn("SGD 130", result["answer"])
         self.assertEqual({s["document_id"] for s in result["conflicts"][0]["statements"]}, {a.pk, b.pk})
 
+    def test_a_similar_item_never_answers_for_the_one_asked_about(self):
+        for n, price in ((43, 126), (44, 127), (45, 128)):
+            self.add(f"The price of SKU-{n} is SGD {price}.")
+        result = self.ask("What is the price of SKU-42?", copy_sentences("SKU-43"))
+        self.assertNotIn("126", result["answer"])
+        self.assertIn(result["status"], ("abstained", "no_evidence"))
+        self.add("SKU-42的价格是125新元。")
+        self.assertIn("125", self.ask("What is the price of SKU-42?", copy_sentences("125"))["answer"])
+
     def test_unrelated_contradiction_does_not_block_an_answer(self):
         self.add("SKU-42 costs SGD 125. SKU-42 weighs 5 kg."); self.add("The price of SKU-42 is SGD 130.")
         self.assertEqual(self.ask("What does SKU-42 weigh?", copy_sentences("weighs"))["status"], "answered")
