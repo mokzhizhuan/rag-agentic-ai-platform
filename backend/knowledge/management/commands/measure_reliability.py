@@ -16,24 +16,27 @@ from ... import reliability
 from ...embeddings import config
 from ...ingest import ingest_document
 from ...models import KnowledgeDocument, ModelUsage, ReliabilityRun
-from ...reliability_cases import CASES, MINE, OTHERS
+from ...reliability_sets import NAMES, load
 from .benchmark_production import peak_memory_mb
 
 
 class Command(BaseCommand):
-    help = ("Compare retrieval and answers on 48 synthetic questions in four languages. Creates two temporary "
+    help = ("Compare retrieval and answers on synthetic questions in four languages. Creates two temporary "
             "people with synthetic documents and removes them afterwards.")
 
     def add_arguments(self, parser):
         parser.add_argument("--systems", nargs="*", choices=list(reliability.SYSTEMS), help="Retrieval systems (default: all)")
         parser.add_argument("--answers", nargs="*", choices=reliability.ANSWER_PROFILES, default=[],
                             help="Also ask the local model every question with these profiles. Takes minutes.")
+        parser.add_argument("--questions", choices=NAMES, default="regression", help="Question set (default: the original 48)")
+        parser.add_argument("--release-candidate", action="store_true",
+                            help="Required for the holdout. Each use is counted; repeated use makes it worthless")
         parser.add_argument("--save", type=Path, help="Write the full report, with answers, to this JSON file")
         parser.add_argument("--compare", type=Path, help="Earlier report with the same settings, for the regression gates")
         parser.add_argument("--labels-template", type=Path, help="Write the answers to a CSV for a person to review")
         parser.add_argument("--import-labels", type=Path, help="Store a reviewed CSV. Measures nothing")
 
-    def handle(self, systems, answers, save, compare, labels_template, import_labels, **options):
+    def handle(self, systems, answers, save, compare, labels_template, import_labels, questions, release_candidate, **options):
         if import_labels:
             try:
                 report = reliability.human_report(reliability.read_labels(import_labels.read_text("utf-8-sig")))
@@ -46,6 +49,10 @@ class Command(BaseCommand):
             raise CommandError("Local embeddings are required.")
         if labels_template and not answers:
             raise CommandError("--labels-template needs --answers.")
+        if (questions == "holdout") != release_candidate:
+            raise CommandError("Use --release-candidate together with --questions holdout, and only for a release candidate.")
+        self.questions = load(questions)
+        earlier = ReliabilityRun.objects.filter(kind="live", report__settings__question_set="holdout").count()
         previous = json.loads(compare.read_text("utf-8")) if compare else None
         # A run that was killed could not clean up. A day is longer than any run, so a parallel one is safe.
         self.clean(set(KnowledgeDocument.objects.filter(owner_sub__startswith="reliability:", created_at__lt=timezone.now() - timedelta(days=1))
@@ -53,10 +60,10 @@ class Command(BaseCommand):
         people = f"reliability:{uuid4()}", f"reliability:{uuid4()}"
         try:
             documents = {}
-            for owner, texts in zip(people, (MINE, OTHERS)):
+            for owner, texts in zip(people, (self.questions.mine, self.questions.others)):
                 for name, text in texts.items():
                     documents[name] = self.add(owner, name, text)
-            retrieval, _ = reliability.measure_retrieval(systems, people[0], documents)
+            retrieval, _ = reliability.measure_retrieval(systems, people[0], documents, self.questions)
             measured, details = {}, []
             for profile in answers:
                 measured[profile], rows = self.ask(profile, people[0], documents)
@@ -66,7 +73,8 @@ class Command(BaseCommand):
         report = reliability.build("live", retrieval, measured, dict(
             embedding_model=config()[1], chat_model=os.getenv("OLLAMA_CHAT_MODEL", "llama3.2") if answers else None,
             processors=os.cpu_count(), machine=platform.machine(), peak_memory_mb=peak_memory_mb(),
-            memory_scope="this command only, without the model server"), previous, details)
+            memory_scope="this command only, without the model server",
+            **(dict(earlier_holdout_runs=earlier) if release_candidate else {})), previous, details, self.questions)
         if save:
             save.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", "utf-8")
         if labels_template:
@@ -80,7 +88,7 @@ class Command(BaseCommand):
 
     def add(self, owner, name, text):
         binary = text.encode()
-        doc = KnowledgeDocument(owner_sub=owner, filename=name.replace(":", "-") + ".txt", byte_size=len(binary))
+        doc = KnowledgeDocument(owner_sub=owner, filename=self.questions.filename(name), byte_size=len(binary))
         doc.file.save(doc.filename, ContentFile(binary), save=True)
         ingest_document(doc, binary)
         return doc.pk
@@ -93,17 +101,17 @@ class Command(BaseCommand):
         api.force_authenticate(user=TokenUser({"sub": owner}))
         host = next((h for h in settings.ALLOWED_HOSTS if not h.startswith((".", "*"))), "localhost")
         rows = []
-        for number, case in enumerate(CASES, 1):
+        for number, case in enumerate(self.questions.cases, 1):
             response = api.post("/api/chat/ask-stream/", dict(
                 question=case.question, mode="rag", engine="custom", provider="ollama", retrieval_profile=profile), HTTP_HOST=host)
             if response.status_code != 200:
                 reply = dict(text="", sources=[], first_token_ms=None, total_ms=0.0, error=f"http_{response.status_code}")
             else:
                 reply = reliability.read_stream(response.streaming_content)
-            rows.append(reliability.judge(case, reply, documents))
-            self.stderr.write(f"{profile} {number}/{len(CASES)}")
+            rows.append(reliability.judge(case, reply, documents, self.questions))
+            self.stderr.write(f"{profile} {number}/{len(self.questions.cases)}")
         cost = ModelUsage.objects.filter(owner_sub=owner).aggregate(total=Sum("cost_micros"))["total"] or 0
-        return reliability.summarize_answers(rows, cost), rows
+        return reliability.summarize_answers(rows, cost, self.questions), rows
 
     def clean(self, people):
         from chat.models import Conversation

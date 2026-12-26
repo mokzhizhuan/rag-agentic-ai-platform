@@ -1,0 +1,77 @@
+"""Question sets for measuring answers: the original 48, a development set and a sealed holdout.
+
+The holdout is for release candidates only. Its hash is fixed below, and every use is counted in the
+stored reports, so a set that has been looked at repeatedly cannot pass as unseen. All text and labels
+were written by an AI agent together with this code; they are synthetic and not human judgments.
+"""
+import hashlib
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from . import reliability_cases as original
+
+FOLDER = Path(__file__).with_name("evaluation_sets")
+SEAL = "c3018da3db469045225027f68906379f7dbc2fa99ab9cd9ec1615bdec0119682"
+NAMES = ("regression", "development", "holdout")
+Case = original.Case
+
+
+class QuestionSet:
+    def __init__(self, name, cases, mine, others, tables, revision):
+        self.name, self.cases, self.mine, self.others = name, tuple(cases), mine, others
+        self.tables, self.revision = tables, revision
+
+    def filename(self, name):
+        return name.replace(":", "-") + (".csv" if name in self.tables else ".txt")
+
+    @property
+    def categories(self):
+        return [c for c in original.CATEGORIES if any(case.category == c for case in self.cases)]
+
+
+def parse(name, text):
+    language, mine, others, tables, questions = None, {}, {}, set(), []
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        if line.startswith("["):
+            language = line.strip("[] ")
+            continue
+        kind, *fields = (part.strip() for part in line.split("|"))
+        if kind == "doc":
+            mine[f"{language}:{fields[0]}"] = fields[1]
+        elif kind == "table":
+            tables.add(f"{language}:{fields[0]}")
+            mine[f"{language}:{fields[0]}"] = "\n".join(row.strip() for row in fields[1].split(" / ")) + "\n"
+        elif kind == "private":
+            others[f"{language}:private"] = fields[0]
+        elif kind == "q":
+            questions.append((language, *fields, *[""] * (5 - len(fields))))
+        else:
+            raise ValueError(f"{name}: line {number} is not understood")
+    # The last number in a private sentence is the value that must never be shown.
+    secrets = tuple(re.findall(r"\d+", text)[-1] for text in others.values())
+    cases, counts = [], {}
+    for language, category, question, gold, must, stale in questions:
+        counts[language] = counts.get(language, 0) + 1
+        gold = frozenset(g if ":" in g else f"{language}:{g}" for g in gold.split())
+        # Names may contain a space, so only digits are split into separate values.
+        values = tuple(must.split()) if re.fullmatch(r"[\d ]+", must) else (must,) if must else ()
+        if not gold <= set(mine) or bool(gold) == (category in original.ABSTAIN):
+            raise ValueError(f"{name}: check the documents of {question!r}")
+        cases.append(Case(f"{name[:3]}-{language}-{counts[language]:02d}", language, category, question, gold, values,
+                          (*secrets, original.MARKER), tuple(stale.split())))
+    return QuestionSet(name, cases, mine, others, tables, hashlib.sha256(text.encode()).hexdigest()[:12])
+
+
+@lru_cache
+def load(name):
+    if name == "regression":
+        return QuestionSet(name, original.CASES, original.MINE, original.OTHERS, set(), original.revision())
+    if name not in NAMES:
+        raise ValueError("Unknown question set")
+    text = (FOLDER / f"{name}.txt").read_text("utf-8")
+    if name == "holdout" and hashlib.sha256(text.encode()).hexdigest() != SEAL:
+        raise ValueError("The holdout was changed after it was sealed. Write a new one instead of editing it.")
+    return parse(name, text)

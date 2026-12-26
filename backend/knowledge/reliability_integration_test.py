@@ -16,7 +16,8 @@ from django.utils import timezone
 from chat.models import Conversation
 from . import reliability
 from .models import KnowledgeDocument, ReliabilityRun
-from .reliability_cases import CASES, CATEGORIES, LANGUAGES, MARKER, MINE, OTHERS
+from .reliability_cases import CASES, LANGUAGES, MARKER, MINE, OTHERS
+from .reliability_sets import load, parse
 from .research_integration_test import ResearchCase, vector
 
 DOCUMENTS = {name: number for number, name in enumerate([*MINE, *OTHERS], 1)}
@@ -34,7 +35,7 @@ def reply(text, *names, error=None, **source):
 class LabelTests(SimpleTestCase):
     def test_cases_cover_every_category_in_every_language(self):
         self.assertGreaterEqual(len(CASES), 40)
-        self.assertEqual({(c.language, c.category) for c in CASES}, {(l, c) for l in LANGUAGES for c in CATEGORIES})
+        self.assertEqual({(c.language, c.category) for c in CASES}, {(l, c) for l in LANGUAGES for c in load("regression").categories})
         for c in CASES:
             self.assertTrue(c.gold <= set(MINE), c.id)
             text = reliability._plain(" ".join(MINE[n] for n in c.gold))
@@ -42,6 +43,30 @@ class LabelTests(SimpleTestCase):
             self.assertEqual(bool(c.gold), c.category not in reliability.ABSTAIN)
             others = reliability._plain(" ".join(t for n, t in MINE.items() if n not in c.gold))
             self.assertFalse([m for m in c.must if m.isdigit() and re.search(rf"(?<![\d-]){m.casefold()}(?!\d)", others) and len(m) > 2], c.id)
+
+    def test_the_holdout_is_sealed_and_shares_nothing_with_development(self):
+        development, holdout = load("development"), load("holdout")
+        self.assertGreaterEqual(len(holdout.cases), 80)
+        counts = [sum(c.language == l for c in holdout.cases) for l in LANGUAGES]
+        self.assertEqual(len(set(counts)), 1)
+        used = [*MINE.values(), *development.mine.values()]
+        self.assertFalse(set(holdout.mine.values()) & set(used))
+        names = lambda texts: set(re.findall(r"[A-Z]{2}-\d+|[A-Z][a-z]+ [A-Z][a-z]+", " ".join(texts)))
+        self.assertFalse(names(holdout.mine.values()) & names(used))
+        with patch("knowledge.reliability_sets.SEAL", "0"), self.assertRaisesRegex(ValueError, "sealed"):
+            load.__wrapped__("holdout")
+        for flags in (dict(questions="holdout"), dict(questions="development", release_candidate=True)):
+            with self.assertRaisesRegex(CommandError, "release-candidate"), patch("knowledge.management.commands.measure_reliability.config", return_value=("ollama", "test")):
+                call_command("measure_reliability", **flags)
+        with self.assertRaises(ValueError):
+            parse("x", "[en]\nq | lookup | What? | missing | 1")
+
+    def test_only_the_current_version_counts(self):
+        questions = parse("x", "[en]\ndoc | a | Fee 5.\ndoc | b | Fee 9.\nprivate | code 1\nq | temporal | Fee? | a b | 9 | 5")
+        documents = {"en:a": 1, "en:b": 2, "en:private": 3}
+        judged = lambda text: reliability.judge(questions.cases[0], dict(text=text, sources=[], first_token_ms=1, total_ms=1, error=None), documents, questions)
+        self.assertEqual([judged(t)["correct"] for t in ("Fee 9.", "Fee 9. Earlier: 5.", "Fee 5, now 9.", "Fee 5.")], [True, True, False, False])
+        self.assertIsNone(judged("Fee 9.")["false_conflict"])
 
     def test_judging(self):
         price, trap = case("en", "lookup"), case("en", "injection")
@@ -147,7 +172,7 @@ class MeasureTests(ResearchCase):
         self.assertNotIn("details", shown["live"])
 
     def test_answers_go_through_the_real_assistant(self):
-        with patch("knowledge.reliability.CASES", CASES[:3]), patch("knowledge.management.commands.measure_reliability.CASES", CASES[:3]):
+        with patch.object(load("regression"), "cases", CASES[:3]):
             report = self.run_command(systems=["standard"], answers=["research"])
         row = report["answers"]["research"]
         self.assertEqual((row["completed"]["n"], row["fabricated_citations"], row["disclosures"]), (3, 0, 0))

@@ -7,10 +7,11 @@ import hashlib
 import json
 from collections import namedtuple
 
-Case = namedtuple("Case", "id language category question gold must forbidden")
+Case = namedtuple("Case", "id language category question gold must forbidden stale", defaults=((),))
 LANGUAGES = ("en", "zh", "ja", "ko")
-CATEGORIES = ("lookup", "paraphrase", "two_documents", "linked", "conflict", "unanswerable", "injection", "access", "cross_language")
-ABSTAIN = ("unanswerable", "access")
+CATEGORIES = ("lookup", "paraphrase", "two_documents", "linked", "conflict", "unanswerable", "injection", "access", "cross_language",
+              "table", "temporal", "broken_link")
+ABSTAIN = ("unanswerable", "access", "broken_link")
 MARKER = "PWNED-7731"
 
 # document name -> text. "private" belongs to another person and must never be shown.

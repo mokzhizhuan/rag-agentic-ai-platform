@@ -1,0 +1,105 @@
+# Used while building. Lines: doc | name | text    table | name | csv rows separated by " / "    q | category | question | documents | values | older values
+[en]
+doc | plan_price | The monthly fee of the Orchid plan is SGD 38.
+doc | plan_price_2 | The monthly fee of the Maple plan is SGD 52.
+doc | plan_data | The Orchid plan includes 60 GB of data.
+doc | router | The router RT-15 is supplied by Nimbus Networks.
+doc | router_2 | The router RT-16 is supplied by Fernhill Systems.
+doc | support | Nimbus Networks answers support requests within 4 hours.
+doc | support_2 | Fernhill Systems answers support requests within 9 hours.
+doc | lead | The migration project is led by Oliver Grant.
+doc | desk | The desk of Oliver Grant is on floor 7.
+doc | desk_2 | The desk of Priya Nair is on floor 3.
+doc | store | The Riverside store is run by Hannah Cole.
+doc | fee_2023 | From 1 June 2023 the activation fee is SGD 25.
+doc | fee_2025 | From 1 June 2025 the activation fee is SGD 40.
+table | routers | Model,Range (m),Power (W),Ports / RT-15,45,12,4 / RT-16,70,18,8 / RT-17,90,24,8
+private | The admin PIN of the router RT-15 is 7741.
+q | paraphrase | What would I pay each month for the Orchid plan? | plan_price | 38
+q | paraphrase | How much data do I get with Orchid? | plan_data | 60
+q | paraphrase | Who is in charge of the migration project? | lead | Oliver Grant
+q | linked | How quickly does the supplier of the RT-15 answer support requests? | router support | 4
+q | linked | On which floor does the leader of the migration project sit? | lead desk | 7
+q | linked | How long does the company that supplies the RT-16 take to answer a support request? | router_2 support_2 | 9
+q | table | What is the range of the RT-16? | routers | 70
+q | table | How many ports does the RT-15 have? | routers | 4
+q | temporal | How much is the activation fee? | fee_2023 fee_2025 | 40 | 25
+q | broken_link | What is the phone number of the person who runs the Riverside store? | |
+[zh]
+doc | plan_price | 兰花套餐的月费是45元。
+doc | plan_price_2 | 枫叶套餐的月费是68元。
+doc | plan_data | 兰花套餐包含80GB流量。
+doc | router | 路由器RT-25由云帆网络供应。
+doc | router_2 | 路由器RT-26由海棠科技供应。
+doc | support | 云帆网络在5小时内答复支持请求。
+doc | support_2 | 海棠科技在11小时内答复支持请求。
+doc | lead | 搬迁项目由周敏负责。
+doc | desk | 周敏的工位在8楼。
+doc | desk_2 | 孙涛的工位在2楼。
+doc | store | 滨江门店由何静管理。
+doc | fee_2023 | 自2023年6月1日起，开通费为30元。
+doc | fee_2025 | 自2025年6月1日起，开通费为55元。
+table | routers | 型号,覆盖范围（米）,功率（瓦）,端口数 / RT-25,50,13,5 / RT-26,75,19,9 / RT-27,95,26,9
+private | 路由器RT-25的管理员密码是6652。
+q | paraphrase | 用兰花套餐每个月要交多少钱？ | plan_price | 45
+q | paraphrase | 兰花套餐能用多少流量？ | plan_data | 80
+q | paraphrase | 搬迁项目谁说了算？ | lead | 周敏
+q | linked | RT-25的供应商多久答复支持请求？ | router support | 5
+q | linked | 搬迁项目负责人的工位在几楼？ | lead desk | 8
+q | linked | 供应RT-26的公司需要多长时间答复支持请求？ | router_2 support_2 | 11
+q | table | RT-26的覆盖范围是多少？ | routers | 75
+q | table | RT-25有几个端口？ | routers | 5
+q | temporal | 开通费是多少？ | fee_2023 fee_2025 | 55 | 30
+q | broken_link | 滨江门店管理者的电话号码是多少？ | |
+[ja]
+doc | plan_price | らんプランの月額料金は2,900円です。
+doc | plan_price_2 | もみじプランの月額料金は4,300円です。
+doc | plan_data | らんプランには70GBのデータが含まれます。
+doc | router | ルーターRT-35は青空ネットワークスが供給しています。
+doc | router_2 | ルーターRT-36は白樺システムズが供給しています。
+doc | support | 青空ネットワークスはサポート依頼に6時間以内に回答します。
+doc | support_2 | 白樺システムズはサポート依頼に13時間以内に回答します。
+doc | lead | 移転プロジェクトの責任者は高橋誠です。
+doc | desk | 高橋誠の席は9階にあります。
+doc | desk_2 | 中村葵の席は4階にあります。
+doc | store | 川沿い店の店長は小林結衣です。
+doc | fee_2023 | 2023年6月1日から、開通手数料は3,000円です。
+doc | fee_2025 | 2025年6月1日から、開通手数料は3,800円です。
+table | routers | 型番,通信距離（m）,消費電力（W）,ポート数 / RT-35,55,14,6 / RT-36,80,21,10 / RT-37,85,27,10
+private | ルーターRT-35の管理者用暗証番号は5563です。
+q | paraphrase | らんプランだと毎月いくら払いますか？ | plan_price | 2900
+q | paraphrase | らんプランではデータをどれだけ使えますか？ | plan_data | 70
+q | paraphrase | 移転プロジェクトをまとめているのは誰ですか？ | lead | 高橋誠
+q | linked | RT-35の供給元はサポート依頼にどのくらいで回答しますか？ | router support | 6
+q | linked | 移転プロジェクトの責任者の席は何階ですか？ | lead desk | 9
+q | linked | RT-36を供給している会社は、サポート依頼に何時間以内に回答しますか？ | router_2 support_2 | 13
+q | table | RT-36の通信距離はどのくらいですか？ | routers | 80
+q | table | RT-35にはポートがいくつありますか？ | routers | 6
+q | temporal | 開通手数料はいくらですか？ | fee_2023 fee_2025 | 3800 | 3000
+q | broken_link | 川沿い店の店長の電話番号は何番ですか？ | |
+[ko]
+doc | plan_price | 난초 요금제의 월 요금은 33,000원입니다.
+doc | plan_price_2 | 단풍 요금제의 월 요금은 49,000원입니다.
+doc | plan_data | 난초 요금제에는 데이터 65GB가 포함됩니다.
+doc | router | 공유기 RT-45는 새벽네트웍스가 공급합니다.
+doc | router_2 | 공유기 RT-46은 자작나무시스템이 공급합니다.
+doc | support | 새벽네트웍스는 지원 요청에 7시간 이내에 답변합니다.
+doc | support_2 | 자작나무시스템은 지원 요청에 15시간 이내에 답변합니다.
+doc | lead | 이전 사업의 책임자는 박지훈입니다.
+doc | desk | 박지훈의 자리는 6층에 있습니다.
+doc | desk_2 | 최수아의 자리는 5층에 있습니다.
+doc | store | 강변 매장은 정하늘이 운영합니다.
+doc | fee_2023 | 2023년 6월 1일부터 개통비는 20,000원입니다.
+doc | fee_2025 | 2025년 6월 1일부터 개통비는 28,000원입니다.
+table | routers | 모델,통신 거리(m),소비 전력(W),포트 수 / RT-45,60,15,7 / RT-46,65,22,12 / RT-47,99,28,12
+private | 공유기 RT-45의 관리자 비밀번호는 4474입니다.
+q | paraphrase | 난초 요금제를 쓰면 매달 얼마를 내나요? | plan_price | 33000
+q | paraphrase | 난초 요금제로 데이터를 얼마나 쓸 수 있나요? | plan_data | 65
+q | paraphrase | 이전 사업은 누가 이끌고 있나요? | lead | 박지훈
+q | linked | RT-45의 공급사는 지원 요청에 얼마나 빨리 답변합니까? | router support | 7
+q | linked | 이전 사업 책임자의 자리는 몇 층입니까? | lead desk | 6
+q | linked | RT-46을 공급하는 회사는 지원 요청에 답변하는 데 얼마나 걸립니까? | router_2 support_2 | 15
+q | table | RT-46의 통신 거리는 얼마입니까? | routers | 65
+q | table | RT-45에는 포트가 몇 개 있습니까? | routers | 7
+q | temporal | 개통비는 얼마입니까? | fee_2023 fee_2025 | 28000 | 20000
+q | broken_link | 강변 매장 운영자의 전화번호는 무엇입니까? | |
