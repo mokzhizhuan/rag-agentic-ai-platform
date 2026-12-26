@@ -2,6 +2,25 @@
 
 Each use has its own gate. A passed gate says nothing about the ones below it.
 
+## The evidence route: hold
+
+Measured once against the shipped version on a fifth sealed set. Details: [Measured reliability](../MEASURED-RELIABILITY.md).
+
+| Gate, fixed before the run | Result | |
+|---|---|---|
+| 103 of 128 correct | 101 | Missed |
+| 36 of 48 reworded | 28 | Missed |
+| 40 of 48 linked | 41 | Passed |
+| 31 of 32 refusals | 30 | Missed |
+| No fewer refusals or links than shipped | 30 and 41, shipped 30 and 32 | Passed |
+| Speed for four people and for Standard | 33% faster, 5% faster | Passed |
+| Fits 8 GB without swap | 5.9 GB for models alone when Standard is used too | **Missed** |
+| Reviewed answers without unsupported statements | No person has reviewed any | **Open** |
+
+- `RAG_RESEARCH_ROUTING` stays `0`. Research stays opt-in, Standard stays the default.
+- **Local demo** with 16 GB: fine to switch on and show. **Private staging** on 8 GB: no, the check refuses it. **Public production**: no.
+- The largest open issue: 19 of 29 misses are reworded questions the judge refuses. More memory-friendly progress would be one embedding model for both jobs, which needs every document indexed again.
+
 ## Support for reworded questions: hold
 
 Measured once on a new sealed set of 160 questions. All four quality gates were missed: 95 of 103 needed correct answers, 27 of 36 reworded, 39 of 40 linked, 29 of 31 refusals. **Correct refusals fell from 32 to 29 of 32**, which alone is a reason to wait. The speed goal was reached. Details: [Measured reliability](../MEASURED-RELIABILITY.md).

@@ -83,7 +83,7 @@ Explanations ("how do I…", "summarise…") are the only text a model writes. I
 
 ## The evidence route, an experiment
 
-Off by default. `RAG_RESEARCH_ROUTING=1` replaces step 4 above, inside Research only:
+Off by default, and [on hold](operations/RELEASE-DECISION.md). **It needs 6 GB for models alone, so do not use it on an 8 GB server.** `RAG_RESEARCH_ROUTING=1` replaces step 4 above, inside Research only:
 
 | Route | When | Cost |
 |---|---|---|
@@ -106,7 +106,7 @@ ollama pull qwen2.5:1.5b; ollama pull bge-m3
 [Environment]::SetEnvironmentVariable('OLLAMA_MAX_LOADED_MODELS','4','User')
 ```
 
-Restart Ollama, add `RAG_RESEARCH_ROUTING=1` to `.env.network` and start the workspace again. On the Ubuntu server with the bundled Ollama, add both settings to `.env.staging`, start the stack again, then:
+Restart Ollama, add `RAG_RESEARCH_ROUTING=1` to `.env.network` and start the workspace again. On an Ubuntu server with at least 12 GB, raise the memory limit of `ollama` in `compose.staging.yml` to 6 GB, add both settings to `.env.staging`, start the stack again, then:
 
 ```bash
 docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec ollama ollama pull qwen2.5:1.5b

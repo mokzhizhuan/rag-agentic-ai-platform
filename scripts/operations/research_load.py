@@ -31,6 +31,8 @@ import django  # noqa: E402
 django.setup()
 import requests  # noqa: E402
 from django.db import connection  # noqa: E402
+from contextlib import contextmanager  # noqa: E402
+from core import ai_resources  # noqa: E402
 from knowledge import ai_search, ml_search, reliability, research_chat  # noqa: E402
 from knowledge.management.commands.measure_reliability import Command  # noqa: E402
 from knowledge.reliability_sets import SEALED, load  # noqa: E402
@@ -38,6 +40,21 @@ from knowledge.reliability_sets import SEALED, load  # noqa: E402
 if args.set == SEALED:
     sys.exit("A sealed set is not a workload.")
 URL, http = os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434").rstrip("/"), requests.Session()
+
+
+turn, waits = ai_resources._short, []
+
+
+@contextmanager
+def timed_turn():
+    """How long a short model call waited for its turn. The app's own total is lost between the steps of a run."""
+    start = time.perf_counter()
+    with turn():
+        waits.append((time.perf_counter() - start) * 1000)
+        yield
+
+
+ai_resources._short = timed_turn
 
 
 def loaded():
@@ -103,7 +120,7 @@ def main():
             ask(question, owner)
         from knowledge.models import AiRun
         for users in args.users:
-            forget()
+            forget(); waits.clear()
             before, peak, stop = AiRun.objects.filter(owner_sub=owner).count(), [resident_mb()], threading.Event()
 
             def watch():
@@ -120,7 +137,7 @@ def main():
             report["levels"][str(users)] = dict(
                 asked=len(rows), completed=len(done), failed={s: sum(r["status"] == s for r in rows) for s in sorted({r["status"] for r in rows if failed(r)})},
                 latency=reliability.latency([r["ms"] for r in done]), first_useful=reliability.latency([r["first_ms"] for r in done]),
-                queue=reliability.latency([s.get("queue", 0) for s in stages]), judging=reliability.latency([s["judging"] for s in stages if s.get("judging")]),
+                queue_per_call=reliability.latency(waits), queue_per_question_ms=round(sum(waits) / len(rows)), judging=reliability.latency([s["judging"] for s in stages if s.get("judging")]),
                 per_second=round(len(rows) / elapsed, 2), peak_memory_mb=max(peak))
         report["models"] = {m["name"]: round(m.get("size", 0) / 2**20) for m in loaded()}
     finally:
