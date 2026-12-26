@@ -1,4 +1,4 @@
-import { runError } from '../shared/runErrors';
+import { runError, sourceNote } from '../shared/runErrors';
 import { ragText } from './../../ragLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
@@ -8,7 +8,7 @@ import { startVisiblePoll } from '../../services/requestPolling';
 
 type Mode = 'single'|'multi'|'research';
 type Approval = {id:string;tool:string;arguments:Record<string,string>;transport:string;status:string;expires_at:string};
-type Run = {approval_policy?:'automatic'|'manual';approval?:Approval|null;id:string; mode?:Mode; resumable?:boolean; retry_at?:string|null; objective:string; status:string; cancel_requested:boolean; error_code:string; answer?:string; sources?:{filename:string;document_id:number;chunk_index:number;page:number|null;citation_id?:number;conflict?:boolean;path?:{filename:string;entity:string}[]}[]; events?:{node?:string;status:string;error_code?:string;tool?:string;tool_status?:string;tool_transport?:'mcp';tool_error_code?:string;task_count?:number;iteration_count?:number;tool_call_count?:number;model_call_count?:number;retrieval_round?:number;retrieval_requested?:number;retrieval_covered?:number;retrieval_conflicts?:number;found?:number;queries?:number;conflicts?:number}[]};
+type Run = {approval_policy?:'automatic'|'manual';approval?:Approval|null;id:string; mode?:Mode; resumable?:boolean; retry_at?:string|null; objective:string; status:string; cancel_requested:boolean; error_code:string; answer?:string; sources?:{filename:string;document_id:number;chunk_index:number;page:number|null;citation_id?:number;availability?:'removed'|'changed';conflict?:boolean;path?:{filename:string;entity:string}[]}[]; events?:{node?:string;status:string;error_code?:string;tool?:string;tool_status?:string;tool_transport?:'mcp';tool_error_code?:string;task_count?:number;iteration_count?:number;tool_call_count?:number;model_call_count?:number;retrieval_round?:number;retrieval_requested?:number;retrieval_covered?:number;retrieval_conflicts?:number;found?:number;queries?:number;conflicts?:number}[]};
 const researchText = (e:{found?:number;queries?:number;conflicts?:number}) => [e.queries!==undefined&&`${ragText('Searches')}: ${e.queries}`, e.found!==undefined&&`${ragText('Passages')}: ${e.found}`, e.conflicts!==undefined&&`${ragText('Disagreements')}: ${e.conflicts}`].filter(Boolean).join(', ');
 const active = (r:Run) => ['queued','running','awaiting_approval'].includes(r.status);
 export function DurableAgentPanel({api}:{api:Api}) {
@@ -109,7 +109,7 @@ export function DurableAgentPanel({api}:{api:Api}) {
             <h4>{ragText("Execution history")}</h4>
             <ol className="durable-events">{detail.events?.map((e,i)=><li key={i}><div><strong>{e.node?(labels[e.node]||e.node):e.status==='security_denied'?ragText("Security validation denied"):e.status==='recovered'?ragText('Continued after an interruption'):e.status==='retrying'?ragText('Waiting to try again'):e.status}</strong>{e.status==='security_denied'&&e.error_code&&<span className="durable-error"> · {e.error_code}</span>}{e.tool&&<span className={e.tool_status==='error'?'durable-error':'durable-tool'}> · {e.tool}{e.tool_status?` (${e.tool_status})`:''}{e.tool_transport==='mcp'?ragText(" · MCP"):''}{e.tool_error_code?` · ${e.tool_error_code}`:''}</span>}</div>{detail.mode==='research'?<span className="durable-muted">{researchText(e)}</span>:agentCounterText(e,detail.mode)&&<span className="durable-muted">{agentCounterText(e,detail.mode)}</span>}{agentRetrievalText(e)&&<div className="durable-muted">{agentRetrievalText(e)}</div>}</li>)}</ol>
             {detail.answer&&<div className="durable-result"><h4>{ragText("Saved result")}</h4><p>{detail.answer}</p></div>}
-            {!!detail.sources?.length&&<div className="durable-sources"><h4>{ragText("Sources")}</h4>{detail.sources.map((s,i)=><p key={i}>[{s.citation_id??i+1}] {s.filename} {ragText("· chunk")} {s.chunk_index}{s.conflict&&<strong> {ragText('Another document disagrees with this source')}</strong>}{!!s.path?.length&&<small> {ragText('Found through')}: {s.path.map(p=>`${p.filename} (${p.entity})`).join(', ')}</small>}</p>)}</div>}
+            {!!detail.sources?.length&&<div className="durable-sources"><h4>{ragText("Sources")}</h4>{detail.sources.map((s,i)=><p key={i}>[{s.citation_id??i+1}] {s.filename} {ragText("· chunk")} {s.chunk_index}{s.availability&&<strong> {sourceNote(s.availability)}</strong>}{s.conflict&&<strong> {ragText('Another document disagrees with this source')}</strong>}{!!s.path?.length&&<small> {ragText('Found through')}: {s.path.map(p=>`${p.filename} (${p.entity})`).join(', ')}</small>}</p>)}</div>}
         </div>}
     </section>;
 }

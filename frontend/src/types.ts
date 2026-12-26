@@ -22,7 +22,8 @@ export type Source = {
     chunk_index: number;
     chunk_id?: number;
     similarity: number | null;
-    excerpt: string;
+    excerpt?: string;
+    availability?: 'removed' | 'changed';
     citation_id?: number;
     rerank_score?: number;
     retrieval_profile?: 'advanced' | 'deep' | 'research';

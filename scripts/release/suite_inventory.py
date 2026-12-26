@@ -17,7 +17,9 @@ FIXTURE = '/tmp/phase10-9-7E-8I-integrated-bundle-v2.json'
 # RAG workspace batches 1-12, plus the shared retrieval security checks.
 ADVANCED_AI_TESTS = [
     'knowledge.ai_observability_integration_test',
+    'knowledge.answer_access_test',
     'knowledge.answer_planner_test',
+    'knowledge.evidence_time_test',
     'knowledge.ai_search_api_test',
     'knowledge.document_layout_test',
     'knowledge.embedding_cache_test',

@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from ai_frameworks.langgraph_agent.advanced.owner_context import resolve_owner_context, OwnerAccessDenied
 from .durable_models import AgentRun
 from .durable_execution import cancel_run, resume_run, ACTIVE
+from knowledge import answer_access
 from knowledge.research_chat import enabled as research_enabled
 from . import approvals
 from ai_frameworks.langgraph_agent.security import safe_text
@@ -20,7 +21,8 @@ def serialize(run, detail=False):
             'retry_at':run.retry_at.isoformat() if run.retry_at and run.status=='queued' else None,
             'resumable':run.mode=='research' and run.status in ('cancelled','interrupted')}
     if detail:
-        result.update(answer=run.answer,sources=run.sources,events=list(run.events.values_list('payload',flat=True)[:100]))
+        (answer,sources),=answer_access.reopen(run.owner_sub,[(run.answer,run.sources,run.mode=='research')])
+        result.update(answer=answer,sources=sources,events=list(run.events.values_list('payload',flat=True)[:100]))
         a=approvals.open_approval(run)
         result['approval']=None if a is None else dict(id=str(a.pk),tool=a.tool,arguments=a.arguments,transport=a.transport,status=a.status,expires_at=a.expires_at.isoformat())
     return result

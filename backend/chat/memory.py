@@ -2,6 +2,7 @@
 import re
 from django.db.models import Q
 from django.utils import timezone
+from knowledge import answer_access
 from knowledge.governance import suspicious
 from .models import ConversationSummary, UserMemory, MemoryPreference
 
@@ -20,10 +21,13 @@ def conversation_context(conversation, *, before_message_id=None):
         return [], ''
     messages = conversation.messages.order_by('-id')
     if before_message_id is not None:
-        return list(messages.filter(pk__lt=before_message_id)[:8])[::-1], ''
-    recent = list(messages[:8])[::-1]
+        return answer_access.messages(conversation.owner_sub, messages.filter(pk__lt=before_message_id)[:8])[::-1], ''
+    recent = answer_access.messages(conversation.owner_sub, messages[:8])[::-1]
     older_summary = ConversationSummary.objects.filter(conversation=conversation).first()
     summary = older_summary.content if older_summary else ''
+    if summary and any(s.get('availability') == 'removed' for m in answer_access.messages(
+            conversation.owner_sub, conversation.messages.filter(role='assistant').exclude(sources=[])[:200]) for s in m.sources):
+        summary = ''  # It may repeat what a removed document said.
     return recent, summary
 
 
