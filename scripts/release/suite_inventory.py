@@ -30,7 +30,7 @@ ADVANCED_AI_TESTS = [
     'enterprise_workflows.tool_requests_test',
     'chat.research_execution_test',
     'core.owner_isolation_test',
-    'core.restore_rehearsal_test',
+    'core.check_restore_test',
     'knowledge.reliability_integration_test',
     'knowledge.retrieval_security_test',
     'knowledge.test_adaptive_agent',
@@ -53,6 +53,9 @@ ADVANCED_AI_TESTS = [
     'knowledge.test_workflow_gateway',
     'knowledge.transfer_bounds_test',
 ]
+
+# Needs a real Redis, so CI starts the cache service for it.
+SHARED_COOLDOWN_TESTS = ['knowledge.route_health_redis_test']
 
 
 def load(public=False, phase15=False, phase16=False):

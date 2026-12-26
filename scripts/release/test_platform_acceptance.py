@@ -284,11 +284,12 @@ class PlatformRegressionTests(unittest.TestCase):
             self.assertTrue((common.ROOT/'backend'/(module.replace('.','/')+'.py')).is_file(),module)
         # Every knowledge test file must run in some suite, so a new one cannot be missed.
         plan=suite_inventory.load(public=True,phase16=True)
-        listed={m for group in ('unit','django') for suite in plan[group].values() for m in suite}
+        listed={m for group in ('unit','django') for suite in plan[group].values() for m in suite}|set(suite_inventory.SHARED_COOLDOWN_TESTS)
         found={'knowledge.'+p.stem for pattern in ('test_*.py','*_test.py') for p in (common.ROOT/'backend/knowledge').glob(pattern)}
         self.assertEqual(found-listed,set())
         source=(common.ROOT/'scripts/operations/ci.py').read_text(encoding='utf-8')
         self.assertIn("suite('phase16-advanced-ai',backend+['manage.py','test',*suite_inventory.ADVANCED_AI_TESTS",source)
+        self.assertIn("'manage.py','test',*suite_inventory.SHARED_COOLDOWN_TESTS",source)
 
 
 if __name__ == '__main__':

@@ -1,12 +1,10 @@
 """Source-model checks; actual Compose and PowerShell verification is separate."""
 import contextlib
-import copy
 import importlib.util
 import io
 import json
 from pathlib import Path
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -209,31 +207,12 @@ class NetworkStackTests(unittest.TestCase):
 
 
 class StagingServerTests(unittest.TestCase):
-    """compose.staging.yml is meant for a public server, so its rules are checked on the rendered result."""
+    """The rendered compose.staging.yml is checked in staging_compose_test.py, which needs Docker Compose."""
 
     @classmethod
     def setUpClass(cls):
         spec = importlib.util.spec_from_file_location('staging', ROOT / 'deploy/staging/prepare.py')
         cls.staging = importlib.util.module_from_spec(spec); spec.loader.exec_module(cls.staging)
-
-    @unittest.skipUnless(shutil.which('docker'), 'Docker Compose is not installed')
-    def test_rendered_configuration_follows_the_rules_and_breaks_are_found(self):
-        with tempfile.TemporaryDirectory() as folder:
-            env = Path(folder, 'env'); env.write_text('RAG_HOST=staging.example.com\nCOMPOSE_PROFILES=bundled-ollama\n')
-            files = ('--env-file', str(env), *self.staging.FILES[2:])
-            with unittest.mock.patch.object(self.staging, 'FILES', files):
-                config = self.staging.rendered()
-        self.assertEqual(self.staging.problems(config), [])
-        self.assertEqual(set(config['services']), {'gateway', 'db', 'keycloak', 'migrate', 'backend', 'celery-worker', 'redis-cache', 'redis-broker', 'ollama'})
-        for name, change, words in (
-                ('db', dict(ports=[{'published': '5432'}]), 'publishes'), ('backend', dict(privileged=True), 'access to the host'),
-                ('celery-worker', dict(volumes=['/var/run/docker.sock']), 'control Docker'), ('backend', dict(cap_drop=None), 'privileges'),
-                ('ollama', dict(mem_limit=None), 'limits'), ('redis-cache', dict(user=''), 'root'), ('backend', dict(healthcheck={}), 'health check'),
-                ('backend', dict(environment={'POSTGRES_PASSWORD': 'x'}), 'POSTGRES_PASSWORD'), ('db', dict(networks={'edge': None}), 'internet'),
-                ('db', dict(networks={'web': None}), 'stored data'), ('ollama', dict(mem_limit=8 * 1024 ** 3), 'add up')):
-            changed = copy.deepcopy(config)
-            changed['services'][name].update(change)
-            self.assertIn(words, ' '.join(self.staging.problems(changed)), change)
 
     def test_setup_writes_private_settings_once_and_refuses_bad_names(self):
         with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.multiple(

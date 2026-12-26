@@ -1,4 +1,4 @@
-"""Ledger and cooldown behaviour under failure. Redis cases need RAG_TEST_REDIS_PORT and skip without it."""
+"""Ledger and cooldown behaviour under failure. Redis cases are in route_health_redis_test."""
 import json
 import os
 import threading
@@ -18,11 +18,10 @@ from . import route_health
 from .model_router import (BudgetExceeded, Cancelled, DuplicateRequest, ModelRouter, ProviderRejected, Route,
                            expire, ollama_provider, reconcile)
 from .models import ModelReservation, ModelUsage
-from .route_health import LocalHealth, SharedHealth, route_key
+from .route_health import LocalHealth, route_key
 
 LOCAL = Route("small", "small", 1)
 PAID = Route("paid", "paid", 1, Decimal("1"), Decimal("2"), "cloud")
-REDIS_PORT = os.getenv("RAG_TEST_REDIS_PORT")
 
 
 def router(*replies, routes=(LOCAL,), **settings):
@@ -265,43 +264,3 @@ class LocalCooldownTests(CooldownRules, unittest.TestCase):
 
     def make(self):
         return self.shared
-
-
-@unittest.skipUnless(REDIS_PORT, "needs a disposable Redis (RAG_TEST_REDIS_PORT)")
-class RedisCooldownTests(CooldownRules, unittest.TestCase):
-    def client(self, port=None):
-        import redis
-        from redis.backoff import NoBackoff
-        from redis.retry import Retry
-        return redis.Redis(port=int(port or REDIS_PORT), socket_connect_timeout=.2, socket_timeout=.5,
-                           retry=Retry(NoBackoff(), 0))
-
-    def make(self, port=None):
-        return SharedHealth(self.client(port))
-
-    def test_only_one_of_many_workers_probes(self):
-        key, results = route_key("r", uuid4().hex, "local"), []
-        self.make().report(key, "failed", "x", .1)
-        sleep(.15)
-        workers = [threading.Thread(target=lambda n=n: results.append(self.make().acquire(key, str(n)))) for n in range(12)]
-        [w.start() for w in workers]
-        [w.join() for w in workers]
-        self.assertEqual((results.count("probe"), results.count(None)), (1, 11))
-
-    def test_state_expires_and_keys_hold_no_names(self):
-        key = route_key("small", "secret-model-name", "cloud", "team-label")
-        self.make().report(key, "failed", "x")
-        self.assertTrue(0 < self.client().pttl(key) <= route_health.KEEP * 1000)
-        self.assertNotIn("secret", key)
-        self.assertNotIn("team", key)
-        self.client().delete(key)
-
-    def test_outage_falls_back_then_recovers(self):
-        health, key = self.make(9), route_key("r", uuid4().hex, "local")
-        with self.assertLogs("knowledge.route_health", "WARNING"):
-            self.assertEqual(health.acquire(key, "p"), "open")
-        health.report(key, "failed", "x")
-        health.report(key, "failed", "x")
-        self.assertIsNone(health.acquire(key, "p"))   # Still protected inside this process.
-        health.client, health.offline_until = self.client(), 0
-        self.assertEqual(health.acquire(key, "p"), "open")  # Shared state is used again.

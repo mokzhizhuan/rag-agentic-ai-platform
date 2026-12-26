@@ -132,7 +132,7 @@ docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.sta
 
 It changes nothing. It reports missing migrations, records linked to another person's records, missing files, broken audit history and unfinished work, without names or text. Then sign in as two different people and confirm each sees only their own documents.
 
-The rehearsal of this with synthetic people, real `pg_dump` and `pg_restore` is a test: `python manage.py test core.restore_rehearsal_test`.
+The rehearsal of this with synthetic people, real `pg_dump` and `pg_restore` is `python manage.py test core.restore_rehearsal_test`, run where the PostgreSQL client tools are installed. CI runs only its damage check, because the application image does not contain those tools.
 
 **Old Cedar backups are untrusted.** Take only database rows and document files from them, into a disposable installation first. Never restore scripts, programs, SSH keys, passwords, queues or whole disks. The operator does any real recovery; no command in this repository starts one.
 
