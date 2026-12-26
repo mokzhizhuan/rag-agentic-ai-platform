@@ -25,7 +25,7 @@ Frontend, from `frontend/`: `npx tsc -b`, `npm run i18n:check`, `npm run build`.
 
 ## Rules for the question sets
 
-Do not tune on `holdout2`, `holdout3` or `holdout4`. All have been measured. Seal a new set before the next change that should be compared.
+Do not tune on `holdout2` to `holdout5`. All have been measured. Seal a new set before the next change that should be compared.
 
 ## Not available here
 

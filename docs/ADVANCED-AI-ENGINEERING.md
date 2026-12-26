@@ -27,6 +27,7 @@ API: `POST /api/knowledge/ai-search/` with `question`, `ids` (1–20) and `mode`
 | `RAG_RESEARCH_READER` | `1` | Answer from a matching source statement before asking a model. `0` always asks the model |
 | `RAG_EVIDENCE_JUDGE` | `1` | Let the calibrated local model judge which linked statements answer. `0` leaves only the rules |
 | `RAG_RESEARCH_REWORDED` | `0` | `1` adds support for questions in other words than the document. It answers far more of them, but on sealed questions it refused too little ([decision](operations/RELEASE-DECISION.md)) |
+| `RAG_RESEARCH_ROUTING` | `0` | `1` checks each question only as much as it needs, with a second embedding model and a smaller judge. Needs two more local models; see [below](#the-evidence-route-an-experiment) |
 | `RAG_REUSE_JUDGEMENTS` | `1` | Keep the model's yes/no replies for 15 minutes, per person and exact passage text. Numbers only, no text |
 | `RAG_SHORT_CALL_TURNS` | `1` | Embeddings and yes/no questions take turns within one process. With `RAG_AI_RESOURCES=1` a queue across processes does this |
 | `RAG_RESEARCH_EXPANSION`, `_EVIDENCE`, `_CHARACTERS`, `_SECONDS` | `3`, `8`, `12000`, `90` | Extra searches, passages, text and time per research answer |
@@ -52,6 +53,10 @@ Run inside the backend container, for example `docker compose exec backend pytho
 | `ai_governance verify --owner X [--anchor CODE]` | Check the audit chain. Keep the printed code outside the server; passing it later also reveals removed newest events |
 | `measure_reliability` | Compare every search method, and answers on request. See [Measured reliability](MEASURED-RELIABILITY.md) |
 | `calibrate_entailment` | Decide from labelled pairs whether a model may confirm paraphrases |
+| `compare_judges --judges rules llama3.2 qwen2.5:1.5b --trace` | Compare installed judges on the same candidates, and count which step fails first. Downloads nothing; a missing model is reported as pending |
+| `calibrate_routing` | Refit the evidence route on opened sets and show what its second look changes |
+| `review_cases --questions SET --package FOLDER` | Write sheets on which people check test questions; `--count` counts only rows a person signed |
+| `score_answers shipped=a.json candidate=b.json` | Score answers saved with `measure_reliability --predict` together, against gates fixed before the run |
 | `calibrate_judge` | Measure and refit the evidence judge for the current models |
 | `access` | Check roles before relying on them, or end one person's access. See [Roles and access](operations/ACCESS-ROLES.md) |
 | `check_restore` | Read-only check of owners, files, audit history and unfinished work after a restore |
@@ -75,6 +80,43 @@ Explanations ("how do I…", "summarise…") are the only text a model writes. I
 **The score belongs to two models**, `granite-embedding:278m` and `llama3.2`. With other models, or with `RAG_MODEL_ROUTES`, only the rules answer. `python manage.py calibrate_judge --save new.json` measures another pair in about 10 minutes, on questions that are not sealed. It needs Ollama 0.12.11 or newer.
 
 **Saved answers** are checked again when they are opened. If a cited document was deleted or now belongs to someone else, a research answer is hidden, because it quotes that document. Other answers stay, without the excerpts. The stored rows do not change.
+
+## The evidence route, an experiment
+
+Off by default, and [on hold](operations/RELEASE-DECISION.md). **It needs 6 GB for models alone, so do not use it on an 8 GB server.** `RAG_RESEARCH_ROUTING=1` replaces step 4 above, inside Research only:
+
+| Route | When | Cost |
+|---|---|---|
+| Rules | Every word of the question is accounted for | No model |
+| `direct` | One chain is well ahead, fits the asked kind of value, and the judge is at least 90% sure | One short call |
+| `clear`, `compared` | `bge-m3` puts up to five chains in order; the judge looks at three at most and stops at a clear one | One embedding call, up to three short calls |
+| `second_look` | Likely, but not certain | One more short call, in another wording |
+| `none_close`, `refused` | Nothing is good enough | The answer is a refusal |
+| `unchecked` | A model did not answer | Said as such. It is never shown or counted as "not in your documents" |
+
+The judge is `qwen2.5:1.5b`. It never writes text, and no model can overrule these checks: a missing asked value ("the store is run by Hannah Cole" is no phone number), another thing of the same kind, or a fact about a name that nothing links to the question. The log line `ai.route` holds the route, the number of calls and the model name, never text.
+
+To try it, install the two models, allow four loaded models and switch it on. Windows PowerShell, with Ollama on the computer:
+
+```powershell
+ollama pull qwen2.5:1.5b; ollama pull bge-m3
+```
+
+```powershell
+[Environment]::SetEnvironmentVariable('OLLAMA_MAX_LOADED_MODELS','4','User')
+```
+
+Restart Ollama, add `RAG_RESEARCH_ROUTING=1` to `.env.network` and start the workspace again. On an Ubuntu server with at least 12 GB, raise the memory limit of `ollama` in `compose.staging.yml` to 6 GB, add both settings to `.env.staging`, start the stack again, then:
+
+```bash
+docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec ollama ollama pull qwen2.5:1.5b
+```
+
+```bash
+docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec ollama ollama pull bge-m3
+```
+
+Remove the setting, or set it to `0`, to go back at once. Nothing is stored that depends on it.
 
 ## Background research
 

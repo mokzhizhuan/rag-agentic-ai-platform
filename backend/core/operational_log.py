@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 _context = ContextVar('operational_id', default=None)
 logger = logging.getLogger('rag.operations')
-EVENTS = {'ai.run', 'ai.model', 'http.completed', 'http.stream.closed', 'ai.failure', 'worker.tick', 'tool.completed'}
+EVENTS = {'ai.run', 'ai.route', 'ai.model', 'http.completed', 'http.stream.closed', 'ai.failure', 'worker.tick', 'tool.completed'}
 FAILURES = {'admission', 'connect_timeout', 'uncertain_timeout', 'connection', 'upstream_unavailable', 'upstream_rejected', 'other'}
 
 
@@ -24,7 +24,7 @@ def emit(event, **fields):
         return
     data = {'timestamp': datetime.now(timezone.utc).isoformat(), 'event': event,
             'correlation_id': _context.get()}
-    for key in ('status', 'duration_ms', 'queue_ms', 'tokens', 'cost_micros'):
+    for key in ('status', 'duration_ms', 'queue_ms', 'tokens', 'cost_micros', 'count'):
         value = fields.get(key)
         if type(value) in (int, float) and 0 <= value < 10**10:
             data[key] = value
@@ -32,12 +32,15 @@ def emit(event, **fields):
                          ('failure', FAILURES), ('provider', {'ollama'}),
                          ('tool', {'library_overview','create_draft'}),
                          ('worker', {'generation','agent','workflow','evaluation','source_sync'}),
-                         ('reason', {'subject_missing','attribute_missing','broken_link','ambiguous','uncertain','not_current','plan','retrieve','grade','read','compare','generate','verify'}),
+                         ('reason', {'subject_missing','attribute_missing','broken_link','ambiguous','uncertain','not_current','unchecked','direct','clear','compared','second_look','none_close','refused','plan','retrieve','grade','read','compare','generate','verify'}),
                          ('result', {'answered','conflict','excerpt','abstained','no_evidence','evidence','withdrawn','cancelled','timeout','error','settled','released','uncertain'}),
                          ('outcome', {'success','busy','error','closed','exhausted'})]:
         value = fields.get(key)
         if isinstance(value, str) and value in allowed:
             data[key] = value
+    model = fields.get('model')
+    if isinstance(model, str) and re.fullmatch(r'[A-Za-z0-9_/:.-]{1,80}', model):
+        data['model'] = model
     route = fields.get('route')
     if isinstance(route, str) and re.fullmatch(r'[A-Za-z0-9_/<>:.-]{1,160}', route):
         data['route'] = route

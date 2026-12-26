@@ -76,6 +76,10 @@ def problems(config):
             bad(f"can reach the internet through {outside}")
     if {"db", "redis-cache", "redis-broker"} & {n for n, s in services.items() if set(s.get("networks", {})) & set(services["gateway"]["networks"])}:
         found.append("gateway: shares a network with stored data")
+    routing = any((s.get("environment") or {}).get("RAG_RESEARCH_ROUTING") == "1" for s in services.values())
+    if routing and int(services.get("ollama", {}).get("mem_limit") or 0) < 6 * 1024 ** 3:
+        # Measured: the four models need 5.9 GB. With less, the system stops them and Standard answers fail.
+        found.append("ollama: RAG_RESEARCH_ROUTING=1 needs a memory limit of at least 6 GB")
     total = sum(int(s.get("mem_limit") or 0) for n, s in services.items() if n != "migrate")
     if total > MEMORY:
         found.append(f"memory limits add up to {total // 1024 ** 2} MB")

@@ -1559,5 +1559,7 @@
   "This document is no longer available to you": "This document is no longer available to you",
   "This document changed after the answer was written": "This document changed after the answer was written",
   "Third sealed set, measured once": "Third sealed set, measured once",
-  "Fifth development set": "Fifth development set"
+  "Fifth development set": "Fifth development set",
+  "Fourth sealed set, measured once": "Fourth sealed set, measured once",
+  "The local model did not answer": "The local model did not answer"
 }

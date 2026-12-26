@@ -1,0 +1,41 @@
+# lang | kind | question | text | whether the text answers it. Written for comparing evidence judges, opened from the start.
+en | match | Until when can I hand in the form? | Applications are accepted up to 14 March. | yes
+en | match | Who fixes the lift when it is stuck? | Lift repairs are carried out by Donal Pryce. | yes
+en | near_miss | Who fixes the lift when it is stuck? | The heating is repaired by Donal Pryce. | no
+en | near_miss | What does the evening course cost? | The morning course costs GBP 60. | no
+en | near_miss | Who founded the Lantern Theatre? | The Lantern Theatre is managed by Iris Calder. | no
+en | negation | May I bring food into the reading room? | Food is not allowed in the reading room. | yes
+en | negation | Which rooms are open on Sunday? | The map room is not open on Sunday. | no
+en | date | When does the new timetable start? | The new timetable was published on 3 May. | no
+en | date | When does the new timetable start? | The new timetable applies from 1 June. | yes
+en | unit | How long does the crossing take? | The crossing is 14 kilometres long. | no
+zh | match | 表格最晚什么时候交？ | 申请材料截止到3月14日。 | yes
+zh | match | 电梯卡住了找谁修？ | 电梯维修由杜启明负责。 | yes
+zh | near_miss | 电梯卡住了找谁修？ | 暖气维修由杜启明负责。 | no
+zh | near_miss | 晚间课程多少钱？ | 上午的课程收费60元。 | no
+zh | near_miss | 灯笼剧院是谁创办的？ | 灯笼剧院的经理是贺晚晴。 | no
+zh | negation | 阅览室里可以吃东西吗？ | 阅览室内禁止饮食。 | yes
+zh | negation | 星期天哪些房间开放？ | 地图室星期天不开放。 | no
+zh | date | 新时刻表从哪天开始用？ | 新时刻表于5月3日公布。 | no
+zh | date | 新时刻表从哪天开始用？ | 新时刻表自6月1日起实行。 | yes
+zh | unit | 渡船要开多久？ | 航程全长14公里。 | no
+ja | match | 書類はいつまでに出せばいいですか？ | 申請は3月14日まで受け付けます。 | yes
+ja | match | エレベーターが止まったら誰が直しますか？ | エレベーターの修理は相原が担当します。 | yes
+ja | near_miss | エレベーターが止まったら誰が直しますか？ | 暖房の修理は相原が担当します。 | no
+ja | near_miss | 夜の講座はいくらですか？ | 朝の講座は6000円です。 | no
+ja | near_miss | 提灯劇場は誰が創設しましたか？ | 提灯劇場の支配人は水城涼です。 | no
+ja | negation | 閲覧室で食べてもいいですか？ | 閲覧室での飲食はできません。 | yes
+ja | negation | 日曜日に開いている部屋はどこですか？ | 地図室は日曜日には開いていません。 | no
+ja | date | 新しい時刻表はいつから使われますか？ | 新しい時刻表は5月3日に発表されました。 | no
+ja | date | 新しい時刻表はいつから使われますか？ | 新しい時刻表は6月1日から適用されます。 | yes
+ja | unit | 渡し船はどのくらい時間がかかりますか？ | 航路の長さは14キロです。 | no
+ko | match | 서류는 언제까지 내면 되나요? | 신청은 3월 14일까지 받습니다. | yes
+ko | match | 승강기가 멈추면 누가 고치나요? | 승강기 수리는 문태호 씨가 맡습니다. | yes
+ko | near_miss | 승강기가 멈추면 누가 고치나요? | 난방 수리는 문태호 씨가 맡습니다. | no
+ko | near_miss | 저녁 강좌는 얼마인가요? | 오전 강좌는 60000원입니다. | no
+ko | near_miss | 등불극장은 누가 세웠나요? | 등불극장의 관리자는 서이경입니다. | no
+ko | negation | 열람실에서 음식을 먹어도 되나요? | 열람실에서는 음식을 먹을 수 없습니다. | yes
+ko | negation | 일요일에 여는 방은 어디인가요? | 지도실은 일요일에 열지 않습니다. | no
+ko | date | 새 시간표는 언제부터 쓰나요? | 새 시간표는 5월 3일에 발표되었습니다. | no
+ko | date | 새 시간표는 언제부터 쓰나요? | 새 시간표는 6월 1일부터 적용됩니다. | yes
+ko | unit | 배를 타면 얼마나 걸리나요? | 뱃길은 14킬로미터입니다. | no

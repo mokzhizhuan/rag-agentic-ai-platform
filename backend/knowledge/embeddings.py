@@ -52,10 +52,11 @@ def config():
         return provider, os.getenv('OPENAI_EMBED_MODEL', 'text-embedding-3-small')
     raise ValidationError({'embedding': 'Invalid EMBEDDING_PROVIDER'})
 
-def embed(texts):
+def embed(texts, local_model=None):
+    """``local_model`` replaces the configured one, for comparing texts that are not stored."""
     if not texts:
         return []
-    provider, model = config()
+    provider, model = ('ollama', local_model) if local_model else config()
     try:
         if provider == 'ollama':
             base = os.getenv('OLLAMA_BASE_URL','http://host.docker.internal:11434').rstrip('/')

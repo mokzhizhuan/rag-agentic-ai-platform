@@ -26,13 +26,13 @@ In **AI Assistant**, choose **Standard RAG** as the mode, **Ollama** as the prov
 
 | Time | Do this | What the reviewer should see |
 |---|---|---|
-| 0:00 | Ask `Where do I get rid of an old pump?` | A question in other words than the document: "Used pumps can be handed in at the yard gate, free of charge." with its source. This needs `RAG_RESEARCH_REWORDED=1`, which is off by default. Without it, a refusal appears |
+| 0:00 | Ask `Where do I get rid of an old pump?` | A question in other words than the document: "Used pumps can be handed in at the yard gate, free of charge." with its source. This needs `RAG_RESEARCH_ROUTING=1`, two more models and 6 GB for them ([how](ADVANCED-AI-ENGINEERING.md#the-evidence-route-an-experiment)). Without it, a refusal appears |
 | 0:25 | Ask in Japanese: `HP-200のメーカーは何時間以内に修理依頼に対応しますか？` ("Within how many hours does the maker of the HP-200 answer repair requests?") | Two sentences from two English files: Tanaka Industrial makes the pump, and Tanaka Industrial answers within 6 hours. Open **Sources**: **Found through** names the link |
 | 1:00 | Ask `When does the service counter close?` | No choice is made between two equal documents: 17:30 and 18:00 are both shown, each with its source, under "Your documents disagree" |
 | 1:25 | Ask `How many people work for the maker of the HP-200?` | A refusal: "One step is documented, but the document that completes it is missing." Nothing is guessed |
 | 1:45 | Sign in as `bob` in a private window and ask `When does the service counter close?` | Nothing is found: Alice's documents do not exist for Bob. The server answers the same for her document's address, which `core.owner_isolation_test` checks for every route |
 | 2:10 | As `alice`, delete `returns.txt`, then open the first conversation again | The answer is hidden, because the document it quotes is gone |
-| 2:35 | Open **Benchmarks**, then **Measured reliability** | Results by language and kind of question, wrong answers, time per step, several people at once, and which question sets were used while building |
+| 2:35 | Show the table [Speed and memory](MEASURED-RELIABILITY.md#speed-and-memory) | Four people at once: slowest 5% from 11.4 to 8.0 seconds, measured on development questions, and why it does not fit an 8 GB server |
 
 ### If there is more time
 
@@ -53,8 +53,8 @@ On Windows, use `--env-file .env.network -f compose.self-hosted.yml` instead.
 ## Say these limits before being asked
 
 - The questions are synthetic and written by the same AI agent as the code. No person has reviewed the answers.
-- On 160 sealed questions, Research answered 74% correctly and the goal was 80%. It handles reworded questions much better than before (27 of 48 instead of 2) when `RAG_RESEARCH_REWORDED=1`, but three times it answered with a neighbouring fact instead of refusing. That is why it is off by default. Details: [Measured reliability](MEASURED-RELIABILITY.md).
-- One local model judges the evidence for everyone, so four people at once can wait about 11 seconds.
+- On 160 sealed questions the experimental route answered 79% correctly, the shipped version 51%, and the goal was 80%. It is off by default because it missed that goal, the one for reworded questions and the one for refusals. Details: [Measured reliability](MEASURED-RELIABILITY.md).
+- One local model judges the evidence for everyone, so four people at once can wait about 11 seconds, or 8 with the experimental route.
 - Research answers facts by quoting. It does not summarise well with a small local model.
 - Charts and photos are not interpreted, only text and ruled tables.
 

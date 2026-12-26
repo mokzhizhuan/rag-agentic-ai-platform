@@ -1,5 +1,6 @@
+import json
 import unittest
-from .query_processing import plan_queries
+from .query_processing import plan_queries, same_conditions
 
 
 class QueryProcessingTests(unittest.TestCase):
@@ -45,3 +46,25 @@ class QueryProcessingTests(unittest.TestCase):
         for q, options in [(None, {}), ('x', {}), ('x'*1001, {}), ('valid', {'max_queries': True}), ('valid', {'max_queries': 6}), ('valid', {'rewrite': 1}), ('valid', {'assistant': 5})]:
             with self.assertRaises(ValueError):
                 plan_queries(q, **options)
+
+
+class SameConditionTests(unittest.TestCase):
+    def test_a_plausible_wording_that_changes_a_condition_is_rejected(self):
+        for original, variant in (("Which rooms are not open on Sunday?", "Which rooms are open on Sunday?"),
+                                  ("What does the HP-200 cost?", "What does the HP-210 cost?"),
+                                  ("What did a ticket cost in 2023?", "What does a ticket cost?"),
+                                  ("Can I cancel 3 days before arrival?", "Can I cancel 3 weeks before arrival?"),
+                                  ("Which parcels over 20 kg are accepted?", "Which parcels over 20 g are accepted?"),
+                                  ("What may visitors bring before 10 am?", "What may visitors bring after 10 am?"),
+                                  ('Where is the "Blue Heron" kept?', "Where is the boat kept?"),
+                                  ("Who trained Marta Keller?", "Who trained Paula Keller?"),
+                                  ("哪些房间星期天不开放？", "哪些房间星期天开放？"), ("5人以上的团体有优惠吗？", "5人以下的团体有优惠吗？"),
+                                  ("日曜日に開いていない部屋はどこですか？", "日曜日に開いている部屋はどこですか？"), ("20歳未満は入れますか？", "20歳以上は入れますか？"),
+                                  ("일요일에 열지 않는 방은 어디인가요?", "일요일에 여는 방은 어디인가요?"), ("3일 이전에 취소하면 되나요?", "3일 이후에 취소하면 되나요?")):
+            self.assertFalse(same_conditions(original, variant), variant)
+            self.assertNotIn(variant, plan_queries(original, assistant=lambda _: json.dumps([variant]), rewrite=False, decompose=False)["queries"])
+
+    def test_other_words_for_the_same_question_are_kept(self):
+        for original, variant in (("What does the HP-200 cost?", "What is the price of the HP-200?"), ("Who fixes the lift?", "Who repairs the elevator?"),
+                                  ("电梯坏了找谁？", "电梯由谁维修？"), ("荷物はどこに置けますか？", "荷物の置き場はどこですか？"), ("표는 어디서 사나요?", "입장권은 어디에서 파나요?")):
+            self.assertTrue(same_conditions(original, variant), variant)

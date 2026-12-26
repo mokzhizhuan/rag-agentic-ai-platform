@@ -395,12 +395,21 @@ def ollama_provider(route):
     return call
 
 
-@lru_cache(maxsize=1)
-def default_router():
-    """One instance per process keeps route health between requests."""
+def _router(routes):
     tokens = int(os.getenv("RAG_DAILY_TOKENS", "200000"))
     dollars = Decimal(os.getenv("RAG_DAILY_COST_USD", "0"))
     if tokens < 0 or not dollars.is_finite() or dollars < 0:
         raise ValueError("Invalid daily model budget")
-    return ModelRouter(load_routes(), ollama_provider, daily_tokens=tokens,
-                       daily_cost_micros=int(dollars * 1_000_000), health=default_health())
+    return ModelRouter(routes, ollama_provider, daily_tokens=tokens, daily_cost_micros=int(dollars * 1_000_000), health=default_health())
+
+
+@lru_cache(maxsize=1)
+def default_router():
+    """One instance per process keeps route health between requests."""
+    return _router(load_routes())
+
+
+@lru_cache(maxsize=2)
+def judge_router(model):
+    """A local model that only answers yes or no. It counts against the same daily budget."""
+    return _router([Route("judge", model, 1)])

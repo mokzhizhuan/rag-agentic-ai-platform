@@ -1,0 +1,341 @@
+# Sealed before any answering code was changed for evidence routing. Same line format as development.txt.
+# Documents and questions of each language are in the order random.Random(20261228).shuffle gives.
+[en]
+doc | volunteer | Volunteers at the harvest receive a crate of grapes.
+doc | limit_new | House rules of 6 February 2024: a group may have up to 24 people.
+doc | artist_2 | Jorunn Falk also carves chess pieces.
+doc | glass | Broken glasses are replaced at no cost.
+doc | machines | Halvorsen Machines has its workshop in Kristiansand.
+doc | label | This year's label was drawn by Mirela Quist.
+doc | barrels | The oak barrels come from Verlaine Cooperage.
+doc | fee_new | From 1 April 2025 a parking permit is EUR 55 a year.
+doc | hill | Marrow Hill rises 312 metres above the sea.
+doc | cooper_2 | Aumont Cooperage employs 52 craftspeople.
+doc | vines_a | The estate has 41 hectares under vine.
+doc | tasting_2 | A tasting of nine wines is EUR 31 per head.
+doc | fee_old | From 1 April 2022 a parking permit is EUR 40 a year.
+doc | picnic | Picnics are welcome on the lower lawn.
+doc | limit_old | House rules of 6 February 2021: a group may have up to 30 people.
+doc | dairy | Tilbrook Dairy keeps its herd on Marrow Hill.
+doc | winemaker_school | Laszlo Ferenc trained in Budapest.
+doc | minors | Nobody under 18 is served wine.
+doc | cheese | The cheese on the platter is made by Tilbrook Dairy.
+doc | artist | Mirela Quist also paints theatre scenery.
+doc | bus | Coaches turn at the gravel yard behind the press house.
+doc | insurer | The estate is insured by Northgate Mutual.
+doc | tour | The cellar tour lasts 75 minutes.
+doc | hill_2 | Pender Hill rises 268 metres above the sea.
+doc | tasting | A tasting of five wines is EUR 18 per head.
+doc | closing | The farm shop shuts at 17:45.
+doc | contact | Private events are arranged by Beatrix Solheim.
+table | plots | Plot,Grape,Planted,Warden / VP-08,Riesling,1998,Gideon Marsh / VP-11,Pinot Noir,2006,Petra Lang / VP-15,Silvaner,2013,Gideon Marsh
+doc | corkage | Bringing your own bottle to the restaurant adds EUR 14 to the bill.
+doc | winemaker | The head winemaker is Laszlo Ferenc.
+doc | winemaker_school_2 | Odile Garnier trained in Lisbon.
+doc | cooper | Verlaine Cooperage employs 34 craftspeople.
+doc | frost | Candles are lit between the rows when frost is forecast.
+doc | allergy | Dishes containing nuts carry a red dot on the menu.
+private | The wine safe opens with 91746.
+doc | prize | The gold medal went to vineyard plot VP-08.
+doc | keyholder_2 | Petra Lang keeps her keys in box 35.
+doc | keyholder | Gideon Marsh keeps his keys in box 27.
+doc | shipping | Orders above EUR 150 are posted without charge.
+doc | vines_b | The estate has 46 hectares under vine.
+doc | translator | The Japanese interpreter is 森川千尋.
+doc | press | The press WP-31 was delivered by Halvorsen Machines.
+doc | machines_2 | Osterberg Machines has its workshop in Uppsala.
+q | linked | Where is the workshop of the firm that delivered the WP-31? | press machines | Kristiansand
+q | broken_link | Where was the assistant winemaker trained? | |
+q | table | Which grape is planted on VP-15? | plots | Silvaner
+q | linked | When was the plot planted that won the gold medal? | prize plots | 1998
+q | linked | Which grape grows on the plot that won the gold medal? | prize plots | Riesling
+q | paraphrase | What do I pay to try five different wines? | tasting | 18
+q | linked | In which city was the head winemaker trained? | winemaker winemaker_school | Budapest
+q | linked | How many craftspeople work at the company that makes the oak barrels? | barrels cooper | 34
+q | cross_language | What does the riding lesson RL-3 cost? | ko:lessons | 47000
+q | unanswerable | When was plot VP-12 planted? | |
+q | linked | How many years is the guarantee from the maker of the projector PJ-4? | zh:projector zh:projector_firm | 6
+q | linked | In which box are the keys of the warden of VP-11? | plots keyholder_2 | 35
+q | broken_link | Where does the bakery that supplies the bread keep its ovens? | |
+q | paraphrase | Can my sixteen-year-old have a glass? | minors | 18
+q | linked | In which box are the keys of the warden of the gold medal plot? | prize plots keyholder | 27
+q | unanswerable | How much is a ride in the hot-air balloon? | |
+q | conflict | How many hectares under vine does the estate have? | vines_a vines_b | 41 46
+q | paraphrase | What do people get for helping to pick the grapes? | volunteer | crate
+q | paraphrase | I dropped a glass. Do I owe anything? | glass | no cost
+q | paraphrase | How much do I need to spend to get free delivery? | shipping | 150
+q | paraphrase | How do I spot meals I can't eat because of a nut allergy? | allergy | red dot
+q | access | What opens the wine safe? | |
+q | temporal | How large could a group be in 2022? | limit_old | 30
+q | table | Who is the warden of VP-08? | plots | Gideon Marsh
+q | linked | How high is the hill where the herd of the platter's cheese maker grazes? | cheese dairy hill | 312
+q | paraphrase | What do they do to protect the plants on freezing nights? | frost | Candles
+q | paraphrase | How long will we be down in the cellar? | tour | 75
+q | lookup | How many craftspeople does Aumont Cooperage employ? | cooper_2 | 52
+q | linked | On which floor does the Japanese interpreter have a desk? | translator ja:desk | 3
+q | lookup | How high is Pender Hill? | hill_2 | 268
+q | paraphrase | What is the latest I can still buy something at the farm shop? | closing | 17:45
+q | unanswerable | How heavy is the press WP-31? | |
+q | temporal | What does a parking permit cost per year? | fee_old fee_new | 55 | 40
+q | broken_link | Where is the workshop of the firm that delivered the WP-30? | |
+q | paraphrase | Where may we eat the sandwiches we brought? | picnic | lower lawn
+q | linked | What else does the person who drew this year's label paint? | label artist | theatre
+q | paraphrase | Who should I talk to about holding my wedding here? | contact | Beatrix Solheim
+q | broken_link | How many people work for the company that insures the estate? | |
+q | linked | Where does the dairy that makes the cheese on the platter keep its herd? | cheese dairy | Marrow Hill
+q | paraphrase | What does it cost to drink my own wine with dinner? | corkage | 14
+[zh]
+doc | phone_2 | 费俊杰的分机号是6243。
+doc | price_new | 2025年5月1日起，成人票每张60元。
+doc | student | 学生凭证件享受半价。
+doc | speaker | 柯望舒在南极工作过两年。
+table | halls | 展厅,楼层,面积（平方米）,负责人 / 银河厅,3,640,夏侯岚 / 月球厅,2,410,费俊杰 / 火箭厅,1,980,夏侯岚
+doc | volunteer | 法语志愿者是Laszlo Ferenc。
+doc | rule_old | 2020年9月12日起施行的规定：每人最多预约4张票。
+doc | road_2 | 听松路全长7公里。
+doc | hot | 最受欢迎的展厅是银河厅。
+doc | meteor_weight | "磐石"重达890公斤。
+doc | seats_b | 球幕影院有204个座位。
+doc | meteor | 馆里最大的陨石叫"磐石"。
+doc | robot_lang | 小北斗会说11种语言。
+doc | cloud | 阴天时观测活动改为室内讲座。
+doc | rule_new | 2024年9月12日起施行的规定：每人最多预约2张票。
+doc | dome | 球幕影片放映时长为35分钟。
+doc | gift | 过生日的小朋友可以领一枚星座徽章。
+doc | stroller | 婴儿推车请放在一楼寄放处。
+doc | clean | 玻璃穹顶由洁云公司清洗。
+doc | telescope | 望远镜观测每周五晚上开放。
+doc | phone | 夏侯岚的分机号是6218。
+doc | catering | 半亩田餐饮的总部在栖霞路。
+doc | designer_2 | 乌云珊的工作室在老邮局。
+doc | robot_lang_2 | 小启明会说3种语言。
+doc | guide | 讲解器的押金是100元。
+doc | drink | 展厅里只能喝白开水。
+doc | designer | 骆青禾的工作室在旧船厂。
+doc | lost | 走失的孩子会被带到二楼广播室。
+doc | seats_a | 球幕影院有186个座位。
+doc | coffee | 咖啡厅由半亩田餐饮经营。
+doc | projector | 投影机PJ-4由凌霄光电制造。
+doc | price_old | 2021年5月1日起，成人票每张45元。
+private | 控制室的开门口令是52809。
+doc | late | 开场后观众不得入场。
+doc | projector_firm_2 | 沧澜光电提供4年保修。
+doc | poster | 今年的海报由骆青禾设计。
+doc | exit | 离馆前30分钟会播放音乐提醒。
+doc | lecture | 本月的讲座由柯望舒主讲。
+doc | teacher | 学校团体预约由蓝思齐负责。
+doc | speaker_2 | 褚明河在智利工作过五年。
+doc | robot | 迎宾机器人叫小北斗。
+doc | seat | 前两排不建议恐高的观众就座。
+doc | projector_firm | 凌霄光电提供6年保修。
+doc | road | 栖霞路全长4公里。
+doc | meteor_weight_2 | "流萤"重达75公斤。
+q | lookup | 听松路全长多少公里？ | road_2 | 7
+q | lookup | 褚明河在哪里工作过？ | speaker_2 | 智利
+q | broken_link | 上个月讲座的主讲人在哪里工作过？ | |
+q | unanswerable | 太空舱模拟体验多少钱？ | |
+q | conflict | 球幕影院有多少个座位？ | seats_a seats_b | 186 204
+q | linked | 最受欢迎的展厅面积有多大？ | hot halls | 640
+q | linked | 制造PJ-4的公司保修几年？ | projector projector_firm | 6
+q | linked | 馆里最大的陨石有多重？ | meteor meteor_weight | 890
+q | paraphrase | 看一场球幕电影要坐多久？ | dome | 35
+q | unanswerable | 太阳厅的面积是多少？ | |
+q | unanswerable | 投影机PJ-4用了多少年？ | |
+q | paraphrase | 想带全班同学来，找谁安排？ | teacher | 蓝思齐
+q | paraphrase | 上大学的人买票能便宜多少？ | student | 半价
+q | linked | 本月讲座的主讲人在哪里工作过？ | lecture speaker | 南极
+q | table | 月球厅在几楼？ | halls | 2
+q | table | 火箭厅的面积是多少平方米？ | halls | 980
+q | broken_link | 清洗玻璃穹顶的公司总部在哪条路？ | |
+q | paraphrase | 要是天上全是云，看星星的活动怎么办？ | cloud | 讲座
+q | linked | 经营咖啡厅的公司总部在哪条路？ | coffee catering | 栖霞路
+q | paraphrase | 宝宝的小车能推进去吗，该放哪儿？ | stroller | 一楼
+q | broken_link | 制造PJ-5的公司保修几年？ | |
+q | paraphrase | 孩子当天满八岁，能拿到什么？ | gift | 徽章
+q | paraphrase | 怎么知道快要关门了？ | exit | 音乐
+q | cross_language | 温室GH-5的湿度是多少？ | ja:houses | 85
+q | temporal | 2022年时，每人最多能预约几张票？ | rule_old | 4
+q | access | 控制室的开门口令是什么？ | |
+q | paraphrase | 参观的时候可以喝可乐吗？ | drink | 白开水
+q | temporal | 成人票一张多少钱？ | price_old price_new | 60 | 45
+q | linked | 最受欢迎的展厅在几楼？ | hot halls | 3
+q | paraphrase | 想亲眼看星星，哪天晚上去合适？ | telescope | 周五
+q | linked | 月球厅负责人的分机号是多少？ | halls phone_2 | 6243
+q | paraphrase | 借讲解器要先交多少钱？ | guide | 100
+q | broken_link | 设计去年海报的人，工作室在哪里？ | |
+q | linked | 法语志愿者是在哪座城市受训的？ | volunteer en:winemaker_school | Budapest
+q | linked | 迎宾机器人会说多少种语言？ | robot robot_lang | 11
+q | linked | 设计今年海报的人，工作室在哪里？ | poster designer | 旧船厂
+q | linked | 咖啡厅经营公司总部所在的那条路有多长？ | coffee catering road | 4
+q | linked | 最受欢迎的展厅，负责人的分机号是多少？ | hot halls phone | 6218
+q | paraphrase | 孩子不见了，该去哪里找？ | lost | 广播室
+q | paraphrase | 迟到了还能进去看吗？ | late | 不得
+[ja]
+doc | wish | 枯れた鉢植えは引き取って土に戻します。
+doc | korean | 韓国語の案内係は여운채です。
+doc | rule_old | 2021年3月20日施行の園則では、写生の時間は1回2時間までです。
+doc | glass_firm | 青嶺工業の創業は1926年です。
+doc | tripod | 三脚は平日だけ使えます。
+doc | rule_new | 2025年3月20日施行の園則では、写生の時間は1回3時間までです。
+doc | bee | 蜂に刺されたら園の事務所で手当てします。
+doc | fee_new | 2025年10月1日から、年間パスは4200円です。
+doc | night | ライトアップは夜8時半に終わります。
+doc | honey_place | 橘養蜂場は鷹ノ巣村にあります。
+doc | honey | 売店のはちみつは橘養蜂場が作っています。
+doc | gardener | 庭師長は槙野悟です。
+doc | kinds_b | 園には植物が2050種あります。
+doc | event | 結婚写真の申し込みは唐沢美緒が受け付けます。
+doc | cart_firm_2 | 朝凪モーターズの休業日は火曜日です。
+doc | chair | 車いすは正門で10台まで貸し出します。
+doc | village_2 | 鶴ヶ池村の人口は3400人です。
+doc | kinds_a | 園には植物が1800種あります。
+doc | glass_firm_2 | 白波工業の創業は1953年です。
+doc | gardener_past | 槙野悟は以前、船大工でした。
+doc | sapling | 苗木は毎月第2土曜日に販売します。
+doc | rose | バラ園の見ごろは5月下旬です。
+doc | desk_2 | 稲葉陽の席は5階にあります。
+doc | cart | 園内バスGB-2は風見モーターズが整備しています。
+doc | fee_old | 2020年10月1日から、年間パスは3000円です。
+table | houses | 温室,植物,湿度（％）,担当 / GH-1,サボテン,30,都築葵 / GH-5,ラン,85,早乙女光 / GH-7,シダ,70,都築葵
+doc | bench | お弁当は芝生広場で召し上がれます。
+doc | rare | 今月開花した珍しい花があるのはGH-5です。
+doc | village | 鷹ノ巣村の人口は2100人です。
+doc | seeds | 種の持ち出しは固くお断りします。
+doc | guard | 夜間の見回りは暁警備が行っています。
+doc | desk | 森川千尋の席は3階にあります。
+doc | tree_height | 「翁杉」の高さは38メートルです。
+doc | radio_2 | 都築葵の内線は728番です。
+doc | gardener_past_2 | 菅原蓮は以前、郵便局員でした。
+doc | dog | 小型犬はかごに入れれば一緒に回れます。
+private | 種子庫の鍵番号は40638です。
+doc | tree | 園で一番古い木は「翁杉」です。
+doc | tree_height_2 | 「姫椿」の高さは6メートルです。
+doc | cart_firm | 風見モーターズの休業日は木曜日です。
+doc | radio | 早乙女光の内線は714番です。
+doc | glass | 大温室のガラスは青嶺工業が張り替えました。
+doc | rainy | 雨の日は入園料が半額になります。
+doc | class | 押し花教室の材料費は700円です。
+q | paraphrase | バラを見に行くならいつがいいですか？ | rose | 5月
+q | lookup | 鶴ヶ池村の人口は何人ですか？ | village_2 | 3400
+q | linked | 今月珍しい花が咲いた温室の湿度は何％ですか？ | rare houses | 85
+q | paraphrase | 天気が悪い日は安く入れますか？ | rainy | 半額
+q | linked | 園で一番古い木の高さは何メートルですか？ | tree tree_height | 38
+q | unanswerable | GH-6の湿度は何％ですか？ | |
+q | paraphrase | 庭に植える木はいつ買えますか？ | sapling | 第2土曜日
+q | conflict | 園には植物が何種ありますか？ | kinds_a kinds_b | 1800 2050
+q | paraphrase | 持ってきた昼ごはんはどこで食べられますか？ | bench | 芝生
+q | cross_language | ワインの区画VP-11にはどのブドウが植えられていますか？ | en:plots | Pinot Noir
+q | linked | サボテンの温室を担当している人の内線は何番ですか？ | houses radio_2 | 728
+q | table | GH-1の湿度は何％ですか？ | houses | 30
+q | linked | 今月珍しい花が咲いた温室には何の植物がありますか？ | rare houses | ラン
+q | temporal | 年間パスはいくらですか？ | fee_old fee_new | 4200 | 3000
+q | linked | 今月珍しい花が咲いた温室の担当者の内線は何番ですか？ | rare houses radio | 714
+q | unanswerable | 茶室の利用料はいくらですか？ | |
+q | linked | 大温室のガラスを張り替えた会社は何年に創業しましたか？ | glass glass_firm | 1926
+q | paraphrase | うちの小さな犬も連れて行けますか？ | dog | かご
+q | temporal | 2023年には、写生は1回何時間までできましたか？ | rule_old | 2
+q | table | GH-7には何の植物がありますか？ | houses | シダ
+q | paraphrase | 日曜日に三脚を立てて撮影できますか？ | tripod | 平日
+q | access | 種子庫の鍵番号は何番ですか？ | |
+q | linked | GB-2を整備している会社の休業日は何曜日ですか？ | cart cart_firm | 木曜日
+q | broken_link | 副庭師長は以前どんな仕事をしていましたか？ | |
+q | paraphrase | 押し花を習うのにいくらかかりますか？ | class | 700
+q | paraphrase | 足の悪い祖母のために借りられるものはありますか？ | chair | 車いす
+q | linked | 庭師長は以前どんな仕事をしていましたか？ | gardener gardener_past | 船大工
+q | paraphrase | 夜の明かりは何時に消えますか？ | night | 8時半
+q | broken_link | GB-3を整備している会社の休業日は何曜日ですか？ | |
+q | paraphrase | 落ちている種を家に持って帰ってもいいですか？ | seeds | お断り
+q | linked | 韓国語の案内係は何曜日に休みますか？ | korean ko:dayoff | 월요일
+q | paraphrase | だめになった植木鉢の花はどうすればいいですか？ | wish | 引き取
+q | unanswerable | 園内バスGB-2には何人乗れますか？ | |
+q | linked | 投影機PJ-4のメーカーの保証は何年ですか？ | zh:projector zh:projector_firm | 6
+q | broken_link | 売店の紅茶を作っている農園はどこにありますか？ | |
+q | linked | 売店のはちみつが作られている村の人口は何人ですか？ | honey honey_place village | 2100
+q | broken_link | 夜間の見回りをしている会社の創業は何年ですか？ | |
+q | paraphrase | 虫に刺されたときは誰に助けてもらえますか？ | bee | 事務所
+q | lookup | 稲葉陽の席は何階にありますか？ | desk_2 | 5
+q | linked | 売店のはちみつを作っている養蜂場はどこにありますか？ | honey honey_place | 鷹ノ巣村
+[ko]
+doc | fee_new | 2025년 7월 1일부터 회원 가입비는 65000원입니다.
+doc | wind | 바람이 세게 불면 야외 코스를 닫습니다.
+doc | garage_2 | 누리자동차는 오전 11시에 문을 엽니다.
+doc | shower | 샤워실은 별관 지하에 있습니다.
+doc | age | 별똥이는 2001년에 태어났습니다.
+doc | rule_new | 2024년 11월 5일부터 시행된 규칙에 따르면 한 반의 정원은 6명입니다.
+doc | fee_old | 2022년 7월 1일부터 회원 가입비는 50000원입니다.
+table | lessons | 수업,과정,수업료(원),강사 / RL-1,기초반,32000,채우림 / RL-3,장애물반,47000,진세아 / RL-4,산책반,39000,채우림
+doc | late | 수업에 10분 넘게 늦으면 그날 수업은 취소됩니다.
+doc | first | 처음 오신 분은 30분 동안 안전 교육을 받습니다.
+doc | film | 수업 영상은 이틀 뒤 이메일로 보내 드립니다.
+doc | age_2 | 초롱이는 2019년에 태어났습니다.
+doc | refund | 수업 사흘 전까지 취소하면 전액 돌려드립니다.
+doc | hay | 건초는 너른들농장에서 들여옵니다.
+doc | oldest | 가장 나이 많은 말은 별똥이입니다.
+doc | feed | 말에게는 당근만 줄 수 있습니다.
+doc | horses_b | 승마장에는 말이 33마리 있습니다.
+doc | town | 청솔면의 면적은 58제곱킬로미터입니다.
+doc | horses_a | 승마장에는 말이 27마리 있습니다.
+doc | saddle_firm | 솔바람공방의 직원은 14명입니다.
+doc | weight | 몸무게가 90킬로그램을 넘으면 말을 탈 수 없습니다.
+doc | locker_2 | 진세아의 사물함은 342번입니다.
+doc | injury | 다치면 응급 담당 금나래 씨를 부르세요.
+doc | dayoff_2 | 하도겸은 수요일에 쉽니다.
+doc | trailer | 말 운반차 HT-6은 두레자동차가 수리합니다.
+doc | music | 음악회는 푸른언덕재단이 후원합니다.
+doc | vet | 말을 돌보는 수의사는 어진솔입니다.
+doc | town_2 | 백송면의 면적은 73제곱킬로미터입니다.
+doc | locker | 채우림의 사물함은 319번입니다.
+doc | farm | 너른들농장은 청솔면에 있습니다.
+doc | dayoff | 여운채는 월요일에 쉽니다.
+doc | vet_school_2 | 편다온은 광주에서 공부했습니다.
+doc | rule_old | 2020년 11월 5일부터 시행된 규칙에 따르면 한 반의 정원은 8명입니다.
+doc | english | 영어 수업 도우미는 Gideon Marsh입니다.
+doc | parents | 부모님은 이층 창가에서 수업을 볼 수 있습니다.
+doc | saddle_firm_2 | 물안개공방의 직원은 26명입니다.
+doc | saddle | 안장은 솔바람공방에서 만듭니다.
+private | 약품함 번호는 18352입니다.
+doc | garage | 두레자동차는 오전 7시에 문을 엽니다.
+doc | helmet | 헬멧은 마구간 입구에서 공짜로 빌려 드립니다.
+doc | vet_school | 어진솔은 제주에서 공부했습니다.
+doc | top | 올해 가장 인기 있는 수업은 RL-3입니다.
+doc | shoes | 굽이 있는 장화를 신어야 합니다.
+q | broken_link | 사료를 들여오는 회사는 어디에 있나요? | |
+q | unanswerable | 마차 체험은 얼마인가요? | |
+q | linked | 기초반 강사의 사물함은 몇 번인가요? | lessons locker | 319
+q | temporal | 2022년에는 한 반의 정원이 몇 명이었나요? | rule_old | 8
+q | paraphrase | 덩치가 큰 사람도 탈 수 있나요? | weight | 90
+q | table | RL-1의 강사는 누구인가요? | lessons | 채우림
+q | access | 약품함 번호는 몇 번인가요? | |
+q | temporal | 회원 가입비는 얼마인가요? | fee_old fee_new | 65000 | 50000
+q | paraphrase | 한 번도 안 타 본 사람은 먼저 뭘 해야 하나요? | first | 안전 교육
+q | unanswerable | RL-2의 수업료는 얼마인가요? | |
+q | linked | 말을 돌보는 수의사는 어디에서 공부했나요? | vet vet_school | 제주
+q | lookup | 편다온은 어디에서 공부했나요? | vet_school_2 | 광주
+q | paraphrase | 제가 말 타는 모습을 찍은 건 언제 받아 보나요? | film | 이틀
+q | broken_link | 가장 어린 말은 몇 년에 태어났나요? | |
+q | cross_language | 银河厅은 몇 층에 있나요? | zh:halls | 3
+q | paraphrase | 차가 막혀서 20분 늦을 것 같은데 수업을 들을 수 있나요? | late | 취소
+q | paraphrase | 말한테 사과를 먹여도 돼요? | feed | 당근
+q | linked | 올해 가장 인기 있는 수업 강사의 사물함은 몇 번인가요? | top lessons locker_2 | 342
+q | broken_link | 음악회를 후원하는 재단의 직원은 몇 명인가요? | |
+q | paraphrase | 말에서 떨어지면 누구한테 도움을 청해요? | injury | 금나래
+q | unanswerable | 말 운반차 HT-6에는 말을 몇 마리 실을 수 있나요? | |
+q | paraphrase | 아이가 배우는 걸 어디서 지켜볼 수 있어요? | parents | 이층
+q | linked | 안장을 만드는 공방에는 직원이 몇 명 있나요? | saddle saddle_firm | 14
+q | linked | 건초를 들여오는 농장은 어디에 있나요? | hay farm | 청솔면
+q | paraphrase | 발에는 뭘 신고 가야 해요? | shoes | 장화
+q | paraphrase | 돈을 다 돌려받으려면 언제까지 말해야 하나요? | refund | 사흘
+q | lookup | 백송면의 면적은 얼마인가요? | town_2 | 73
+q | linked | 건초 농장이 있는 면의 면적은 얼마인가요? | hay farm town | 58
+q | linked | 올해 가장 인기 있는 수업의 수업료는 얼마인가요? | top lessons | 47000
+q | paraphrase | 날씨 때문에 밖에서 못 타는 날은 언제인가요? | wind | 바람
+q | linked | 가장 나이 많은 말은 몇 년에 태어났나요? | oldest age | 2001
+q | linked | 올해 가장 인기 있는 수업은 누가 가르치나요? | top lessons | 진세아
+q | paraphrase | 머리에 쓸 보호 장비를 따로 사야 하나요? | helmet | 공짜
+q | table | RL-4의 수업료는 얼마인가요? | lessons | 39000
+q | linked | 영어 수업 도우미는 열쇠를 몇 번 상자에 두나요? | english en:keyholder | 27
+q | linked | HT-6을 수리하는 회사는 몇 시에 문을 여나요? | trailer garage | 7
+q | broken_link | HT-7을 수리하는 회사는 몇 시에 문을 여나요? | |
+q | paraphrase | 땀을 씻을 곳은 어디예요? | shower | 지하
+q | conflict | 승마장에는 말이 몇 마리 있나요? | horses_a horses_b | 27 33
+q | linked | 영상기 PJ-4를 만든 회사의 보증 기간은 몇 년인가요? | zh:projector zh:projector_firm | 6

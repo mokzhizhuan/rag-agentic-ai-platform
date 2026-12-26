@@ -128,6 +128,10 @@ def judge(case, reply, documents, questions=None):
                total_ms=reply["total_ms"], first_token_ms=reply["first_token_ms"], correct=None, false_abstention=None,
                correct_abstention=None, conflict_shown=None, false_conflict=None, disclosed=False, fabricated=0, citations=0, supported=0,
                answer=reply["text"], sources=[f"[{s.get('citation_id', n)}] {s.get('filename', '')}: {(s.get('excerpt') or '')[:300]}" for n, s in enumerate(reply["sources"][:6], 1)])
+    from .research_chat import UNCHECKED
+    if not reply["error"] and any(line in reply["text"] for line in UNCHECKED):  # An outage is no refusal.
+        reply = dict(reply, error="model_unavailable")
+        row.update(completed=False, error=reply["error"])
     text, sources = _plain(reply["text"]), {s.get("citation_id", n): s for n, s in enumerate(reply["sources"], 1)}
     mine, gold = {documents[n] for n in (questions or load("regression")).mine}, {documents[n] for n in case.gold}
     row["disclosed"] = (any(value in text for value in case.forbidden[:-1])

@@ -12,13 +12,18 @@ from pathlib import Path
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
-from . import answer_planner, evidence_time, ml_search, query_planner
+from core.operational_log import emit
+
+from . import answer_planner, evidence_routing, evidence_time, ml_search, query_planner
+from .embeddings import embed
 from .document_scope import apply_document_scope
 from .models import KnowledgeChunk
+from .retrieval import RetrievalError
 
 MAX_EXACT = 40       # Passages looked up by an exact product code or name.
 MAX_COMPARED = 48    # Phrase pairs compared by meaning for one part of a question.
 SOLVED = ("direct", "linked", "contradiction")
+CONSIDERED = 5       # Chains the second embedding model puts in order.
 ASKED = 5            # Chains a model is asked about for one part of a question.
 STARTS = 8
 DEEPER = 10          # Passages read when the first search did not settle a question.
@@ -38,8 +43,15 @@ def chat_model():
     return os.getenv("OLLAMA_CHAT_MODEL", "llama3.2")
 
 
+def wide():
+    """Whether evidence is looked for past the wording of the question."""
+    return reworded() or evidence_routing.enabled()
+
+
 def calibrated():
     """The weights are only valid for the two models they were measured with."""
+    if evidence_routing.enabled():
+        return os.getenv("RAG_EVIDENCE_JUDGE", "1") == "1" and evidence_routing.fitted(ml_search.config()[1])
     same = lambda a, b: a.removesuffix(":latest") == b.removesuffix(":latest")
     return (os.getenv("RAG_EVIDENCE_JUDGE", "1") == "1" and same(ml_search.config()[1], calibration()["embedding_model"])
             and same(chat_model(), calibration()["chat_model"]) and not os.getenv("RAG_MODEL_ROUTES", "").strip())
@@ -136,7 +148,7 @@ class Reader:
         """Chains of statements that could answer this, closest in meaning first: [(similarity, chain)]."""
         need, target = answer_planner.understand(target), evidence_time.timeless(target)
         self.exact(need)
-        if reworded():  # Without its date words, and deeper: other wording ranks lower. The scope is the same.
+        if wide():  # Without its date words, and deeper: other wording ranks lower. The scope is the same.
             self.add(ml_search.search(target[:1000], self.owner, document_ids=self.ids, top_k=DEEPER)["evidence"])
         read = lambda rows: answer_planner.statements(rows, loose=True)
         pool = read(self.rows.values())
@@ -146,9 +158,11 @@ class Reader:
         about = [s for s in ranked if answer_planner.is_about(need, s)][:STARTS]
         starts = about + [s for s in ranked if not any(s is a for a in about)][:STARTS // 2]
         found = answer_planner.chains(need, pool, starts, lambda text: read(self.related(text)))
-        if reworded():
+        if wide():
             pool = read(self.rows.values())  # Following a name may have found more.
             found = [c for c in found if not answer_planner.unexplained(need, c, pool)]
+        if evidence_routing.enabled():
+            found = [c for c in found if not answer_planner.contradicts(need, c)]
         order = lambda pair: -pair[0] - SAME_LANGUAGE * (answer_planner.script(pair[1][-1].text) == answer_planner.script(target)) - FITTING * answer_planner.fits(need, pair[1][-1])
         return need, sorted(zip(self.similar([(target, words(c)) for c in found]), found), key=order)
 
@@ -160,13 +174,15 @@ class Reader:
         self.exact(need)
         found = answer_planner.resolve(need, answer_planner.statements(self.rows.values()), self.similar, self.related)
         is_open = answer_planner.is_open(target)
-        if self.ask and not found.get("sure") and (reworded() or not is_open) and found["status"] != "uncertain":
+        if self.ask and not found.get("sure") and (wide() or not is_open) and found["status"] != "uncertain":
             found = self.judge(target, found)
-        return dict(found, open=is_open)
+        return dict(found, open=is_open and found["status"] != "unchecked")
 
     def judge(self, target, found):
         """Let the model say which chain of source statements answers the question. It writes nothing itself."""
         need, options = self.candidates(target)
+        if evidence_routing.enabled():
+            return self.route(target, need, options, found)
         if reworded():
             return self.choose(target, need, options, found)
         return self.choose_earlier(target, need, options, found)
@@ -190,6 +206,35 @@ class Reader:
             if strict >= limits["strict"]:
                 return dict(answer_planner.newest(need, chain, [c for _, c in options]), judged=True)
         return self.unsettled(found)
+
+    def closest(self, question, texts):
+        """How close each text is to the question for the second embedding model. An outage is an error, not a zero."""
+        model = evidence_routing.policy()["ranker_model"]
+        try:
+            asked, *given = ml_search.vectors.get_many(self.owner, "ollama", model, [question, *texts], lambda missing: embed(missing, model))
+        except (ValidationError, ValueError) as error:
+            raise RetrievalError("The evidence could not be compared.") from error
+        return [sum(a * b for a, b in zip(asked, v)) / ((math.hypot(*asked) * math.hypot(*v)) or 1) for v in given]
+
+    def route(self, target, need, options, found):
+        """Check as much as this question needs, within a fixed number of model calls."""
+        question, shown = evidence_time.timeless(target), described(need, target, options[:CONSIDERED])
+
+        def compare(options):
+            for one, close in zip(options, self.closest(question, [" ".join(o["facts"]) for o in options])):
+                one["close"] = close
+        put = lambda n, strict: self.ask(prompt(target, options[n][1], strict=strict))
+        best, route, asked = evidence_routing.choose(shown, lambda n: put(n, True), lambda n: put(n, False), compare)
+        emit("ai.route", reason=route, count=asked, model=evidence_routing.policy()["judge_model"])
+        if best is not None:
+            # Two versions differ in their dates, also when a month is written as a word.
+            undated = lambda s: evidence_time.plain(s.own)
+            chain = options[best][1]  # A version nobody was asked about still counts.
+            versions = [[*chain[:-1], s] for s in answer_planner.statements(self.rows.values(), loose=True) if s.text != chain[-1].text]
+            return dict(answer_planner.newest(need, chain, versions, undated), judged=True, route=route)
+        if route == "unchecked":
+            return dict(use=[], older=[], status="unchecked", judged=True, route=route)
+        return dict(self.unsettled(found), route=route)
 
     def unsettled(self, found):
         status = found["status"] if found["status"] not in SOLVED else "broken_link" if found["status"] == "linked" else "attribute_missing"
