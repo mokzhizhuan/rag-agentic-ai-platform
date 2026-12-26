@@ -1,6 +1,6 @@
 """Question sets for measuring answers: the original 48, a development set and a sealed holdout.
 
-The holdout is for release candidates only. Its hash is fixed below, and every use is counted in the
+A holdout is for release candidates only. Its hash is fixed below, and every use is counted in the
 stored reports, so a set that has been looked at repeatedly cannot pass as unseen. All text and labels
 were written by an AI agent together with this code; they are synthetic and not human judgments.
 """
@@ -12,8 +12,12 @@ from pathlib import Path
 from . import reliability_cases as original
 
 FOLDER = Path(__file__).with_name("evaluation_sets")
-SEAL = "c3018da3db469045225027f68906379f7dbc2fa99ab9cd9ec1615bdec0119682"
-NAMES = ("regression", "development", "development2", "holdout")
+SEALS = {
+    "holdout": "c3018da3db469045225027f68906379f7dbc2fa99ab9cd9ec1615bdec0119682",  # Opened on 2026-12-26 with a release candidate; development data since then.
+    "holdout2": "6976ea179569921494ae86475d31bc8487660dfb877722c142ef69e66240e55e",  # Sealed before anything was changed because of the first one.
+}
+SEALED = "holdout2"  # The set that still counts as unseen.
+NAMES = ("regression", "development", "development2", "holdout", "holdout2")
 Case = original.Case
 
 
@@ -72,6 +76,6 @@ def load(name):
     if name not in NAMES:
         raise ValueError("Unknown question set")
     text = (FOLDER / f"{name}.txt").read_text("utf-8")
-    if name == "holdout" and hashlib.sha256(text.encode()).hexdigest() != SEAL:
+    if name in SEALS and hashlib.sha256(text.encode()).hexdigest() != SEALS[name]:
         raise ValueError("The holdout was changed after it was sealed. Write a new one instead of editing it.")
     return parse(name, text)

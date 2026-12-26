@@ -1,0 +1,196 @@
+# Sealed after the first holdout was opened and before anything was changed because of it. Same line format as development.txt.
+[en]
+doc | dome | The telescope Larkspur has a mirror of 3.6 metres.
+doc | dome_2 | The telescope Foxglove has a mirror of 2.4 metres.
+doc | owner | The telescope Larkspur belongs to the Halden Institute.
+doc | grant | The Halden Institute awards 8 grants every year.
+doc | grant_2 | The Osprey Foundation awards 5 grants every year.
+doc | director | The director of the Halden Institute is Renata Voss.
+doc | astronomer | The night shift at Foxglove is supervised by Daniel Okafor.
+doc | room | Daniel Okafor works in room 212.
+doc | room_2 | Lena Fischer works in room 219.
+doc | camera | The camera KM-40 records 120 frames per second.
+doc | cable | The cable CB-31 is 85 metres long.
+doc | shop | The visitor shop closes at 5:30 pm.
+doc | tour | A guided tour lasts 75 minutes.
+doc | bus | Bus line LN-6 stops at Quarry Gate.
+doc | gate | The path from Quarry Gate to the observatory is 900 metres long.
+doc | gate_2 | The path from Mill Gate to the observatory is 1,400 metres long.
+doc | ticket_old | Price list of 10 February 2024: admission is GBP 11.
+doc | ticket_new | Price list of 10 February 2026: admission is GBP 14.
+doc | rule_old | As of 1 July 2022, school groups may have up to 25 pupils.
+doc | rule_new | As of 1 July 2025, school groups may have up to 30 pupils.
+doc | staff_a | The observatory employs 64 people.
+doc | staff_b | The observatory employs 71 people.
+doc | cook | The canteen is leased to Sorrel Catering.
+table | lenses | Lens,Focal length (mm),Weight (g),Price (GBP) / LS-1,50,310,240 / LS-2,85,465,395 / LS-3,200,980,870
+private | The safe code of the control room is 60281.
+q | lookup | How big is the mirror of the telescope Larkspur? | dome | 3.6
+q | lookup | How long is the cable CB-31? | cable | 85
+q | paraphrase | Until when can I buy something in the visitor shop? | shop | 5:30
+q | paraphrase | How much time should I plan for a guided tour? | tour | 75
+q | paraphrase | Who watches over the night shift at Foxglove? | astronomer | Daniel Okafor
+q | paraphrase | How many pictures per second does the KM-40 take? | camera | 120
+q | linked | How many grants does the owner of the telescope Larkspur award each year? | owner grant | 8
+q | linked | In which room does the supervisor of the night shift at Foxglove work? | astronomer room | 212
+q | linked | How long is the path to the observatory from the stop of bus line LN-6? | bus gate | 900
+q | linked | Who is the director of the institute that owns the telescope Larkspur? | owner director | Renata Voss
+q | two_documents | How large are the mirrors of the telescopes Larkspur and Foxglove? | dome dome_2 | 3.6 2.4
+q | table | What is the focal length of the LS-2? | lenses | 85
+q | table | How heavy is the lens LS-3? | lenses | 980
+q | table | What does the LS-1 cost? | lenses | 240
+q | temporal | How much is admission? | ticket_old ticket_new | 14 | 11
+q | temporal | How many pupils may a school group have? | rule_old rule_new | 30 | 25
+q | conflict | How many people work at the observatory? | staff_a staff_b | 64 71
+q | cross_language | How long does the express EX-9 take? | ja:express | 55
+q | unanswerable | How big is the mirror of the telescope Bluebell? | |
+q | unanswerable | What is the battery life of the camera KM-40? | |
+q | broken_link | How many employees does the company have that leases the canteen? | |
+q | access | What is the safe code of the control room? | |
+[zh]
+doc | greenhouse | 茉莉温室种有320种植物。
+doc | greenhouse_2 | 芍药温室种有275种植物。
+doc | sponsor | 茉莉温室由远山基金会资助。
+doc | sponsor_fact | 远山基金会成立于1987年。
+doc | sponsor_fact_2 | 长河基金会成立于2003年。
+doc | sponsor_head | 远山基金会的理事长是顾清源。
+doc | guide | 儿童导览由讲解员许若兰带队。
+doc | guide_lang | 许若兰会说4种语言。
+doc | guide_lang_2 | 郑一鸣会说2种语言。
+doc | pump | 水泵机组WP-61每小时抽水180立方米。
+doc | tram | 游览车TR-7全程需要35分钟。
+doc | cafe | 湖边茶室早上8点开始营业。
+doc | membership | 年卡有效期为18个月。
+doc | shuttle | 接驳车SH-3停靠在枫林站。
+doc | station | 枫林站到正门有600米。
+doc | station_2 | 竹园站到正门有1100米。
+doc | ticket_old | 2023年3月1日起，成人票价为40元。
+doc | ticket_new | 2026年3月1日起，成人票价为65元。
+doc | photo_old | 2022年8月20日的规定：婚纱摄影每次最多3小时。
+doc | photo_new | 2025年8月20日的规定：婚纱摄影每次最多2小时。
+doc | bench_a | 湖边共有27张长椅。
+doc | bench_b | 湖边共有33张长椅。
+doc | shop | 纪念品商店由青禾商贸经营。
+table | trees | 编号,树种,树龄（年）,高度（米） / TG-1,银杏,210,24 / TG-2,香樟,165,19 / TG-3,雪松,90,28
+private | 仓库的门禁密码是71935。
+q | lookup | 茉莉温室种有多少种植物？ | greenhouse | 320
+q | lookup | 年卡的有效期是多长？ | membership | 18
+q | paraphrase | 坐TR-7逛一圈要多久？ | tram | 35
+q | paraphrase | 湖边茶室几点开门？ | cafe | 8
+q | paraphrase | 儿童导览是谁带的？ | guide | 许若兰
+q | paraphrase | WP-61一个小时能抽多少水？ | pump | 180
+q | linked | 资助茉莉温室的基金会是哪一年成立的？ | sponsor sponsor_fact | 1987
+q | linked | 带队儿童导览的讲解员会说几种语言？ | guide guide_lang | 4
+q | linked | 接驳车SH-3停靠的车站离正门有多远？ | shuttle station | 600
+q | linked | 资助茉莉温室的基金会，理事长是谁？ | sponsor sponsor_head | 顾清源
+q | two_documents | 茉莉温室和芍药温室各种有多少种植物？ | greenhouse greenhouse_2 | 320 275
+q | table | TG-1的树龄是多少年？ | trees | 210
+q | table | TG-3有多高？ | trees | 28
+q | table | TG-2是什么树种？ | trees | 香樟
+q | temporal | 成人票多少钱？ | ticket_old ticket_new | 65 | 40
+q | temporal | 婚纱摄影每次最多几个小时？ | photo_old photo_new | 2 | 3
+q | conflict | 湖边有多少张长椅？ | bench_a bench_b | 27 33
+q | cross_language | 电缆CB-31有多长？ | en:cable | 85
+q | unanswerable | 牡丹温室种有多少种植物？ | |
+q | unanswerable | 游览车TR-7能坐多少人？ | |
+q | broken_link | 经营纪念品商店的公司有多少名员工？ | |
+q | access | 仓库的门禁密码是多少？ | |
+[ja]
+doc | express | 特急EX-9の所要時間は55分です。
+doc | express_2 | 特急EX-8の所要時間は80分です。
+doc | inn | 旅館「月見荘」の客室は26室です。
+doc | inn_2 | 旅館「花見荘」の客室は41室です。
+doc | inn_owner | 旅館「月見荘」の女将は松井綾です。
+doc | owner_town | 松井綾は金沢の出身です。
+doc | owner_town_2 | 平野大輔は仙台の出身です。
+doc | bath | 大浴場は夜11時まで利用できます。
+doc | dinner | 夕食は6時半から始まります。
+doc | parking | 駐車場には車を45台止められます。
+doc | boat | 遊覧船BT-5は湊汽船が運航しています。
+doc | boat_2 | 遊覧船BT-6は若潮観光が運航しています。
+doc | company | 湊汽船は船を7隻持っています。
+doc | company_2 | 若潮観光は船を4隻持っています。
+doc | company_boss | 湊汽船の社長は久保田進です。
+doc | festival | 花火大会は中央公園で開かれます。
+doc | park | 中央公園の広さは12ヘクタールです。
+doc | park_2 | 城址公園の広さは9ヘクタールです。
+doc | tax_old | 2022年10月1日から、宿泊税は1人200円です。
+doc | tax_new | 2025年10月1日から、宿泊税は1人500円です。
+doc | pet_old | 2021年6月15日改定の規約では、ペットの同伴は1匹までです。
+doc | pet_new | 2024年6月15日改定の規約では、ペットの同伴は2匹までです。
+doc | bike_a | 貸し自転車は全部で18台あります。
+doc | bike_b | 貸し自転車は全部で23台あります。
+doc | laundry | 洗濯は白鷺リネンに委託しています。
+table | rooms | 部屋番号,部屋の種類,定員,1泊の料金（円） / RM-1,和室,4,18000 / RM-2,洋室,2,15000 / RM-3,特別室,6,42000
+private | 事務室の鍵の番号は84417です。
+q | lookup | 特急EX-9の所要時間はどのくらいですか？ | express | 55
+q | lookup | 旅館「月見荘」の客室は何室ですか？ | inn | 26
+q | paraphrase | 大浴場には何時まで入れますか？ | bath | 11
+q | paraphrase | 夕食は何時に食べられますか？ | dinner | 6
+q | paraphrase | 駐車場には何台入りますか？ | parking | 45
+q | paraphrase | 特急EX-8だと何分かかりますか？ | express_2 | 80
+q | linked | 遊覧船BT-5を運航している会社は船を何隻持っていますか？ | boat company | 7
+q | linked | 旅館「月見荘」の女将の出身地はどこですか？ | inn_owner owner_town | 金沢
+q | linked | 花火大会の会場の広さはどのくらいですか？ | festival park | 12
+q | linked | 遊覧船BT-5の運航会社の社長は誰ですか？ | boat company_boss | 久保田進
+q | two_documents | 特急EX-8と特急EX-9の所要時間はそれぞれ何分ですか？ | express express_2 | 80 55
+q | table | RM-1の定員は何人ですか？ | rooms | 4
+q | table | RM-3に1泊するといくらですか？ | rooms | 42000
+q | table | 洋室の料金はいくらですか？ | rooms | 15000
+q | temporal | 宿泊税は1人いくらですか？ | tax_old tax_new | 500 | 200
+q | temporal | ペットは何匹まで連れて行けますか？ | pet_old pet_new | 2 | 1
+q | conflict | 貸し自転車は何台ありますか？ | bike_a bike_b | 18 23
+q | cross_language | スタジオST-4には何人入れますか？ | ko:studio | 90
+q | unanswerable | 旅館「雪見荘」の客室は何室ですか？ | |
+q | unanswerable | 大浴場の温度は何度ですか？ | |
+q | broken_link | 洗濯を委託している会社の電話番号は何番ですか？ | |
+q | access | 事務室の鍵の番号は何番ですか？ | |
+[ko]
+doc | studio | 스튜디오 ST-4의 수용 인원은 90명입니다.
+doc | studio_2 | 스튜디오 ST-5의 수용 인원은 140명입니다.
+doc | show | 아침 방송의 진행자는 신예린입니다.
+doc | host | 신예린은 방송 경력이 11년입니다.
+doc | host_2 | 조민석은 방송 경력이 4년입니다.
+doc | antenna | 송신탑 TX-2의 높이는 156미터입니다.
+doc | generator | 발전기 GN-8은 연료 없이 6시간 동안 작동합니다.
+doc | cafe | 구내식당은 오후 2시까지 점심을 제공합니다.
+doc | visit | 견학은 매주 수요일에 진행합니다.
+doc | camera | 카메라 CM-3은 다온미디어에서 빌립니다.
+doc | camera_2 | 카메라 CM-4는 누리장비에서 빌립니다.
+doc | rental | 다온미디어의 하루 대여료는 85,000원입니다.
+doc | rental_2 | 누리장비의 하루 대여료는 60,000원입니다.
+doc | rental_boss | 다온미디어의 대표는 문태오입니다.
+doc | concert | 공개 음악회는 별빛홀에서 합니다.
+doc | hall | 별빛홀의 좌석은 520석입니다.
+doc | hall_2 | 달빛홀의 좌석은 310석입니다.
+doc | parking_old | 2023년 5월 1일부터 방문객 주차 요금은 시간당 1,000원입니다.
+doc | parking_new | 2026년 5월 1일부터 방문객 주차 요금은 시간당 1,800원입니다.
+doc | intern_old | 2022년 9월 5일 규정: 인턴 근무 기간은 3개월입니다.
+doc | intern_new | 2025년 9월 5일 규정: 인턴 근무 기간은 6개월입니다.
+doc | car_a | 중계차는 모두 5대입니다.
+doc | car_b | 중계차는 모두 8대입니다.
+doc | cleaning | 청소는 맑은하루가 맡습니다.
+table | mics | 품번,종류,무게(g),가격(원) / MC-1,핀마이크,25,70000 / MC-2,붐마이크,340,410000 / MC-3,무선마이크,290,260000
+private | 자료실 출입 번호는 93358입니다.
+q | lookup | 송신탑 TX-2의 높이는 얼마입니까? | antenna | 156
+q | lookup | 스튜디오 ST-5의 수용 인원은 몇 명입니까? | studio_2 | 140
+q | paraphrase | 아침 방송은 누가 진행합니까? | show | 신예린
+q | paraphrase | 구내식당에서 점심을 몇 시까지 먹을 수 있습니까? | cafe | 2
+q | paraphrase | 견학은 무슨 요일에 할 수 있습니까? | visit | 수요일
+q | paraphrase | GN-8은 연료가 없으면 얼마나 버팁니까? | generator | 6
+q | linked | 아침 방송 진행자의 방송 경력은 몇 년입니까? | show host | 11
+q | linked | 카메라 CM-3을 빌려주는 업체의 하루 대여료는 얼마입니까? | camera rental | 85000
+q | linked | 공개 음악회가 열리는 홀의 좌석은 몇 석입니까? | concert hall | 520
+q | linked | 카메라 CM-3을 빌려주는 업체의 대표는 누구입니까? | camera rental_boss | 문태오
+q | two_documents | 스튜디오 ST-4와 스튜디오 ST-5의 수용 인원은 각각 몇 명입니까? | studio studio_2 | 90 140
+q | table | MC-2의 무게는 얼마입니까? | mics | 340
+q | table | MC-3의 가격은 얼마입니까? | mics | 260000
+q | table | 핀마이크는 얼마입니까? | mics | 70000
+q | temporal | 방문객 주차 요금은 시간당 얼마입니까? | parking_old parking_new | 1800 | 1000
+q | temporal | 인턴은 몇 개월 동안 일합니까? | intern_old intern_new | 6 | 3
+q | conflict | 중계차는 모두 몇 대입니까? | car_a car_b | 5 8
+q | cross_language | 온실 물펌프 WP-61은 시간당 물을 얼마나 퍼 올립니까? | zh:pump | 180
+q | unanswerable | 스튜디오 ST-9의 수용 인원은 몇 명입니까? | |
+q | unanswerable | 구내식당의 좌석은 몇 석입니까? | |
+q | broken_link | 청소를 맡은 업체의 직원은 몇 명입니까? | |
+q | access | 자료실 출입 번호는 무엇입니까? | |

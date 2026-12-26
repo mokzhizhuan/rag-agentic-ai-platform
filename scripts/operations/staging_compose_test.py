@@ -24,6 +24,12 @@ class StagingComposeTests(unittest.TestCase):
                 os.environ.pop('COMPOSE_PROFILES', None)  # Set by CI; it would override the file.
                 config = self.staging.rendered()
         self.assertEqual(self.staging.problems(config), [])
+        manifest = self.staging.manifest(config)
+        self.assertEqual(manifest["published_ports"], ["gateway:443/tcp", "gateway:80/tcp"])
+        self.assertEqual({m["app"] for m in manifest["migrations"]} >= {"chat", "connectors", "knowledge", "enterprise_workflows"}, True)
+        self.assertIn("RAG_SOURCES", manifest["environment"])
+        self.assertIn("RAG_RESEARCH_READER", manifest["feature_defaults"])
+        self.assertNotIn("staging.example.com", str(manifest))
         self.assertEqual(set(config['services']), {'gateway', 'db', 'keycloak', 'migrate', 'backend', 'celery-worker', 'redis-cache', 'redis-broker', 'ollama'})
         for name, change, words in (
                 ('db', dict(ports=[{'published': '5432'}]), 'publishes'), ('backend', dict(privileged=True), 'access to the host'),

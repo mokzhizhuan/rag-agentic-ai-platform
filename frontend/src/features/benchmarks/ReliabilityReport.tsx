@@ -41,7 +41,7 @@ const checks: Record<string, string> = {
 };
 
 const sets: Record<string, string> = {
-    holdout: 'Sealed questions, not used while building', regression: 'Original questions, used while building', development: 'Development questions', development2: 'Second development set',
+    holdout2: 'Sealed questions, not used while building', holdout: 'First sealed set, opened and then used', regression: 'Original questions, used while building', development: 'Development questions', development2: 'Second development set',
 };
 const stageNames: Record<string, string> = {
     queue: 'Waiting for the model', embedding: 'Understanding the question', retrieval: 'Searching', reranking: 'Ranking', graph: 'Following links', reading: 'Reading sources',
@@ -121,7 +121,7 @@ export function ReliabilityReport({ api }: { api: ReturnType<typeof createApi> }
                 {available.length > 0 && <label>{ragText('Questions')}<select value={set || available[0]} onChange={e => setSet(e.target.value)}>{available.map(name => <option key={name} value={name}>{ragText(sets[name])}</option>)}</select></label>}
                 <button type="button" onClick={download}>{ragText('Download results')}</button>
             </div>
-            {live.settings.question_set !== 'holdout' && <p className="muted">{ragText('These questions were used while building, so results on new questions can be lower.')}</p>}
+            {live.settings.question_set !== 'holdout2' && <p className="muted">{ragText('These questions were used while building, so results on new questions can be lower.')}</p>}
             {!!live.settings.earlier_holdout_runs && <p className="muted">{ragText('This set was measured before, so it no longer counts as unseen. Earlier runs')}: {live.settings.earlier_holdout_runs}</p>}
             <p className="reliability-settings">
                 {new Date(live.created).toLocaleString()} · {live.settings.questions} {ragText('questions')} · {live.settings.documents} {ragText('documents')} · {live.settings.k} {ragText('passages')} · {live.settings.embedding_model}

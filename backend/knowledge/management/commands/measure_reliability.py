@@ -18,7 +18,7 @@ from ... import reliability, reliability_review
 from ...embeddings import config
 from ...ingest import ingest_document
 from ...models import AiRun, KnowledgeDocument, ModelUsage, ReliabilityRun
-from ...reliability_sets import NAMES, load
+from ...reliability_sets import NAMES, SEALED, load
 from .benchmark_production import peak_memory_mb
 
 
@@ -60,12 +60,12 @@ class Command(BaseCommand):
             raise CommandError("Local embeddings are required.")
         if labels_template and not answers or labels_key and (not labels_template or len(answers) != 2):
             raise CommandError("--labels-template needs --answers, and --labels-key two answer profiles as well.")
-        if (questions == "holdout") != release_candidate:
-            raise CommandError("Use --release-candidate together with --questions holdout, and only for a release candidate.")
+        if (questions == SEALED) != release_candidate:
+            raise CommandError(f"Use --release-candidate together with --questions {SEALED}, and only for a release candidate.")
         if any(not 1 <= n <= 8 for n in users):
             raise CommandError("--users takes numbers from 1 to 8.")
         self.questions = load(questions)
-        earlier = ReliabilityRun.objects.filter(kind="live", report__settings__question_set="holdout").count()
+        earlier = ReliabilityRun.objects.filter(kind="live", report__settings__question_set=SEALED).count()
         previous = json.loads(compare.read_text("utf-8")) if compare else None
         # A run that was killed could not clean up. A day is longer than any run, so a parallel one is safe.
         self.clean(set(KnowledgeDocument.objects.filter(owner_sub__startswith="reliability:", created_at__lt=timezone.now() - timedelta(days=1))

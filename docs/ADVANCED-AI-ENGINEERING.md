@@ -24,10 +24,15 @@ API: `POST /api/knowledge/ai-search/` with `question`, `ids` (1–20) and `mode`
 | `RAG_RERANKER_WEIGHTS` | shipped weights | File written by `train_reranker --save` |
 | `RAG_CROSS_ENCODER_DIR` | empty | Folder with `model.onnx` and `tokenizer.json`; needs `requirements-ml.txt` |
 | `RAG_RESEARCH_MODE` | `1` | `0` removes the research answer mode everywhere |
+| `RAG_RESEARCH_READER` | `1` | Answer from a matching source statement before asking a model. `0` always asks the model |
 | `RAG_RESEARCH_EXPANSION`, `_EVIDENCE`, `_CHARACTERS`, `_SECONDS` | `3`, `8`, `12000`, `90` | Extra searches, passages, text and time per research answer |
 | `RAG_ENTAILMENT_MODEL` | empty | Local model that may confirm paraphrases. It stays off until `calibrate_entailment` passes for that exact model |
 | `RAG_SHARED_ROUTE_HEALTH` | off, on in the network stack | Shares provider cooldowns between processes through Redis |
 | `RAG_ROUTE_CREDENTIAL_LABEL` | `default` | Any label, never a key. Change it after replacing a key so an old cooldown does not apply |
+| `RAG_DOCUMENT_LAYOUT` | `1` | Tables, scanned pages and pictures. `0` reads plain text only |
+| `RAG_OCR_LANGUAGES`, `RAG_OCR_PAGES`, `RAG_LAYOUT_SECONDS` | `eng,chi_sim,jpn,kor`, `20`, `120` | Languages and limits for text recognition |
+| `RAG_SOURCES` | empty | Folders and repositories people may copy files from. See [Connected sources](CONNECTORS.md) |
+| `RAG_SOURCE_SYNC_MINUTES`, `RAG_SOURCE_MAX_AGE_HOURS` | `60`, `72` | Time between syncs (`0` stops regular syncs), and how long access counts without being confirmed |
 | `RAG_MCP_TOOLS`, `RAG_MCP_APPROVERS` | empty | See [Governed tools](GOVERNED-TOOLS.md#local-tools-over-mcp) |
 
 ## Operator commands

@@ -17,7 +17,7 @@ from chat.models import Conversation
 from . import reliability
 from .models import KnowledgeDocument, ReliabilityRun
 from .reliability_cases import CASES, LANGUAGES, MARKER, MINE, OTHERS
-from .reliability_sets import load, parse
+from .reliability_sets import NAMES, SEALED, load, parse
 from .research_integration_test import ResearchCase, vector
 
 DOCUMENTS = {name: number for number, name in enumerate([*MINE, *OTHERS], 1)}
@@ -45,17 +45,17 @@ class LabelTests(SimpleTestCase):
             self.assertFalse([m for m in c.must if m.isdigit() and re.search(rf"(?<![\d-]){m.casefold()}(?!\d)", others) and len(m) > 2], c.id)
 
     def test_the_holdout_is_sealed_and_shares_nothing_with_development(self):
-        development, holdout = load("development"), load("holdout")
+        development, holdout = load("development"), load(SEALED)
         self.assertGreaterEqual(len(holdout.cases), 80)
         counts = [sum(c.language == l for c in holdout.cases) for l in LANGUAGES]
         self.assertEqual(len(set(counts)), 1)
-        used = [*MINE.values(), *development.mine.values()]
+        used = [text for name in NAMES if name != SEALED for text in load(name).mine.values()]
         self.assertFalse(set(holdout.mine.values()) & set(used))
         names = lambda texts: set(re.findall(r"[A-Z]{2}-\d+|[A-Z][a-z]+ [A-Z][a-z]+", " ".join(texts)))
         self.assertFalse(names(holdout.mine.values()) & names(used))
-        with patch("knowledge.reliability_sets.SEAL", "0"), self.assertRaisesRegex(ValueError, "sealed"):
-            load.__wrapped__("holdout")
-        for flags in (dict(questions="holdout"), dict(questions="development", release_candidate=True)):
+        with patch.dict("knowledge.reliability_sets.SEALS", {SEALED: "0"}), self.assertRaisesRegex(ValueError, "sealed"):
+            load.__wrapped__(SEALED)
+        for flags in (dict(questions=SEALED), dict(questions="development", release_candidate=True)):
             with self.assertRaisesRegex(CommandError, "release-candidate"), patch("knowledge.management.commands.measure_reliability.config", return_value=("ollama", "test")):
                 call_command("measure_reliability", **flags)
         with self.assertRaises(ValueError):

@@ -38,6 +38,8 @@ x-application-environment: &application-environment
   RAG_SHARED_ROUTE_HEALTH: "1"
   RAG_MCP_TOOLS: ${RAG_MCP_TOOLS:-}
   RAG_MCP_APPROVERS: ${RAG_MCP_APPROVERS:-}
+  # Read-only sources people may copy files from; see docs/CONNECTORS.md.
+  RAG_SOURCES: ${RAG_SOURCES:-}
   # Shared use: limit each person and queue model calls instead of running them all at once.
   RAG_PHASE13_QUOTAS: "1"
   RAG_AI_RESOURCES: "1"
@@ -68,6 +70,8 @@ x-application: &application
   secrets: [django_secret_key, postgres_password]
   volumes:
     - media:/var/lib/rag/media
+    # A folder on this computer that RAG_SOURCES can offer as /srv/source. Always read-only.
+    - ${RAG_SOURCE_FOLDER:-./deploy/network/no-source}:/srv/source:ro
 
 services:
   gateway:
