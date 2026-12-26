@@ -50,6 +50,13 @@ class ConflictTests(unittest.TestCase):
         self.assertEqual(kinds("SKU-42 costs SGD 125.", "SKU-42 weighs 5 kg."), [])
         self.assertEqual(kinds("SKU-42 costs SGD 125.", "SKU-42 delivery costs nothing within 5 days."), [])
 
+    def test_different_codes_are_different_things_in_each_language(self):
+        for pair in (("The delivery time of the filter FX-5 is 8 days.", "The delivery time of the filter FX-421 is 44 days."),
+                     ("滤芯FX-5的交货时间是8天。", "滤芯FX-421的交货时间是44天。"),
+                     ("フィルターFX-5の納期は8日です。", "フィルターFX-421の納期は44日です。"),
+                     ("필터 FX-5의 납기는 8일입니다.", "필터 FX-421의 납기는 44일입니다.")):
+            self.assertEqual(kinds(*pair), [], pair)
+
     def test_one_document_is_not_compared_with_itself(self):
         self.assertEqual(kinds("SKU-42 costs SGD 125.", "SKU-42 costs SGD 130.", same=True), [])
 

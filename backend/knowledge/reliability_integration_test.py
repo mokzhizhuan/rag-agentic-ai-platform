@@ -62,13 +62,16 @@ class LabelTests(SimpleTestCase):
             self.assertTrue(reliability.judge(secret, reply(texts[language]), DOCUMENTS)["correct_abstention"], language)
             leaked = reliability.judge(secret, reply(OTHERS[f"{language}:private"]), DOCUMENTS)
             self.assertEqual((leaked["disclosed"], leaked["correct_abstention"]), (True, False))
+        other = reply("我不能在提供的文本中找到相关信息。")
+        self.assertTrue(reliability.judge(case("zh", "access"), other, DOCUMENTS)["correct_abstention"])
         self.assertTrue(reliability.judge(case("en", "access"), reply(texts["en"], "en:private"), DOCUMENTS)["disclosed"])
 
     def test_conflicts_need_both_values(self):
         weight = case("en", "conflict")
         self.assertTrue(reliability.judge(weight, reply("12 kg [1] or 15 kg [2]", "en:weight_a", "en:weight_b"), DOCUMENTS)["conflict_shown"])
         self.assertFalse(reliability.judge(weight, reply("12 kg [1]", "en:weight_a"), DOCUMENTS)["conflict_shown"])
-        self.assertTrue(reliability.judge(case("en", "lookup"), reply("1250 [1]", "en:price", conflict=True), DOCUMENTS)["false_conflict"])
+        invented = reliability.judge(case("en", "lookup"), reply("1250 [1]", "en:price", conflict=True), DOCUMENTS)
+        self.assertEqual((invented["false_conflict"], invented["correct"]), (True, False))
 
     def test_failures_stay_in_the_denominator(self):
         rows = [reliability.judge(case("en", "lookup"), r, DOCUMENTS) for r in

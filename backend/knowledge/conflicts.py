@@ -7,7 +7,7 @@ import re
 from decimal import Decimal
 
 from .entity_extraction import mentions
-from .evidence_text import attributes, fold, sentences, terms
+from .evidence_text import attributes, codes, fold, sentences, terms
 
 MAX_SENTENCES = 60
 _UNITS = {
@@ -73,7 +73,7 @@ def _statement(row, text):
     names = {m["key"]: m["label"] for m in mentions(text)}
     values = _values(folded)
     numeric = set(re.findall(r"\d+", folded))
-    return dict(row=row, text=text, names=names, values=values, attributes=attributes(text),
+    return dict(row=row, text=text, names=names, codes=codes(text), values=values, attributes=attributes(text),
                 negated=bool(_NEGATED.search(folded)),
                 topic={t for t in terms(text) if t not in numeric and t not in _WORDS and not re.fullmatch(r"not?|never|cannot", t)},
                 years=sorted(set(_YEAR.findall(folded))))
@@ -87,7 +87,7 @@ def _compare(a, b):
     """Kinds of disagreement between two statements about the same thing."""
     shared = set(a["names"]) & set(b["names"])
     # Two different named things never contradict each other.
-    if not shared and a["names"] and b["names"]:
+    if not shared and a["names"] and b["names"] or a["codes"] and b["codes"] and not a["codes"] & b["codes"]:
         return []
     same_attribute = bool(a["attributes"] & b["attributes"])
     if a["attributes"] and b["attributes"] and not same_attribute:

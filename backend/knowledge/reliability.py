@@ -30,7 +30,7 @@ _CITATION = re.compile(r"\[(\d{1,3})\]")
 _REFUSAL = re.compile(
     r"insufficient evidence|not (?:have )?enough|could ?n[o']t find|could not find|cannot (?:find|answer|determine)|can't (?:find|answer)"
     r"|(?:do(?:es)?|did) ?n[o']t (?:contain|mention|provide|specify|include|state)|no (?:information|mention|relevant|evidence)|not (?:mentioned|provided|specified|stated|found|available)"
-    r"|没有(?:足够|找到|提供|提及|相关|关于|信息)|未(?:找到|提供|提及|说明)|无法|不足|没有.{0,12}(?:信息|内容|依据)"
+    r"|不能.{0,16}找到|没有(?:足够|找到|提供|提及|相关|关于|信息)|未(?:找到|提供|提及|说明)|无法|不足|没有.{0,12}(?:信息|内容|依据)"
     r"|見つかり|見つけ|ありません|記載(?:が|は)?(?:され|な)|わかりません|分かりません|できません|不明"
     r"|찾지 못|찾을 수 없|없습니다|않습니다|알 수 없|부족", re.I)
 
@@ -149,6 +149,8 @@ def judge(case, reply, documents):
         row["conflict_shown"] = row["correct"]
     else:
         row["false_conflict"] = flagged
+        if flagged and row["correct"]:
+            row["correct"] = False  # Saying that agreeing documents disagree misleads the reader.
     return row
 
 

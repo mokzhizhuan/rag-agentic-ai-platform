@@ -10,6 +10,7 @@ from . import adaptive_agent, ml_search, model_router
 from .bm25 import tokenize
 from .entailment import Verifier
 from .models import AiAuditEvent, KnowledgeChunk, KnowledgeDocument, KnowledgeMention
+from .route_health import default_health
 
 
 def vector(text):
@@ -23,6 +24,8 @@ def vector(text):
 class ResearchCase(TestCase):
     def setUp(self):
         ml_search.reset()
+        # Provider cooldowns are shared by the whole process; one test's outage must not reach the next.
+        default_health.cache_clear(); self.addCleanup(default_health.cache_clear)
         for target in ("hybrid", "ml_search", "graph_store", "ai_search", "embeddings", "research_chat"):
             p = patch(f"knowledge.{target}.config", return_value=("ollama", "test")); p.start(); self.addCleanup(p.stop)
         p = patch("knowledge.ml_search.embed", side_effect=lambda texts: [vector(t) for t in texts]); p.start(); self.addCleanup(p.stop)
