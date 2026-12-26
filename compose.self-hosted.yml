@@ -32,6 +32,11 @@ x-application-environment: &application-environment
   OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-granite-embedding:278m}
   # Passages given to the model per question. The app default of 2 misses more in long documents.
   RAG_TOP_K: "5"
+  # Research mode. The last two are experiments and stay off; see docs/ADVANCED-AI-ENGINEERING.md.
+  RAG_RESEARCH_READER: ${RAG_RESEARCH_READER:-1}
+  RAG_EVIDENCE_JUDGE: ${RAG_EVIDENCE_JUDGE:-1}
+  RAG_RESEARCH_REWORDED: ${RAG_RESEARCH_REWORDED:-0}
+  RAG_RESEARCH_ROUTING: ${RAG_RESEARCH_ROUTING:-0}
   RAG_TASK_EXECUTION_MODE: celery
   RAG_AGENT_CACHE_BACKEND: redis
   RAG_PHASE13_DJANGO_CACHE: "1"
@@ -224,6 +229,9 @@ services:
     <<: *service
     image: ollama/ollama:0.13.5
     profiles: [bundled-ollama]
+    environment:
+      # 0 keeps Ollama's own limit of three. RAG_RESEARCH_ROUTING=1 needs 4, and more memory.
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-0}
     volumes:
       - models:/root/.ollama
     networks:

@@ -149,9 +149,9 @@ class Command(BaseCommand):
     def trace(self, case, owner, ids, documents, names, reader, chains, right, questions):
         picked, choose = [], answer_planner.newest
 
-        def noted(need, chain, options):
+        def noted(need, chain, options, *more):
             picked.append(right(chain))
-            return choose(need, chain, options)
+            return choose(need, chain, options, *more)
         answer_planner.newest = noted
         try:
             generate, _ = ai_search.generator(case.question, owner, ids)

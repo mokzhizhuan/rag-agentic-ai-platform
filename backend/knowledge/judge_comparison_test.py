@@ -58,6 +58,17 @@ class CommandTests(ResearchCase):
         self.assertFalse([p for p in seen if "yes |" in p or "correct" in p.lower()])
         self.assertFalse(KnowledgeDocument.objects.exists())
 
+    def test_the_trace_works_with_and_without_the_route(self):
+        def generator(question, owner, ids):
+            generate = lambda prompt, scored=False: .9
+            generate.scores = True
+            return generate, {}
+        for routing in "01":
+            with patch.object(compare_judges.ai_search, "generator", generator), patch.dict("os.environ", RAG_RESEARCH_ROUTING=routing), patch("knowledge.evidence_reader.calibrated", return_value=True), \
+                    patch("knowledge.evidence_reader.Reader.closest", lambda reader, question, texts: [.7] * len(texts)):
+                report = self.run_command(["rules"], None, trace=True)
+            self.assertEqual(sum(report["first_failure"].values()), sum(report["judges"]["rules"]["none"]["questions"][k] for k in ("answerable", "unanswerable")))
+
     def test_a_model_without_probabilities_is_an_error_not_a_refusal(self):
         with self.assertRaisesRegex(CommandError, "probabilities"):
             self.run_command(["small"], lambda prompt: None)
