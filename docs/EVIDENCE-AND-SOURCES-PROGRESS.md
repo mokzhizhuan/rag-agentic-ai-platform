@@ -29,3 +29,7 @@ Do not tune on `holdout2`. Seal a new set for the next release candidate.
 ## Not available here
 
 Human reviewers, a graphics card, a real server and domain, IPv6, real repository servers and tokens.
+
+## Next action
+
+Open a pull request when asked. Then: two people review answers blind, and linked questions (5 of 16) are the weakest part to improve, with a new sealed set.

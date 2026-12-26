@@ -73,7 +73,7 @@ From another computer, only 80 and 443 should answer. Check both `curl -4` and `
 1. Take a backup (below) and write down the current commit: `git rev-parse HEAD`.
 2. Update the code, run `prepare.py check`, then the start command again. Migrations run first; the web service waits for them.
 3. The research and tools release adds one database migration to `chat` (0011), one to `enterprise_workflows` (0005) and three to `knowledge` (0012–0014), and one Python package, `mcp`.
-4. The evidence and sources release adds the `connectors` app (0001), the Python package `pdfplumber` and the system package `tesseract-ocr` with three languages, so the image is about 100 MB larger. Existing documents keep working; upload a PDF again to read its tables or scans.
+4. The evidence and sources release adds the `connectors` app (0001), the Python package `pdfplumber` and the system package `tesseract-ocr` with three languages, so the image is about 200 MB larger. Existing documents keep working; upload a PDF again to read its tables or scans.
 
 `python3 deploy/staging/prepare.py manifest` lists every migration, setting name, secret name, image, port and memory limit of the current code, without values.
 
@@ -149,7 +149,13 @@ The rehearsal of this uses synthetic people, documents, embeddings, workflows an
 
 ## What was tested
 
-The stack was run in full except Ollama, with synthetic people: sign-in, upload, privacy between two people, published ports, accounts and privileges of every service, blocked internet access, and a complete backup, wipe and restore. **Not tested:** IPv6, a real domain and certificate, a real server, and answers under these memory limits.
+All nine services ran together in containers with their limits, on a 4-processor, 16 GB machine without a graphics card: sign-in, a scanned table, answers from the local model, a connected folder, privacy between two people, and a role removed in Keycloak, which hid the copied document at the next sign-in. Published ports, accounts, blocked internet access and a complete backup, wipe and restore were checked with the release before.
+
+Memory in use after these steps was about 5 GB. **Ollama used 3.3 of its 3.5 GB**, so a larger language model does not fit, and the server needs swap.
+
+The worker's health check in the release before could never succeed; it now follows the worker's own activity notes and was tried with the queue stopped.
+
+**Not tested:** IPv6, a real domain and certificate, a real server with 8 GB, and a full day of use.
 
 ## Who can see what
 

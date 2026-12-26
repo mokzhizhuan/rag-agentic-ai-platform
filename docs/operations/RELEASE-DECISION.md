@@ -5,13 +5,13 @@ Each use has its own gate. A passed gate says nothing about the ones below it.
 | Use | Decision | Why |
 |---|---|---|
 | **Local demo**, synthetic documents | **Go** | Automated tests, a measured holdout and the restore rehearsal pass |
-| **Private staging**, a few known people | **Go after the open checks below** | The stack ran in containers with synthetic people, but never on a real server |
+| **Private staging**, a few known people | **Go after the open checks below** | The full stack ran in containers with synthetic people, but never on a real server |
 | **Public production** | **No** | Human review, live identity, live restore and role enforcement are missing |
 
 ## Open before private staging
 
 - [ ] Start the stack on the real server and repeat the checks in [Staging server](STAGING-SERVER.md), including IPv4, IPv6, UDP and the certificate for the real name.
-- [ ] Watch memory for a day with the language model loaded, including one 20-page scan. The limits add up to about 7 GB of the server's 8 GB.
+- [ ] Add swap and watch memory for a day, including one 20-page scan. In a short test the services used about 5 GB, and the language model 3.3 of its 3.5 GB.
 - [ ] Make an encrypted backup on the server and restore it into a separate, empty installation.
 - [ ] Confirm the provider's firewall. This repository changes no firewall and keeps your SSH rules.
 
