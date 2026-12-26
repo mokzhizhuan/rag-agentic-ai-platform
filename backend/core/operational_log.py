@@ -32,7 +32,7 @@ def emit(event, **fields):
                          ('failure', FAILURES), ('provider', {'ollama'}),
                          ('tool', {'library_overview','create_draft'}),
                          ('worker', {'generation','agent','workflow','evaluation','source_sync'}),
-                         ('reason', {'subject_missing','attribute_missing','broken_link','ambiguous','uncertain','not_current','unchecked','rules','clear','compared','second_look','none_close','refused','plan','retrieve','grade','read','compare','generate','verify'}),
+                         ('reason', {'subject_missing','attribute_missing','broken_link','ambiguous','uncertain','not_current','unchecked','direct','clear','compared','second_look','none_close','refused','plan','retrieve','grade','read','compare','generate','verify'}),
                          ('result', {'answered','conflict','excerpt','abstained','no_evidence','evidence','withdrawn','cancelled','timeout','error','settled','released','uncertain'}),
                          ('outcome', {'success','busy','error','closed','exhausted'})]:
         value = fields.get(key)

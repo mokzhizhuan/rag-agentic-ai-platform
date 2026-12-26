@@ -1,8 +1,9 @@
 """How much checking a question gets before an answer, inside the opt-in Research mode. Off unless RAG_RESEARCH_ROUTING=1.
 
 1. Rules that account for every word answer alone and cost nothing.
-2. Otherwise a second embedding model puts the possible chains in order, all in one call.
-3. A small local model judges them one at a time, three at most, and stops at the first clear one.
+2. When one chain is well ahead and fits, a small local model is asked about it alone. If it is sure, that is the answer.
+3. Otherwise a second embedding model puts the chains in order, all in one call, and the small model judges
+   them one at a time, three at most besides the first, and stops at a clear one.
 4. A chain that is likely but not certain gets one more look, in another wording.
 5. Anything else is a refusal. When a model does not answer, that is said; it never counts as "not in your documents".
 
@@ -14,7 +15,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-ROUTES = ("rules", "clear", "compared", "second_look", "none_close", "refused", "unchecked")
+ROUTES = ("direct", "clear", "compared", "second_look", "none_close", "refused", "unchecked")
 
 
 def enabled():
@@ -55,15 +56,39 @@ def likely(options, said, n):
     return 1 / (1 + math.exp(-max(-30, min(30, sum(w * f for w, f in zip(policy()["weights"], features(options, said, n)))))))
 
 
-def choose(options, judge, look_again):
-    """(option or None, route, questions put to the model). ``judge`` and ``look_again`` return None when the model did not answer."""
-    limits, said, asked = policy(), {}, 0
+def ahead(options):
+    """The option that wording and meaning already single out, or None."""
+    if not options:
+        return None
+    n = max(range(len(options)), key=lambda n: options[n]["similarity"] + .06 * options[n]["same_language"] + .03 * options[n]["fits"])
+    one, mine, limits = options[n], set(options[n]["facts"]), policy()["direct"]
+    rival = max((o["similarity"] for i, o in enumerate(options) if i != n and not mine & set(o["facts"])), default=.5)
+    clear = one["similarity"] >= limits["similarity"] and one["similarity"] - rival >= limits["lead"] and one["fits"] and one["same_language"]
+    return n if clear else None
+
+
+def choose(options, judge, look_again, compare):
+    """(option or None, route, questions put to the model).
+
+    ``judge`` and ``look_again`` return None when the model did not answer. ``compare`` fills in "close" and is only called when needed.
+    """
+    limits, said, asked, known = policy(), {}, 0, {}
+    first = ahead(options)
+    if first is not None:
+        known[first], asked = judge(first), 1
+        if known[first] is None:
+            return None, "unchecked", asked
+        if known[first] >= limits["direct"]["said"]:
+            return first, "direct", asked
+    if options:
+        compare(options)
     best, value = None, 0.0
     for n in order(options)[:limits["asked"]]:
-        reply, asked = judge(n), asked + 1
-        if reply is None:
+        if n not in known:
+            known[n], asked = judge(n), asked + 1
+        if known[n] is None:
             return None, "unchecked", asked
-        said[n] = reply
+        said[n] = known[n]
         value, best = max((likely(options, said, i), i) for i in said)
         if value >= limits["clear"] or len(said) >= 2 and max(said.values()) < limits["hopeless"]:
             break

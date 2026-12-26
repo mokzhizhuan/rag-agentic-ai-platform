@@ -15,13 +15,19 @@ from uuid import uuid4
 import requests
 from django.core.management.base import BaseCommand, CommandError
 
-from ... import adaptive_agent, ai_search, answer_planner, evidence_reader, ml_search, model_router, reliability
+from ... import adaptive_agent, ai_search, answer_planner, evidence_reader, evidence_time, ml_search, model_router, reliability
 from ...reliability_cases import ABSTAIN
 from ...reliability_sets import FOLDER, load
 from .calibrate_judge import OPEN_SETS
 from .measure_reliability import Command as Measure
 
 RULES, CLOSE, YES = "rules", .85, .5
+WORDINGS = dict(open=evidence_reader.PROMPT, strict=evidence_reader.STRICT)
+
+
+def put(wording, question, facts):
+    text = "\n".join("- " + f for f in facts) if wording == "strict" else " ".join(facts)
+    return WORDINGS[wording].format(question=evidence_time.timeless(question), facts=text)
 
 
 def pairs():
@@ -100,7 +106,8 @@ class Command(BaseCommand):
                 if name != RULES and name.removesuffix(":latest") not in there:
                     report["judges"][name] = dict(status="pending", reason="not installed")
                     continue
-                report["judges"][name] = dict(status="measured", digest=there.get(name.removesuffix(":latest")), **self.measure(name, owner, lists))
+                report["judges"][name] = dict(status="measured", digest=there.get(name.removesuffix(":latest")),
+                                              **{w: self.measure(name, owner, lists, w) for w in (WORDINGS if name != RULES else ["none"])})
                 self.stderr.write(name)
             if trace:
                 report["first_failure"] = dict(Counter(row["stage"] for row in lists))
@@ -131,10 +138,10 @@ class Command(BaseCommand):
                 text = reliability._plain(" ".join(evidence_reader.facts(chain)))
                 return bool(case.must) and all(m.casefold() in text for m in case.must) and {names[s.row["document_id"]] for s in chain} <= set(case.gold)
             row = dict(id=case.id, language=case.language, answerable=case.category not in ABSTAIN, question=case.question,
-                       right=[right(c) for _, c in options], prompts=[evidence_reader.prompt(case.question, c) for _, c in options],
+                       right=[right(c) for _, c in options], facts=[evidence_reader.facts(c) for _, c in options],
                        near=[(similarity, answer_planner.fits(need, c[-1])) for similarity, c in options],
                        # With the evidence handed over, a miss is the judge's own.
-                       gold=evidence_reader.PROMPT.format(question=case.question, facts=" ".join(questions.mine[n] for n in case.gold)) if case.gold else None)
+                       gold=[questions.mine[n] for n in case.gold])
             if trace:
                 row["stage"] = self.trace(case, owner, ids, documents, names, reader, row["right"], right, questions)
             yield row
@@ -157,7 +164,7 @@ class Command(BaseCommand):
         final = judged["correct"] if judged["correct"] is not None else judged["correct_abstention"]
         return stage(case, {documents[g] for g in case.gold} <= {r["document_id"] for r in reader.rows.values()}, chains, picked[-1] if picked else None, final)
 
-    def measure(self, name, owner, lists):
+    def measure(self, name, owner, lists, wording):
         ask, spent = None if name == RULES else judge(name, owner), []
 
         def accepts(prompt, similarity=1.0, fits=True):
@@ -173,17 +180,17 @@ class Command(BaseCommand):
         if ask is not None:
             kinds = defaultdict(list)
             for pair in pairs():
-                kinds[pair["kind"]].append((accepts(evidence_reader.PROMPT.format(question=pair["question"], facts=pair["text"])) >= least, pair["right"]))
+                kinds[pair["kind"]].append((accepts(put(wording, pair["question"], [pair["text"]])) >= least, pair["right"]))
             result["pairs"] = {kind: errors(rows) for kind, rows in kinds.items()}
         single, chosen, gold = [], [], []
         for row in lists:
-            replies = [accepts(p, *near) for p, near in zip(row["prompts"], row["near"])]
+            replies = [accepts(put(wording, row["question"], facts) if ask else "", *near) for facts, near in zip(row["facts"], row["near"])]
             single += [(value >= least, right) for value, right in zip(replies, row["right"])]
             best = max(range(len(replies)), key=replies.__getitem__, default=None)
             accepted = best is not None and replies[best] >= least
             chosen.append(dict(language=row["language"], answerable=row["answerable"], accepted=accepted, right=accepted and row["right"][best], possible=any(row["right"])))
             if ask is not None and row["gold"]:
-                gold.append(accepts(row["gold"]) >= least)
+                gold.append(accepts(put(wording, row["question"], row["gold"])) >= least)
             memory = max(memory, model_memory_mb() or 0) if ask is not None and len(chosen) % 20 == 1 else memory
         result.update(chains=errors(single), questions=self.questions(chosen), by_language={l: self.questions([c for c in chosen if c["language"] == l]) for l in sorted({c["language"] for c in chosen})},
                       evidence_given=dict(accepted=sum(gold), n=len(gold)) if ask is not None else None,

@@ -51,10 +51,10 @@ class CommandTests(ResearchCase):
         seen = []
         report = self.run_command(["rules", "small", "absent"], lambda prompt: seen.append(prompt) or .9)
         self.assertEqual(report["judges"]["absent"], dict(status="pending", reason="not installed"))
-        self.assertEqual((report["judges"]["small"]["digest"], report["judges"]["small"]["peak_model_memory_mb"]), ("abc", 900))
-        rules, small = report["judges"]["rules"]["questions"], report["judges"]["small"]["questions"]
+        self.assertEqual((report["judges"]["small"]["digest"], report["judges"]["small"]["strict"]["peak_model_memory_mb"]), ("abc", 900))
+        rules, small = report["judges"]["rules"]["none"]["questions"], report["judges"]["small"]["open"]["questions"]
         self.assertEqual((rules["answerable"], rules["unanswerable"]), (small["answerable"], small["unanswerable"]))
-        self.assertGreater(report["judges"]["small"]["pairs"]["near_miss"]["false_accepts"], 0)   # It says yes to everything.
+        self.assertGreater(report["judges"]["small"]["open"]["pairs"]["near_miss"]["false_accepts"], 0)   # It says yes to everything.
         self.assertFalse([p for p in seen if "yes |" in p or "correct" in p.lower()])
         self.assertFalse(KnowledgeDocument.objects.exists())
 

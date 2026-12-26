@@ -38,16 +38,17 @@ def fit(questions, strength=.3):
 
 def play(questions, limits):
     """Counts for one policy. ``limits`` as in routing_calibration.json."""
-    counts = dict(right=0, answerable=0, wrong=0, false_answers=0, unanswerable=0, calls=0, second_looks=0)
+    counts = dict(right=0, answerable=0, wrong=0, false_answers=0, unanswerable=0, calls=0, second_looks=0, second_embeddings=0)
     outcomes = {}
     original = evidence_routing.policy
     evidence_routing.policy = lambda: limits
     try:
         for q in questions:
-            looked = []
-            best, _, calls = evidence_routing.choose(q["options"], lambda n: q["strict"][n], lambda n: looked.append(n) or q["loose"][n])
+            looked, compared = [], []
+            best, _, calls = evidence_routing.choose(q["options"], lambda n: q["strict"][n], lambda n: looked.append(n) or q["loose"][n], lambda options: compared.append(1))
             counts["calls"] += calls
             counts["second_looks"] += len(looked)
+            counts["second_embeddings"] += len(compared)
             counts["answerable"] += q["answerable"]; counts["unanswerable"] += not q["answerable"]
             right = best is not None and q["right"][best]
             counts["right"] += right
@@ -70,7 +71,7 @@ class Command(BaseCommand):
         if not evidence_routing.enabled():
             raise CommandError("Set RAG_RESEARCH_ROUTING=1 for this command.")
         collected, limits = {name: self.collect(name) for name in sets}, evidence_routing.policy()
-        fixed = dict(limits, asked=evidence_reader.CONSIDERED, clear=2, hopeless=0, certain=0)   # Everybody is asked, nothing is asked twice.
+        fixed = dict(limits, asked=evidence_reader.CONSIDERED, clear=2, hopeless=0, certain=0, direct=dict(limits["direct"], said=2))   # Everybody is asked, nothing is asked twice.
         single = dict(limits, certain=0)                                                         # The route without its second look.
         total, before, after, flips = {}, {}, {}, dict(to_correct=0, to_incorrect=0)
         for held in sets:

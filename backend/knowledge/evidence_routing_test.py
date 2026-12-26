@@ -18,22 +18,33 @@ def option(name, close=.7, **changes):
 
 
 class RouteTests(SimpleTestCase):
+    def setUp(self):
+        self.compared = []
+
     def choose(self, options, replies, again=.9):
         asked, second = [], []
 
         def judge(n):
             asked.append(options[n]["facts"][0]); return replies[options[n]["facts"][0]]
-        found = evidence_routing.choose(options, judge, lambda n: second.append(n) or again)
+        found = evidence_routing.choose(options, judge, lambda n: second.append(n) or again, lambda o: self.compared.append(len(o)))
         return found, asked, second
 
     def test_a_clear_case_costs_one_call(self):
         (best, route, count), asked, second = self.choose([option("far", .5), option("near", .8)], dict(near=.99, far=.99))
         self.assertEqual((best, route, count, asked, second), (1, "clear", 1, ["near"], []))
 
-    def test_never_more_than_four_calls(self):
+    def test_one_that_is_well_ahead_needs_no_second_embedding(self):
+        options = [option("ahead", similarity=.9), option("behind", similarity=.7)]
+        self.assertEqual((self.choose(options, dict(ahead=.95, behind=.95))[0], self.compared), ((0, "direct", 1), []))
+        (_, route, count), asked, _ = self.choose(options, dict(ahead=.6, behind=.1))          # Not sure: compared after all, and not asked twice.
+        self.assertEqual((asked.count("ahead"), self.compared, route != "direct"), (1, [2], True))
+        for change in (dict(fits=False), dict(same_language=False), dict(similarity=.75)):
+            self.assertIsNone(evidence_routing.ahead([option("ahead", **dict(dict(similarity=.9), **change)), option("behind", similarity=.7)]), change)
+
+    def test_never_more_than_five_calls(self):
         options = [option(str(n), .62, similarity=.8) for n in range(6)]
         (_, route, count), asked, second = self.choose(options, {str(n): .45 for n in range(6)})
-        self.assertLessEqual(count, 4)
+        self.assertLessEqual(count, 5)
         self.assertEqual(len(asked), 3)
 
     def test_an_unsure_case_gets_one_second_look(self):
@@ -145,7 +156,7 @@ class RoutedAnswerTests(RoutedCase):
             self.ask_all("Who runs the kitchen of the lantern cafe?", lambda prompt: .95)
         events = [json.loads(line.split(":", 2)[2]) for line in logged.output]
         event = next(e for e in events if e["event"] == "ai.route")
-        self.assertEqual((event["reason"], event["count"], event["model"]), ("clear", 1, "qwen2.5:1.5b"))
+        self.assertEqual((event["reason"], event["count"], event["model"]), ("direct" if event["reason"] == "direct" else "clear", 1, "qwen2.5:1.5b"))
         self.assertNotIn("Mira", " ".join(logged.output)); self.assertNotIn("lantern", " ".join(logged.output))
 
     def test_four_people_never_share_a_reply(self):

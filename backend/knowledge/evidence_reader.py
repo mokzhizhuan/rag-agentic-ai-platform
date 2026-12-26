@@ -219,10 +219,12 @@ class Reader:
     def route(self, target, need, options, found):
         """Check as much as this question needs, within a fixed number of model calls."""
         question, shown = evidence_time.timeless(target), described(need, target, options[:CONSIDERED])
-        for one, close in zip(shown, self.closest(question, [" ".join(o["facts"]) for o in shown]) if shown else ()):
-            one["close"] = close
+
+        def compare(options):
+            for one, close in zip(options, self.closest(question, [" ".join(o["facts"]) for o in options])):
+                one["close"] = close
         put = lambda n, strict: self.ask(prompt(target, options[n][1], strict=strict))
-        best, route, asked = evidence_routing.choose(shown, lambda n: put(n, True), lambda n: put(n, False))
+        best, route, asked = evidence_routing.choose(shown, lambda n: put(n, True), lambda n: put(n, False), compare)
         emit("ai.route", reason=route, count=asked, model=evidence_routing.policy()["judge_model"])
         if best is not None:
             # Two versions differ in their dates, also when a month is written as a word.
