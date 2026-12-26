@@ -1,16 +1,16 @@
 
 import logging
 import math
-from contextvars import ContextVar
 import jwt
 
 from django.conf import settings
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
+from .request_roles import current_roles
+
 
 logger = logging.getLogger(__name__)
-current_roles = ContextVar('current_roles', default=None)  # (subject, roles) of the request being answered.
 
 _jwks_client = jwt.PyJWKClient(
     settings.KEYCLOAK_JWKS_URL,

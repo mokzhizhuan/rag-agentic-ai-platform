@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from core.authentication import current_roles
+from core.request_roles import current_roles
 from knowledge.models import KnowledgeDocument
 
 from . import sources

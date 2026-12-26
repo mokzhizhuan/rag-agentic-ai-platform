@@ -224,7 +224,7 @@ class AccessTests(SourceCase):
         self.assertEqual(self.sync(self.link).status, "completed"); self.assertTrue(self.search())
 
     def test_the_roles_of_the_current_request_count_at_once(self):
-        from core.authentication import current_roles
+        from core.request_roles import current_roles
         for asking, visible in ((("someone-else", ()), 1), (("a", ("rag-user",)), 1), (("a", ()), 0)):
             token = current_roles.set(asking)
             try:
