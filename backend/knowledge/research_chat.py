@@ -45,8 +45,9 @@ def compose(question, result):
     """The message shown to the user: verified lines plus fixed wording in the question's language."""
     nothing, disagree, dates, missing = _TEXT[language(question)]
     why = [_REASONS[language(question)][r] for r in dict.fromkeys(r["reason"] for r in result.get("reasons", ())) if r in _REASONS["en"]]
+    choices = list(dict.fromkeys(c for r in result.get("reasons", ()) for c in r.get("choices", ())))
     if result["answer"] in (None, "", ABSTENTION):
-        return "\n".join([nothing, *why])
+        return "\n".join([nothing, *why, *(f"- {c}" for c in choices)])
     older = result.get("older", [])
     lines = [line for line in result["answer"].split("\n") if line not in older]
     if older:

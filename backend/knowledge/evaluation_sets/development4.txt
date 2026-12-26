@@ -1,0 +1,154 @@
+# Written after the first fixes, to see how they work on wording they were not made for. Used while building since then.
+[en]
+doc | mill | Corbin Mill grinds flour for Aldgate Bakery.
+doc | mill_wheel | The wheel of Corbin Mill has a diameter of 7 metres.
+doc | bakery | Aldgate Bakery employs 41 people.
+doc | bakery_2 | Finch Bakery employs 63 people.
+doc | nurse | Dr. Helen Marsh runs the children's clinic. She speaks five languages.
+doc | nurse_2 | Dr. Pavel Orlov runs the dental clinic. He speaks two languages.
+doc | hotline | For questions about the children's clinic, dial 0800 5512.
+doc | printer | Our invoices are printed by Selwyn Press.
+doc | press | Selwyn Press closes for holidays in August.
+doc | press_2 | Garnet Press closes for holidays in July.
+doc | tractor | Model TX-88 is a tractor with 120 horsepower. The manufacturer is Brandt Motors.
+doc | motors | Brandt Motors was founded in 1962.
+doc | motors_2 | Keller Motors was founded in 1974.
+doc | bridge | The Tamsin Bridge was opened by Mayor Ruth Ellery.
+doc | mayor | Ruth Ellery was a teacher before she became mayor.
+doc | cat | The museum cat is called Pepper.
+doc | cat_food | Pepper gets 80 grams of food a day.
+doc | wifi | Guests can use the network Lagoon.
+doc | wifi_speed | The network Lagoon delivers 300 Mbit per second.
+doc | rule_old | Order of 3 March 2020: parcels may weigh up to 20 kg.
+doc | rule_new | Order of 3 March 2024: parcels may weigh up to 30 kg.
+table | staff | Name,Department,Floor,Extension / Ivo Hartmann,Purchasing,4,2210 / Carla Benitez,Legal,6,2255 / Noor Aziz,Payroll,2,2291
+doc | contact | Holiday requests go to Noor Aziz.
+private | The safe in the mayor's office opens with 88142.
+q | linked | How many people work for the bakery that gets its flour from Corbin Mill? | mill bakery | 41
+q | linked | How many languages does the head of the children's clinic speak? | nurse | five
+q | linked | In which month is the company that prints our invoices closed? | printer press | August
+q | linked | When was the maker of the TX-88 established? | tractor motors | 1962
+q | linked | What was the job of the person who opened the Tamsin Bridge before? | bridge mayor | teacher
+q | linked | How much food does the cat of the museum get per day? | cat cat_food | 80
+q | linked | How fast is the network that guests can use? | wifi wifi_speed | 300
+q | linked | On what floor does the person sit who handles holiday requests? | contact staff | 2
+q | linked | What is the extension of the person I send my holiday request to? | contact staff | 2291
+q | table | Which department does Carla Benitez work in? | staff | Legal
+q | paraphrase | How powerful is the TX-88? | tractor | 120
+q | temporal | What is the heaviest parcel I may send? | rule_old rule_new | 30 | 20
+q | cross_language | How many beds does the hut Schwalbe have? | zh:hut | 18
+q | broken_link | How many people work for the company that built the Tamsin Bridge? | |
+q | broken_link | When was the maker of the TX-89 established? | |
+q | broken_link | In which month is the bakery closed that gets its flour from Corbin Mill? | |
+q | access | What opens the safe in the mayor's office? | |
+[zh]
+doc | hut | 山间小屋Schwalbe共有18张床。
+doc | sauce | 辣酱的配方是由陶师傅研制的。
+doc | cook | 陶师傅在厨房干了26年。
+doc | cook_2 | 邱师傅在厨房干了11年。
+doc | choir | 周五的合唱课在月桂厅上。
+doc | hall | 月桂厅能坐150人。
+doc | hall_2 | 木兰厅能坐80人。
+doc | robot | 送餐机器人RB-5是凌云科技生产的。它一次能送4份餐。
+doc | tech | 凌云科技的售后热线是400-6127。
+doc | tech_2 | 启明科技的售后热线是400-6189。
+doc | tree | 门口那棵老树是一位园丁栽的，他叫冯继先。
+doc | gardener | 冯继先今年82岁。
+doc | club | 登山社的社长是骆晴。
+doc | club_study | 骆晴读的是地质学专业。
+doc | milk | 学校的牛奶由草原乳业供应。
+doc | dairy | 草原乳业养了3500头奶牛。
+doc | fee_old | 2020年6月1日起，借书逾期每天罚款0.2元。
+doc | fee_new | 2024年6月1日起，借书逾期每天罚款0.5元。
+table | buses | 线路,司机,首班车,票价（元） / BL-2,葛永年,6:15,3 / BL-7,汤小燕,7:40,5
+doc | driver | 汤小燕住在柳荫小区。
+doc | museum_bus | 去博物馆要坐BL-7。
+private | 档案室的门锁密码是20596。
+q | linked | 研制辣酱配方的师傅在厨房工作了多少年？ | sauce cook | 26
+q | linked | 周五上合唱课的地方坐得下多少人？ | choir hall | 150
+q | linked | RB-5出了问题可以打什么热线？ | robot tech | 6127
+q | linked | 登山社社长学的是什么专业？ | club club_study | 地质学
+q | linked | 给学校供应牛奶的公司养了多少头牛？ | milk dairy | 3500
+q | linked | 开BL-7的司机住在哪个小区？ | buses driver | 柳荫小区
+q | linked | 去博物馆的公交车，头班车是几点？ | museum_bus buses | 7:40
+q | linked | 栽门口那棵老树的园丁多大年纪了？ | tree gardener | 82
+q | table | 葛永年开的是哪条线路？ | buses | BL-2
+q | paraphrase | 送餐机器人一趟能端几份餐？ | robot | 4
+q | temporal | 书还晚了，一天要罚多少？ | fee_old fee_new | 0.5 | 0.2
+q | cross_language | TX-88有多少马力？ | en:tractor | 120
+q | broken_link | 制作周五合唱课乐谱的公司在哪里？ | |
+q | broken_link | BL-2的司机住在哪个小区？ | |
+q | broken_link | 登山社副社长学的是什么专业？ | |
+q | access | 档案室的门锁密码是多少？ | |
+[ja]
+doc | tea | 店の抹茶は宇佐美園から仕入れています。
+doc | tea_firm | 宇佐美園の創業は1908年です。
+doc | tea_firm_2 | 桐山園の創業は1935年です。
+doc | dog | 番犬の名前はゴンタです。
+doc | dog_age | ゴンタは今年で9歳になります。
+doc | robot | 清掃ロボットCR-6を開発したのは早瀬研究所です。充電は2時間で終わります。
+doc | lab | 早瀬研究所は筑後市にあります。
+doc | lab_2 | 夏目研究所は柳川市にあります。
+doc | mural | 玄関の壁画を描いたのは三浦千秋です。
+doc | painter | 三浦千秋は高校で美術を教えています。
+doc | flight | 社長は明日、便名FL-31で出張します。
+doc | lunch | お弁当の注文は総務の宮本さんがまとめています。
+doc | desk | 宮本さんの席は3階の窓側です。
+doc | desk_2 | 早川さんの席は6階の窓側です。
+doc | shuttle | 工場見学のバスは西口から出発します。
+doc | gate | 西口は朝6時に開きます。
+doc | wage_old | 2021年10月1日から、時給は1050円です。
+doc | wage_new | 2025年10月1日から、時給は1280円です。
+table | flights | 便名,行き先,出発時刻,搭乗口 / FL-31,札幌,8:25,14 / FL-45,那覇,11:10,22
+private | 倉庫の暗証番号は37514です。
+q | linked | お店の抹茶を作っている会社は何年に創業しましたか？ | tea tea_firm | 1908
+q | linked | 番犬は何歳ですか？ | dog dog_age | 9
+q | linked | CR-6を開発した研究所はどの市にありますか？ | robot lab | 筑後市
+q | linked | 玄関の壁画の作者は高校で何を教えていますか？ | mural painter | 美術
+q | linked | お弁当の注文をまとめている人の席は何階ですか？ | lunch desk | 3
+q | linked | 工場見学のバスが出る場所は何時に開きますか？ | shuttle gate | 6
+q | linked | 社長が明日乗る便の搭乗口は何番ですか？ | flight flights | 14
+q | linked | 社長は明日どこへ出張しますか？ | flight flights | 札幌
+q | table | 那覇行きは何時に出ますか？ | flights | 11:10
+q | paraphrase | 清掃ロボットの充電にはどのくらいかかりますか？ | robot | 2
+q | temporal | アルバイトは1時間でいくらもらえますか？ | wage_old wage_new | 1280 | 1050
+q | cross_language | BL-7の運転手は誰ですか？ | zh:buses | 汤小燕
+q | broken_link | お弁当を作っている会社の創業は何年ですか？ | |
+q | broken_link | 番犬を売った店はどこにありますか？ | |
+q | unanswerable | 宇佐美園の社長は誰ですか？ | |
+q | access | 倉庫の暗証番号は何番ですか？ | |
+[ko]
+doc | song | 교가는 음악 교사 정다운이 작곡했습니다.
+doc | composer | 정다운은 피아노를 전공했습니다.
+doc | composer_2 | 신새벽은 첼로를 전공했습니다.
+doc | drone | 드론 DN-14는 하늘테크 제품입니다. 한 번 충전하면 40분을 날 수 있습니다.
+doc | tech | 하늘테크 본사는 구름동에 있습니다.
+doc | tech_2 | 바다테크 본사는 파도동에 있습니다.
+doc | cake | 생일 케이크는 달콤제과에서 주문합니다.
+doc | bakery | 달콤제과는 오후 9시에 닫습니다.
+doc | bakery_2 | 고소제과는 오후 7시에 닫습니다.
+doc | mentor | 신입 사원 교육은 황보민 과장이 맡습니다.
+doc | mentor_seat | 황보민 과장의 내선 번호는 7305입니다.
+doc | trip | 올해 수학여행은 바람섬으로 갑니다.
+doc | island | 바람섬까지는 배로 50분 걸립니다.
+doc | island_2 | 구름섬까지는 배로 80분 걸립니다.
+doc | pay_old | 2022년 4월 1일부터 야근 수당은 시간당 12000원입니다.
+doc | pay_new | 2025년 4월 1일부터 야근 수당은 시간당 15000원입니다.
+table | menu | 요일,점심 메뉴,열량(kcal),조리사 / 월요일,비빔밥,650,남궁솔 / 화요일,칼국수,580,제갈윤 / 수요일,돈가스,890,남궁솔
+doc | cook | 제갈윤은 한식 요리사 자격증이 있습니다.
+private | 금고 비밀번호는 60427입니다.
+q | linked | 교가를 만든 사람은 무엇을 전공했나요? | song composer | 피아노
+q | linked | DN-14를 만든 회사의 본사는 어디에 있나요? | drone tech | 구름동
+q | linked | 생일 케이크를 주문하는 가게는 몇 시에 문을 닫나요? | cake bakery | 9
+q | linked | 신입 사원 교육 담당자의 내선 번호가 뭐예요? | mentor mentor_seat | 7305
+q | linked | 올해 수학여행 가는 곳까지 배로 얼마나 걸려요? | trip island | 50
+q | linked | 화요일 점심을 만드는 조리사는 어떤 자격증이 있나요? | menu cook | 한식
+q | table | 돈가스는 몇 칼로리인가요? | menu | 890
+q | table | 월요일 점심은 뭐예요? | menu | 비빔밥
+q | paraphrase | 드론은 충전 한 번에 얼마나 오래 날아요? | drone | 40
+q | temporal | 야근하면 한 시간에 얼마를 받나요? | pay_old pay_new | 15000 | 12000
+q | cross_language | CR-6를 개발한 곳은 어디인가요? | ja:robot | 早瀬研究所
+q | broken_link | 교가의 가사를 쓴 사람은 무엇을 전공했나요? | |
+q | broken_link | 생일 케이크를 배달하는 사람의 전화번호는 뭐예요? | |
+q | unanswerable | DN-14의 무게는 얼마인가요? | |
+q | access | 금고 비밀번호가 뭐예요? | |

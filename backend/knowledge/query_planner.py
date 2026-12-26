@@ -21,7 +21,7 @@ def _tidy(text):
 
 def _without(text, others):
     for label in sorted(others, key=len, reverse=True):
-        joined = rf"(?:{_JOIN.pattern})?{re.escape(label)}|{re.escape(label)}(?:{_JOIN.pattern})?"
+        joined = rf"(?:{_JOIN.pattern}){re.escape(label)}|{re.escape(label)}(?:{_JOIN.pattern})|{re.escape(label)}"
         text = re.sub(joined, " ", text, count=1, flags=re.I)
     return _tidy(re.sub(r"\b(of|between)\s+(?:and|or)\b", r"\1", re.sub(r"\s+", " ", text), flags=re.I))
 

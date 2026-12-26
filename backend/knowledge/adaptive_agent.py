@@ -8,6 +8,8 @@ questions, search each part, and show both sides when documents disagree.
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from hashlib import sha256
 from time import monotonic
 from typing import TypedDict
@@ -60,6 +62,23 @@ def prime(questions, owner):
 def _ml(question, owner, ids):
     from .ml_search import search
     return search(question, owner, document_ids=ids)
+
+
+def _together(search, parts, stop):
+    """Search the parts of a question at the same time. Results keep the order of the parts, so the outcome is the same every time."""
+    from django.db import connection
+    if len(parts) < 2 or connection.in_atomic_block:  # Other threads cannot see what an open transaction has not saved.
+        return [search(part) for part in parts if not stop()]
+    context = [copy_context() for _ in parts]
+
+    def one(part):
+        try:
+            return None if stop() else search(part)
+        finally:
+            connection.close()
+    with ThreadPoolExecutor(min(len(parts), query_planner.MAX_EXPANSION)) as pool:
+        waiting = [pool.submit(c.run, one, part) for c, part in zip(context, parts)]
+        return [r for r in (w.result() for w in waiting) if r is not None]
 
 
 def _graph(question, owner, ids):
@@ -227,6 +246,17 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
         return result
     direct = research and reads_directly()
 
+    def ask(prompt):
+        """One yes/no question to the local model, or None when it cannot answer in time."""
+        if cancelled() or monotonic() >= deadline:
+            return None
+        try:
+            return timed("judging", generate, prompt, True)
+        except (RuntimeError, ValueError, TimeoutError):
+            return None
+    from .evidence_reader import calibrated
+    judge = ask if direct and generate is not None and getattr(generate, "scores", False) and calibrated() else None
+
     def step(name, action):
         """Wrap a node with limit checks and a content-free trace entry."""
         def node(state):
@@ -268,8 +298,8 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
             result = note(_ml(query, owner_sub, ids))  # Same scope; only connected evidence is lost.
         evidence, found = dict(state["evidence"]), list(result["evidence"])
         if research and state["rounds"] == 0:
-            for part in state["queries"][1:]:
-                found += note(_ml(part, owner_sub, ids))["evidence"]
+            for part in _together(lambda part: _ml(part, owner_sub, ids), state["queries"][1:], lambda: cancelled() or monotonic() >= deadline):
+                found += note(part)["evidence"]
         for row in found:
             row = dict(row, score=row.get("score", row.get("relevance", 0.0)))
             if row["chunk_id"] not in evidence or evidence[row["chunk_id"]]["score"] < row["score"]:
@@ -286,9 +316,9 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     def read(state):
         """Settle what the sources state outright. Text here is copied from them, never written by a model."""
         from . import evidence_reader
-        outcomes, rows = timed("reading", evidence_reader.read, question, state["targets"], owner_sub, ids, state["evidence"].values())
+        outcomes, rows = timed("reading", evidence_reader.read, question, state["targets"], owner_sub, ids, state["evidence"].values(), judge)
         solved = [o for o in outcomes if o["status"] in evidence_reader.SOLVED]
-        reasons = [dict(question=o["target"], reason=o["status"]) for o in outcomes if o["status"] not in evidence_reader.SOLVED]
+        reasons = [dict(question=o["target"], reason=o["status"], **({"choices": o["choices"]} if o.get("choices") else {})) for o in outcomes if o["status"] not in evidence_reader.SOLVED]
         # On the first sealed set a model was asked 7 times about facts the reader had missed: no right answer, one wrong one.
         final = not any(o["open"] for o in outcomes if o["status"] not in evidence_reader.SOLVED)
         if reasons and not final and (generate is not None or state["rounds"] < len(state["strategies"])):
@@ -300,12 +330,13 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
             for s in [*o.get("through", ()), *o["use"], *o["older"]]:
                 pk = s.row["chunk_id"]
                 entry = registry.setdefault(pk, dict(citation_id=len(registry) + 1, chunk_id=pk, filename=s.row["filename"], page=s.row["page"], excerpts=[]))
-                entry["excerpts"] += [s.text] if s.text not in entry["excerpts"] else []
+                entry["excerpts"] += [p for p in s.parts if p not in entry["excerpts"]]
                 evidence[pk] = dict(rows[pk], score=max(rows[pk]["score"], SUFFICIENT))
-                line = f"{s.text} [{entry['citation_id']}]"
-                if line not in lines:
-                    lines.append(line)
-                    older += [line] if any(s is x for x in o["older"]) else []
+                for part in s.parts:
+                    line = f"{part} [{entry['citation_id']}]"
+                    if line not in lines:
+                        lines.append(line)
+                        older += [line] if any(s is x for x in o["older"]) else []
             steps = [dict(chunk_id=s.row["chunk_id"], entity=name) for s, name in zip(o.get("through", ()), o.get("links", ()))]
             for s in o["use"] if steps else ():
                 evidence[s.row["chunk_id"]]["path"] = [step for step in steps if step["chunk_id"] != s.row["chunk_id"]]
@@ -445,8 +476,10 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
         graph.add_node(name, step("grade" if name == "grade_evidence" else name, action))
     after_grade = lambda s: END if s.get("status") else (
         "generate" if s["grade"]["sufficient"] or s["rounds"] >= len(s["strategies"]) else "retrieve")
-    graph.add_conditional_edges(START, lambda s: {"plan": "retrieve", "retrieve": "grade_evidence", "grade": after_grade(s)}[
-        s["trace"][-1]["step"].split(":")[0]] if s["trace"] else "plan", ["plan", "retrieve", "grade_evidence", "generate", END])
+    # A continued run starts after its last finished step. Only a graded one has something to decide.
+    after = dict(plan=lambda s: "retrieve", retrieve=lambda s: "grade_evidence", grade=after_grade)
+    graph.add_conditional_edges(START, lambda s: after[s["trace"][-1]["step"].split(":")[0]](s) if s["trace"] else "plan",
+                                ["plan", "retrieve", "grade_evidence", "generate", END])
     graph.add_edge("plan", "retrieve")
     graph.add_edge("retrieve", "grade_evidence")
     graph.add_conditional_edges("grade_evidence", after_grade, ["generate", "retrieve", END])

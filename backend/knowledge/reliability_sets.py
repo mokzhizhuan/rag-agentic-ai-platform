@@ -14,10 +14,11 @@ from . import reliability_cases as original
 FOLDER = Path(__file__).with_name("evaluation_sets")
 SEALS = {
     "holdout": "c3018da3db469045225027f68906379f7dbc2fa99ab9cd9ec1615bdec0119682",  # Opened on 2026-12-26 with a release candidate; development data since then.
-    "holdout2": "6976ea179569921494ae86475d31bc8487660dfb877722c142ef69e66240e55e",  # Sealed before anything was changed because of the first one.
+    "holdout2": "6976ea179569921494ae86475d31bc8487660dfb877722c142ef69e66240e55e",  # Measured once with the release of 2026-12-26. Its results are public, so it no longer counts as unseen; nothing was tuned on it.
+    "holdout3": "68631a37f709f98199f6525bf7daf47d4eb7082f01351bcc1491d0045db185dc",  # Sealed before the work on linked evidence began.
 }
-SEALED = "holdout2"  # The set that still counts as unseen.
-NAMES = ("regression", "development", "development2", "holdout", "holdout2")
+SEALED = "holdout3"  # The set that still counts as unseen.
+NAMES = ("regression", "development", "development2", "development3", "development4", "holdout", "holdout2", "holdout3")
 Case = original.Case
 
 
@@ -61,7 +62,7 @@ def parse(name, text):
         counts[language] = counts.get(language, 0) + 1
         gold = frozenset(g if ":" in g else f"{language}:{g}" for g in gold.split())
         # Names may contain a space, so only digits are split into separate values.
-        values = tuple(must.split()) if re.fullmatch(r"[\d ]+", must) else (must,) if must else ()
+        values = tuple(v.strip() for v in must.split(";")) if ";" in must else tuple(must.split()) if re.fullmatch(r"[\d ]+", must) else (must,) if must else ()
         if not gold <= set(mine) or bool(gold) == (category in original.ABSTAIN):
             raise ValueError(f"{name}: check the documents of {question!r}")
         cases.append(Case(f"{name[:3]}{name[-1] if name[-1].isdigit() else str()}-{language}-{counts[language]:02d}", language, category, question, gold, values,

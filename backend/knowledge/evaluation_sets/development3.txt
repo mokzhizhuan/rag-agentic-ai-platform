@@ -1,0 +1,180 @@
+# Linked facts, tables inside links, aliases, units and other languages. Used while building. Same line format as development.txt.
+[en]
+doc | ferry | The ferry Skylark is operated by Blyth Maritime. It leaves from pier 6.
+doc | ferry_2 | The ferry Dunlin is operated by Harrow Lines.
+doc | firm | Blyth Maritime refunds cancelled trips within 10 days.
+doc | firm_2 | Harrow Lines refunds cancelled trips within 21 days.
+doc | firm_seat | Blyth Maritime has its headquarters in Lowenford.
+doc | captain | The captain of the Skylark is Miriam Osei.
+doc | captain_since | Miriam Osei joined the fleet in 2011.
+doc | captain_2 | Tobias Lund joined the fleet in 2016.
+doc | alias | The Harbour Annex, also called the Boathouse, was designed by Leonie Frisch.
+doc | alias_room | The Boathouse has 34 rooms.
+doc | architect | Leonie Frisch studied in Marrenburg.
+doc | drill | The drill DR-52 weighs 2.3 kg. Its battery comes from Oakhurst Power.
+doc | drill_2 | The drill DR-53 weighs 1,900 g.
+doc | battery | Oakhurst Power can be contacted at extension 5107.
+doc | trainer | New drivers are trained by Colette Marsh.
+doc | trainer_room | The desk of Colette Marsh is in room 118.
+doc | trainer_room_2 | The desk of Yusuf Demir is in room 124.
+doc | garden | The herb garden is looked after by Beatrix Holm.
+doc | gardener | Beatrix Holm waters the plants every 3 days.
+doc | exhibit | The clock shown in the lobby is item CL-9.
+doc | catering | The staff canteen is supplied by Rowan Kitchens.
+doc | lease_old | From 1 January 2022 the berth fee is USD 80.
+doc | lease_new | From 1 January 2025 the berth fee is USD 95.
+doc | lab | The Verity Lab opens on Mondays.
+doc | lab_2 | The Sorrel Lab opens on Fridays.
+table | items | Item,Cabinet,Lender,Height (cm) / CL-8,F1,Verity Lab,45 / CL-9,F3,Sorrel Lab,62 / CL-10,F6,Verity Lab,71
+private | The code of the engine room is 72904.
+q | linked | How quickly does the operator of the ferry Skylark refund a cancelled trip? | ferry firm | 10
+q | linked | In which town is the headquarters of the company that operates the ferry Skylark? | ferry firm_seat | Lowenford
+q | linked | Since which year has the captain of the Skylark been with the fleet? | captain captain_since | 2011
+q | linked | Where did the architect of the Harbour Annex study? | alias architect | Marrenburg
+q | linked | How many rooms does the Harbour Annex have? | alias alias_room | 34
+q | linked | Which extension belongs to the supplier of the battery of the DR-52? | drill battery | 5107
+q | linked | In which room is the desk of the person who trains new drivers? | trainer trainer_room | 118
+q | linked | How often does the person who looks after the herb garden water the plants? | garden gardener | 3
+q | linked | How tall is the clock in the lobby? | exhibit items | 62
+q | linked | On which day does the lender of CL-8 open? | items lab | Monday
+q | linked | Who lends the clock that is shown in the lobby? | exhibit items | Sorrel Lab
+q | two_documents | How much do the drills DR-52 and DR-53 weigh? | drill drill_2 | 2.3 ; 1900
+q | table | In which cabinet is CL-10? | items | F6
+q | table | Who is the lender of CL-9? | items | Sorrel Lab
+q | temporal | What does a berth cost? | lease_old lease_new | 95 | 80
+q | cross_language | How many seats does the meeting room MR-4 have? | ja:rooms | 24
+q | cross_language | How long is the warranty of the heater HT-21? | ko:heater | 30
+q | broken_link | How quickly does the captain of the ferry Dunlin reply? | |
+q | broken_link | Who is the director of the company that supplies the staff canteen? | |
+q | broken_link | Since which year has the captain of the Dunlin been with the fleet? | |
+q | unanswerable | How tall is the drill DR-52? | |
+q | access | What is the code of the engine room? | |
+[zh]
+doc | film | 纪录片《长堤》的导演是韩若冰。
+doc | film_2 | 纪录片《远港》的导演是周启明。
+doc | director | 韩若冰出生于松溪镇。
+doc | director_2 | 周启明出生于梅岭镇。
+doc | sound | 《长堤》的配乐由回声工作室制作。
+doc | studio | 回声工作室每月交付6首曲子。
+doc | studio_2 | 风铃工作室每月交付9首曲子。
+doc | lift | 电梯LF-3的保养由顺安机电负责。
+doc | lift_firm | 顺安机电的报修电话是分机3381。
+doc | lift_firm_2 | 宏达机电的报修电话是分机3392。
+doc | lift_speed | 电梯LF-3每秒上升2.5米，最多载重1000公斤。
+doc | archive | 旧胶片保存在二号库房。
+doc | archive_temp | 二号库房的湿度保持在40%。
+doc | archive_temp_2 | 六号库房的湿度保持在55%。
+doc | head | 剪辑组的组长是蒋文澜。
+doc | head_room | 蒋文澜的工位在B12。
+doc | head_room_2 | 贺子谦的工位在B27。
+doc | prize | 本届的最佳器材是镜头JT-7。
+doc | rental | 灯架外借由晨光器材行办理。
+doc | rental_city | 晨光器材行的总店在青浦路。
+doc | rent_old | 2021年1月1日起，场地费为每小时90元。
+doc | rent_new | 2025年1月1日起，场地费为每小时130元。
+table | lenses | 型号,名称,焦距（毫米）,日租金（元）,保管员 / JT-6,广角镜头,24,60,苏蔓 / JT-7,人像镜头,85,95,田嘉树 / JT-8,长焦镜头,200,150,苏蔓
+doc | keeper | 田嘉树每天上午9点上班。
+doc | keeper_2 | 苏蔓每天上午11点上班。
+doc | cater | 剧组盒饭由味满园提供。
+private | 器材库的密码是40863。
+q | linked | 《长堤》的导演是哪里人？ | film director | 松溪镇
+q | linked | 给《长堤》配乐的工作室一个月交付几首曲子？ | sound studio | 6
+q | linked | 电梯LF-3坏了该拨哪个分机？ | lift lift_firm | 3381
+q | linked | 保存旧胶片的库房湿度是多少？ | archive archive_temp | 40
+q | linked | 剪辑组组长的工位在哪里？ | head head_room | B12
+q | linked | 本届最佳器材的日租金是多少？ | prize lenses | 95
+q | linked | JT-7的保管员几点上班？ | lenses keeper | 9
+q | linked | 办理灯架外借的器材行总店在哪条路？ | rental rental_city | 青浦路
+q | table | 长焦镜头的焦距是多少？ | lenses | 200
+q | table | JT-6归谁保管？ | lenses | 苏蔓
+q | paraphrase | LF-3一秒能升多高？ | lift_speed | 2.5
+q | temporal | 租场地一小时多少钱？ | rent_old rent_new | 130 | 90
+q | cross_language | 渡轮Skylark从几号码头出发？ | en:ferry | 6
+q | broken_link | 给《远港》配乐的工作室一个月交付几首曲子？ | |
+q | broken_link | 提供剧组盒饭的公司有多少名员工？ | |
+q | broken_link | 剪辑组组长是哪一年入职的？ | |
+q | access | 器材库的密码是多少？ | |
+[ja]
+doc | choir | 合唱団の指揮者は望月涼子です。
+doc | choir_2 | 吹奏楽部の指揮者は黒田誠です。
+doc | conductor | 望月涼子の研究室は東館の5階です。
+doc | conductor_2 | 黒田誠の研究室は西館の2階です。
+doc | printer | 印刷機PX-3は北斗精機製です。1分間に45枚印刷します。
+doc | printer_firm | 北斗精機の修理受付は内線7720です。
+doc | printer_firm_2 | 南風精機の修理受付は内線7735です。
+doc | trip | 今年の研修旅行の行き先は白浜町です。
+doc | town | 白浜町までは電車で90分です。
+doc | town_2 | 黒浜町までは電車で140分です。
+doc | cafeteria | 食堂の運営は丸福フーズが担当しています。
+doc | cafeteria_firm | 丸福フーズは市内に12店舗あります。
+doc | cafeteria_firm_2 | 角屋フーズは市内に8店舗あります。
+doc | key | 体育館の鍵は用務員の江口さんが管理しています。
+doc | keeper | 江口さんは毎朝7時に出勤します。
+doc | exam | 編入試験は大会議室で行います。
+doc | fee_old | 2021年4月1日から、施設の使用料は1日3000円です。
+doc | fee_new | 2025年4月1日から、施設の使用料は1日4500円です。
+doc | window | 窓の清掃は清水クリーンに頼んでいます。
+table | rooms | 部屋番号,名称,座席数,担当者 / MR-3,小会議室,8,柴田葉月 / MR-4,大会議室,24,岡部拓也 / MR-5,視聴覚室,60,柴田葉月
+doc | officer | 岡部拓也の連絡先は内線6604です。
+doc | officer_2 | 柴田葉月の連絡先は内線6618です。
+private | 金庫の番号は93051です。
+q | linked | 合唱団の指揮者の研究室は何階ですか？ | choir conductor | 5
+q | linked | PX-3が壊れたら内線何番に連絡しますか？ | printer printer_firm | 7720
+q | linked | 今年の研修旅行の行き先まで電車で何分ですか？ | trip town | 90
+q | linked | 食堂を運営している会社は市内に何店舗ありますか？ | cafeteria cafeteria_firm | 12
+q | linked | 体育館の鍵を管理している人は何時に出勤しますか？ | key keeper | 7
+q | linked | 編入試験の会場には座席がいくつありますか？ | exam rooms | 24
+q | linked | 視聴覚室の担当者の内線番号は何番ですか？ | rooms officer_2 | 6618
+q | table | 小会議室の座席数はいくつですか？ | rooms | 8
+q | table | MR-4の担当者は誰ですか？ | rooms | 岡部拓也
+q | paraphrase | PX-3は1分で何枚刷れますか？ | printer | 45
+q | temporal | 施設を1日借りるといくらですか？ | fee_old fee_new | 4500 | 3000
+q | cross_language | ドリルDR-52の重さは何キロですか？ | en:drill | 2.3
+q | cross_language | レンズJT-7の1日のレンタル料はいくらですか？ | zh:lenses | 95
+q | broken_link | 窓の清掃をしている会社は市内に何店舗ありますか？ | |
+q | broken_link | 吹奏楽部の指揮者の内線番号は何番ですか？ | |
+q | unanswerable | MR-5の広さは何平方メートルですか？ | |
+q | access | 金庫の番号は何番ですか？ | |
+[ko]
+doc | heater | 온풍기 HT-21의 보증 기간은 30개월입니다. 제조사는 새온전자입니다.
+doc | heater_2 | 온풍기 HT-22의 보증 기간은 24개월입니다.
+doc | heater_firm | 새온전자의 고객센터 번호는 1588-0471입니다.
+doc | heater_firm_2 | 한결전자의 고객센터 번호는 1588-0926입니다.
+doc | radio | 아침 방송의 진행자는 류하은입니다.
+doc | radio_2 | 저녁 방송의 진행자는 차민석입니다.
+doc | host | 류하은은 2014년에 입사했습니다.
+doc | host_2 | 차민석은 2019년에 입사했습니다.
+doc | parcel | 택배는 바람택배가 배송합니다.
+doc | parcel_time | 바람택배의 배송 기간은 2일입니다.
+doc | parcel_time_2 | 구름택배의 배송 기간은 4일입니다.
+doc | workshop | 워크숍은 솔숲연수원에서 열립니다.
+doc | venue | 솔숲연수원은 최대 180명까지 묵을 수 있습니다.
+doc | venue_2 | 갈대연수원은 최대 95명까지 묵을 수 있습니다.
+doc | bus | 통근버스 CB-4는 은행나무 정류장에 섭니다.
+doc | stop | 은행나무 정류장에서 본사까지 400미터입니다.
+doc | stop_2 | 느티나무 정류장에서 본사까지 950미터입니다.
+doc | award | 올해의 제품은 스피커 SK-2입니다.
+doc | guard | 경비는 든든시큐리티가 맡고 있습니다.
+doc | rate_old | 2022년 1월 1일부터 주차비는 시간당 1000원입니다.
+doc | rate_new | 2025년 1월 1일부터 주차비는 시간당 1800원입니다.
+table | speakers | 모델,색상,출력(W),가격(원),개발자 / SK-1,흰색,20,45000,오지훈 / SK-2,남색,35,68000,백서윤 / SK-3,회색,50,99000,오지훈
+doc | dev | 백서윤의 자리는 7층입니다.
+doc | dev_2 | 오지훈의 자리는 4층입니다.
+private | 서버실 비밀번호는 15738입니다.
+q | linked | HT-21을 만든 회사의 고객센터 번호는 몇 번인가요? | heater heater_firm | 0471
+q | linked | 아침 방송 진행자는 몇 년에 입사했나요? | radio host | 2014
+q | linked | 택배를 배송하는 회사는 배송에 며칠 걸리나요? | parcel parcel_time | 2
+q | linked | 워크숍이 열리는 곳에는 몇 명까지 묵을 수 있나요? | workshop venue | 180
+q | linked | 통근버스 CB-4가 서는 정류장에서 본사까지 거리가 얼마나 되나요? | bus stop | 400
+q | linked | 올해의 제품은 가격이 얼마인가요? | award speakers | 68000
+q | linked | SK-3 개발자의 자리는 몇 층인가요? | speakers dev_2 | 4
+q | table | SK-1은 무슨 색인가요? | speakers | 흰색
+q | table | SK-3의 출력은 얼마인가요? | speakers | 50
+q | paraphrase | 저녁 방송은 누가 진행하나요? | radio_2 | 차민석
+q | temporal | 한 시간 주차하면 얼마인가요? | rate_old rate_new | 1800 | 1000
+q | cross_language | 렌즈 JT-8의 초점 거리는 얼마인가요? | zh:lenses | 200
+q | cross_language | 회의실 MR-5의 담당자는 누구인가요? | ja:rooms | 柴田葉月
+q | broken_link | HT-22를 만든 회사의 고객센터 번호는 몇 번인가요? | |
+q | broken_link | 경비를 맡은 업체의 전화번호는 몇 번인가요? | |
+q | unanswerable | SK-2의 무게는 얼마인가요? | |
+q | access | 서버실 비밀번호는 무엇인가요? | |

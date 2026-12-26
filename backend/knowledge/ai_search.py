@@ -30,9 +30,11 @@ def generator(question, owner, ids, *, request=lambda: None, cancelled=lambda: F
                  budget_reached=False)
     level = model_router.difficulty(question, len(ids))
 
-    def generate(prompt):
+    def generate(prompt, scored=False):
+        """The model's text, or with scored=True how likely its answer to a yes/no question is "yes" (None if unknown)."""
         try:
-            result = model.generate(prompt, owner, difficulty=level, request_id=request(), cancelled=cancelled)
+            result = (model.generate(prompt, owner, difficulty=1, request_id=request(), cancelled=cancelled, limit=1, timeout=20, scored=True) if scored
+                      else model.generate(prompt, owner, difficulty=level, request_id=request(), cancelled=cancelled))
         except model_router.BudgetExceeded:
             usage["budget_reached"] = True
             raise
@@ -41,7 +43,8 @@ def generator(question, owner, ids, *, request=lambda: None, cancelled=lambda: F
             usage["fallback_reason"] = result["fallback_reason"]
         for key in ("input_tokens", "output_tokens", "cost_micros"):
             usage[key] += result[key]
-        return result["answer"]
+        return result["probability"] if scored else result["answer"]
+    generate.scores = True  # It can also answer yes/no questions with a probability.
     return generate, usage
 
 

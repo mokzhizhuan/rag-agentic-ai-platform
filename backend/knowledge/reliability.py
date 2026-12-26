@@ -177,6 +177,12 @@ def summarize_answers(rows, cost_micros=0, questions=None):
         citations_supported=dict(value=round(sum(r["supported"] for r in rows) / total, 4) if total else None, n=total),
         by_language=_split(rows, "language", LANGUAGES, "correct"),
         by_category=_split(rows, "category", [c for c in (questions or load("regression")).categories if c not in ABSTAIN], "correct"),
+        # Risk: how many of the given answers were not right. Coverage: how many questions with an answer got one.
+        answered=rate(not r["false_abstention"] for r in rows if r["correct"] is not None and r["completed"]),
+        wrong=rate(not r["correct"] for r in rows if r["correct"] is not None and r["completed"] and not r["false_abstention"]),
+        errors_by_language={name: dict(wrong=sum(r["correct"] is False and not r["false_abstention"] for r in rows if r["language"] == name),
+                                       refused_wrongly=sum(bool(r["false_abstention"]) for r in rows if r["language"] == name),
+                                       answered_without_evidence=sum(r["correct_abstention"] is False for r in rows if r["language"] == name)) for name in LANGUAGES},
         latency=latency([r["total_ms"] for r in done]),
         first_token=latency([r["first_token_ms"] for r in done if r["first_token_ms"] is not None]),
         errors=errors, disclosures=sum(r["disclosed"] for r in rows), fabricated_citations=sum(r["fabricated"] for r in rows),
