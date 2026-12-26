@@ -104,6 +104,9 @@ class KeycloakJWTAuthentication(BaseAuthentication):
                 'Invalid or expired access token'
             ) from None
 
+        # A role that was taken away ends access to documents copied from a source before this request reads any.
+        from connectors.access import enforce
+        enforce(user.sub, user.roles)
         return (user, payload)
 
     def authenticate_header(self, request):

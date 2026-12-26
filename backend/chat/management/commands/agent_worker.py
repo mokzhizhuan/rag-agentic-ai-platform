@@ -5,6 +5,7 @@ from django.db import close_old_connections
 from ai_frameworks.langgraph_agent.advanced.admission import AdvancedBusy
 from ai_frameworks.langgraph_agent.performance import poll_interval
 from chat.durable_execution import process_one
+from connectors.sync import process_one as sync_sources
 
 class Command(BaseCommand):
     help='Process durable read-only agent runs. Run as one supervised worker.'
@@ -21,6 +22,7 @@ class Command(BaseCommand):
             close_old_connections()
             try: worked=process_one()
             except AdvancedBusy: worked=False
+            else: worked=sync_sources() or worked
             finally: close_old_connections()
             if options['once']: return
             if not worked: sleep(interval)

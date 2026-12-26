@@ -19,6 +19,9 @@ def validate_document_scope(
             "Document owner is required."
         )
 
+    from connectors.access import enforce
+    enforce(owner_sub)
+
     if document_ids is None:
         return None
 

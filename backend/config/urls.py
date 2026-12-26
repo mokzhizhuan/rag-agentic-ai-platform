@@ -11,6 +11,7 @@ from knowledge.comparison_views import retrieval_comparison
 urlpatterns = [
     path('api/health/', health),
     path('api/workflows/', include('enterprise_workflows.urls')),
+    path('api/connectors/', include('connectors.urls')),
     path('api/lifecycle/', include('core.lifecycle_urls')),
     path('api/quality-provenance/', include('core.quality_provenance_urls')),
     path('api/health/live/', live),

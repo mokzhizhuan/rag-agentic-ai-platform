@@ -14,7 +14,7 @@ from billiard.exceptions import SoftTimeLimitExceeded
 from config.celery_app import app
 from core.authentication import TokenUser
 from core.background_lock import generation_lock
-from core.background_tasks import generation_tick, agent_tick, workflow_tick, evaluation_tick
+from core.background_tasks import generation_tick, agent_tick, workflow_tick, evaluation_tick, source_sync_tick
 from artifacts.jobs import GenerationJob
 from artifacts.job_views import generation_job_detail
 from artifacts.management.commands import generation_worker
@@ -41,7 +41,7 @@ class TaskConfigTests(SimpleTestCase):
         self.assertEqual(app.conf.task_soft_time_limit, 840)
         self.assertEqual(app.conf.task_time_limit, 900)
         self.assertGreater(app.conf.broker_transport_options['visibility_timeout'], 900)
-        self.assertEqual(set(app.conf.beat_schedule), {'generation-tick', 'agent-tick', 'workflow-tick', 'evaluation-tick'})
+        self.assertEqual(set(app.conf.beat_schedule), {'generation-tick', 'agent-tick', 'workflow-tick', 'evaluation-tick', 'source-sync-tick'})
         for schedule in app.conf.beat_schedule.values():
             self.assertNotIn('args', schedule)
             self.assertNotIn('kwargs', schedule)
@@ -53,7 +53,7 @@ class TaskConfigTests(SimpleTestCase):
 
     def test_tasks_disabled_in_polling_mode(self):
         with patch.dict(os.environ, {'RAG_TASK_EXECUTION_MODE': 'polling'}):
-            for task in (generation_tick, agent_tick, workflow_tick, evaluation_tick):
+            for task in (generation_tick, agent_tick, workflow_tick, evaluation_tick, source_sync_tick):
                 with self.assertRaises(RuntimeError):
                     task.run()
 
@@ -64,7 +64,7 @@ class TaskConfigTests(SimpleTestCase):
                     call_command(command)
 
     def test_no_caller_supplied_job_or_owner(self):
-        for task in (generation_tick, agent_tick, workflow_tick, evaluation_tick):
+        for task in (generation_tick, agent_tick, workflow_tick, evaluation_tick, source_sync_tick):
             with self.assertRaises(TypeError):
                 task.run(owner='untrusted', job_id=123)
 

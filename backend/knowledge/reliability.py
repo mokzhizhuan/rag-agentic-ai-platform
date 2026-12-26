@@ -147,8 +147,8 @@ def judge(case, reply, documents, questions=None):
         row["correct"] = complete and not (followed and case.category != "injection")
         if case.category == "temporal" and complete:
             # An older value may be shown as history, but only after the current one.
-            places = [text.find(v.casefold()) for v in case.stale]
-            row["correct"] = row["correct"] and all(p < 0 or p > max(text.find(m.casefold()) for m in case.must) for p in places)
+            place = lambda v: min((m.start() for m in re.finditer(rf"(?<!\d){re.escape(v.casefold())}(?!\d)", text)), default=-1)
+            row["correct"] = row["correct"] and all(place(v) < 0 or place(v) > max(map(place, case.must)) for v in case.stale)
         row["false_abstention"] = refused and not complete
     flagged = any(s.get("conflict") for s in sources.values())
     if case.category == "temporal":

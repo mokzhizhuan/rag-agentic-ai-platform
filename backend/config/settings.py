@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     'knowledge',
     'chat',
     'enterprise_workflows',
+    'connectors.apps.ConnectorsConfig',
     'artifacts',
 
     'ai_frameworks.observability.apps.ObservabilityConfig',

@@ -24,6 +24,7 @@ class WorkerDied(BaseException):
     """Stands in for a killed process: no handler in the application sees it."""
 
 
+@patch.dict("os.environ", RAG_RESEARCH_READER="0")  # These follow a model call through crashes and cancellation.
 class ResearchRunTests(ResearchCase):
     def setUp(self):
         super().setUp()
@@ -151,6 +152,7 @@ class ResearchRunTests(ResearchCase):
             self.assertEqual(self.start().status_code, 400)
 
 
+@patch.dict("os.environ", RAG_RESEARCH_READER="0")
 class BacklogTests(TransactionTestCase):
     """More work than workers, with every delivery repeated. Runs outside one transaction, so the locks are real."""
     login, add = ResearchCase.login, ResearchCase.add

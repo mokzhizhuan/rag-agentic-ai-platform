@@ -46,6 +46,13 @@ class State(TypedDict, total=False):
     verification: str
     status: str
     trace: list
+    reasons: list
+    older: list
+
+
+def prime(questions, owner):
+    from . import ml_search
+    ml_search.prime(questions, owner)
 
 
 def _ml(question, owner, ids):
@@ -76,6 +83,11 @@ def _setting(name, default, low, high):
     if not low <= value <= high:
         raise ValueError(f"{name} must be between {low} and {high}")
     return value
+
+
+def reads_directly():
+    """Whether research looks for a source statement before it asks a language model."""
+    return os.getenv("RAG_RESEARCH_READER", "1") == "1"
 
 
 def limits():
@@ -153,7 +165,7 @@ def restore(saved, owner, ids):
         except ValueError:
             return None
     return dict({k: v for k, v in saved.items() if k != "digests"}, evidence=evidence, registry=[], withheld=0,
-                attempts=0, answer="", conflicts=[], unanswered=[], verification="")
+                attempts=0, answer="", conflicts=[], unanswered=[], verification="", reasons=[], older=[])
 
 
 def _plan(question):
@@ -193,6 +205,7 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     if not isinstance(owner_sub, str) or not owner_sub.strip():
         raise ValueError("Owner required")
     ids, deadline = list(document_ids), monotonic() + timeout
+    direct = research and reads_directly()
 
     def step(name, action):
         """Wrap a node with limit checks and a content-free trace entry."""
@@ -218,11 +231,15 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
             detail.update(kind=planned["kind"], queries=len(planned["queries"]))
             if len(planned["queries"]) > 1:
                 strategies = ["graph", "ml", "rewrite"]
+            if direct:  # The cheapest search comes first; it is often enough.
+                strategies = ["ml", "graph", "rewrite"]
         return dict(update, strategies=strategies[:max_rounds]), None, detail
 
     def retrieve(state):
         strategy = state["strategies"][state["rounds"]]
         query = _rewrite(question) if strategy == "rewrite" else question
+        if research and state["rounds"] == 0 and len(state["queries"]) > 1:
+            prime(state["queries"], owner_sub)  # One embedding call for all parts.
         try:
             result = (_graph if strategy == "graph" else _ml)(query, owner_sub, ids)
         except RetrievalError:
@@ -246,10 +263,53 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
                      grade=dict(confidence=result["confidence"], uncovered=uncovered)),
                 "retrieve:" + strategy, dict(found=len({r["chunk_id"] for r in found})))
 
+    def read(state):
+        """Settle what the sources state outright. Text here is copied from them, never written by a model."""
+        from . import evidence_reader
+        outcomes, rows = evidence_reader.read(question, state["targets"], owner_sub, ids, state["evidence"].values())
+        solved = [o for o in outcomes if o["status"] in evidence_reader.SOLVED]
+        reasons = [dict(question=o["target"], reason=o["status"]) for o in outcomes if o["status"] not in evidence_reader.SOLVED]
+        # A model is asked only when the question names nothing that could be looked up exactly.
+        final = all(r["reason"] != "attribute_missing" or o["named"] for r, o in zip(reasons, (o for o in outcomes if o["status"] not in evidence_reader.SOLVED)))
+        if reasons and not final and (generate is not None or state["rounds"] < len(state["strategies"])):
+            return dict(reasons=reasons)  # Another search or one careful model attempt may still help.
+        if generate is None and not solved:
+            return dict(reasons=reasons)
+        evidence, registry, lines, older, found = dict(state["evidence"]), {}, [], [], []
+        for o in solved:
+            for s in [*o.get("through", ()), *o["use"], *o["older"]]:
+                pk = s.row["chunk_id"]
+                entry = registry.setdefault(pk, dict(citation_id=len(registry) + 1, chunk_id=pk, filename=s.row["filename"], page=s.row["page"], excerpts=[]))
+                entry["excerpts"] += [s.text] if s.text not in entry["excerpts"] else []
+                evidence[pk] = dict(rows[pk], score=max(rows[pk]["score"], SUFFICIENT))
+                line = f"{s.text} [{entry['citation_id']}]"
+                if line not in lines:
+                    lines.append(line)
+                    older += [line] if any(s is x for x in o["older"]) else []
+            steps = [dict(chunk_id=s.row["chunk_id"], entity=name) for s, name in zip(o.get("through", ()), o.get("links", ()))]
+            for s in o["use"] if steps else ():
+                evidence[s.row["chunk_id"]]["path"] = [step for step in steps if step["chunk_id"] != s.row["chunk_id"]]
+            if o["status"] == "contradiction":
+                sides = o["use"]
+                found.append(dict(kind="value", years=sorted({str(s.date.year) for s in sides if s.date}), statements=[
+                    dict(chunk_id=s.row["chunk_id"], document_id=s.row["document_id"], filename=s.row["filename"], text=s.text) for s in sides]))
+        answer = "\n".join(lines)
+        if answer and validate_grounded_answer(answer, list(registry.values()))["status"] != "literal_match":
+            return dict(reasons=reasons)
+        used = sorted(evidence.values(), key=lambda r: (r["chunk_id"] not in registry, -r["score"]))[:max(caps["evidence"], len(registry))]
+        return dict(reasons=reasons, withheld=sum(suspicious(r["text"]) for r in state["evidence"].values()), answer=answer or ABSTENTION, evidence={r["chunk_id"]: r for r in used}, registry=list(registry.values()), conflicts=found, older=older,
+                    unanswered=[r["question"] for r in reasons], confidence=max(state["confidence"], SUFFICIENT) if solved else state["confidence"],
+                    status="conflict" if found else "answered" if solved else "abstained", verification="literal" if solved else "")
+
     def grade(state):
         latest = state["grade"]
+        if direct and (latest["confidence"] >= MINIMUM or state["evidence"]):
+            settled = read(state)
+            if settled.get("status"):
+                return settled, "read", dict(solved=settled["status"] != "abstained", reasons=[r["reason"] for r in settled["reasons"]])
+            state = dict(state, **settled)
         sufficient = latest["confidence"] >= SUFFICIENT and not latest["uncovered"]
-        update = {"grade": dict(latest, sufficient=sufficient)}
+        update = {"grade": dict(latest, sufficient=sufficient), "reasons": state["reasons"]}
         if sufficient or state["rounds"] >= len(state["strategies"]):
             if not state["evidence"] or state["confidence"] < MINIMUM:
                 update.update(status="no_evidence", answer=ABSTENTION)
@@ -340,10 +400,13 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
                 verdict = "related"
         if verdict in ("literal_match", "entailed"):
             update.update(status="answered", verification="literal" if verdict == "literal_match" else "entailed")
-        elif verdict == "related":
+        elif verdict == "related" and not direct:
             update.update(status="excerpt", verification="literal")
         elif verdict == "abstained":
             update["status"] = "abstained"
+        elif direct:
+            # The sources state no matching fact and the model's text did not hold up: say so instead of quoting something near.
+            update.update(answer=ABSTENTION, status="abstained", verification="")
         elif state["attempts"] >= 2 and research:
             lines, missing = _excerpts(state["targets"], state["registry"], state["evidence"])
             update.update(answer="\n".join(lines) or ABSTENTION, status="excerpt" if lines else "abstained",
@@ -370,7 +433,7 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     graph.add_conditional_edges("generate", lambda s: END if s.get("status") else "verify", ["verify", END])
     graph.add_conditional_edges("verify", lambda s: END if s.get("status") else "generate", ["generate", END])
     state = State(rounds=0, evidence={}, links=[], confidence=0.0, registry=[], withheld=0, attempts=0, answer="",
-                  trace=[], queries=[question], targets=[question], conflicts=[], unanswered=[], verification="")
+                  trace=[], queries=[question], targets=[question], conflicts=[], unanswered=[], verification="", reasons=[], older=[])
     state = restore(resume, owner_sub, ids) or state if resume else state
     seen = len(state["trace"])
     for state in graph.compile().stream(state, config={"recursion_limit": 20}, stream_mode="values"):
@@ -396,5 +459,6 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
                   trace=state["trace"])
     if research:
         result.update(questions=state["queries"], conflicts=state["conflicts"], unanswered=state["unanswered"],
-                      verification=state["verification"])
+                      verification=state["verification"], reasons=state["reasons"] if state["status"] != "answered" or state["unanswered"] else [],
+                      older=state["older"])
     yield "result", result

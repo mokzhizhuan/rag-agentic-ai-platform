@@ -9,7 +9,7 @@ from .query_profile import language
 from .retrieval import RetrievalError
 
 MAX_DOCUMENTS = 200
-STAGES = dict(plan="Planning the search...", retrieve="Searching your documents...", grade="Checking the evidence...",
+STAGES = dict(read="Checking citations...", plan="Planning the search...", retrieve="Searching your documents...", grade="Checking the evidence...",
               compare="Comparing sources...", generate="Writing and checking the answer before showing it...",
               verify="Checking citations...")
 _TEXT = {
@@ -21,6 +21,19 @@ _TEXT = {
     "ko": ("문서에서 이 질문에 답할 근거를 충분히 찾지 못했습니다.", "문서의 내용이 서로 다릅니다. 두 내용을 모두 표시합니다:",
            "다음 연도와 관련이 있을 수 있습니다:", "문서에서 찾지 못함:"),
 }
+# Why there is no answer, in the words of the question's language.
+_REASONS = {
+    "en": dict(subject_missing="Your documents do not mention what you asked about.", attribute_missing="Your documents mention it, but do not state this.",
+               broken_link="One step is documented, but the document that completes it is missing.", ambiguous="More than one match is possible. Name the one you mean.",
+               uncertain="A scanned value could not be read reliably. Check the original page."),
+    "zh": dict(subject_missing="您的文档中没有提到所问的对象。", attribute_missing="您的文档提到了它，但没有说明这一点。",
+               broken_link="文档说明了其中一步，但缺少能够接上的内容。", ambiguous="有多个可能的对象，请说明您指的是哪一个。", uncertain="扫描件中的数值无法可靠识别，请查看原页面。"),
+    "ja": dict(subject_missing="文書には、お尋ねの対象が出てきません。", attribute_missing="文書に対象は出てきますが、この点は書かれていません。",
+               broken_link="途中までは確認できましたが、続きを示す文書がありません。", ambiguous="該当するものが複数あります。どれのことか指定してください。", uncertain="スキャンされた値を確実に読み取れませんでした。元のページを確認してください。"),
+    "ko": dict(subject_missing="문서에 질문하신 대상이 나오지 않습니다.", attribute_missing="문서에 대상은 나오지만 이 내용은 적혀 있지 않습니다.",
+               broken_link="한 단계는 확인했지만 다음 단계를 보여 주는 문서가 없습니다.", ambiguous="해당하는 대상이 여러 개입니다. 어느 것인지 알려 주세요.", uncertain="스캔한 값을 확실하게 읽지 못했습니다. 원본 페이지를 확인하세요."),
+}
+_OLDER = {"en": "Replaced by a newer version:", "zh": "已被新版本取代：", "ja": "新しい版に置き換えられた内容：", "ko": "새 버전으로 대체된 내용:"}
 
 
 def enabled():
@@ -30,9 +43,13 @@ def enabled():
 def compose(question, result):
     """The message shown to the user: verified lines plus fixed wording in the question's language."""
     nothing, disagree, dates, missing = _TEXT[language(question)]
+    why = [_REASONS[language(question)][r] for r in dict.fromkeys(r["reason"] for r in result.get("reasons", ())) if r in _REASONS["en"]]
     if result["answer"] in (None, "", ABSTENTION):
-        return nothing
-    lines = [result["answer"]]
+        return "\n".join([nothing, *why])
+    older = result.get("older", [])
+    lines = [line for line in result["answer"].split("\n") if line not in older]
+    if older:
+        lines += [_OLDER[language(question)], *older]
     if result["conflicts"]:
         lines.insert(0, disagree)
         years = sorted({y for c in result["conflicts"] for y in c["years"]})
