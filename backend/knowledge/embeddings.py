@@ -52,6 +52,11 @@ def config():
         return provider, os.getenv('OPENAI_EMBED_MODEL', 'text-embedding-3-small')
     raise ValidationError({'embedding': 'Invalid EMBEDDING_PROVIDER'})
 
+def mapped():
+    """Read this model from its file, so that its memory can be reclaimed. With 3.5 GB for Ollama the chat model does not fit beside it otherwise."""
+    return {'options': {'use_mmap': True}} if '1' in (os.getenv('OLLAMA_EMBED_MAPPED', '0'), os.getenv('RAG_RESEARCH_COMPACT', '0')) else {}
+
+
 def embed(texts, local_model=None):
     """``local_model`` replaces the configured one, for comparing texts that are not stored."""
     if not texts:
@@ -64,7 +69,7 @@ def embed(texts, local_model=None):
             groups = [windows(t, limit) if limit else [t] for t in texts]
             parts = [part for group in groups for part in group]
             with short_call():
-                res = local_post(requests.post, base+'/api/embed', json={'model':model, 'input': parts}, timeout=180)
+                res = local_post(requests.post, base+'/api/embed', json=dict({'model': model, 'input': parts}, **mapped()), timeout=180)
                 res.raise_for_status()
                 vectors = res.json()['embeddings']
             if limit:

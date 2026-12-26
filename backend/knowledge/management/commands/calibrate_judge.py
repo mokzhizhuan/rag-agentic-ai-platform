@@ -11,7 +11,7 @@ from ...reliability_cases import ABSTAIN
 from ...reliability_sets import SEALED, SEALS, load
 from .measure_reliability import Command as Measure
 
-OPEN_SETS = ("regression", "development", "development2", "development3", "development4", "development5", "holdout")
+OPEN_SETS = ("regression", "development", "development2", "development3", "development4", "development5", "development6", "holdout")
 assert SEALED not in OPEN_SETS and "holdout2" not in OPEN_SETS and "holdout" in SEALS
 
 

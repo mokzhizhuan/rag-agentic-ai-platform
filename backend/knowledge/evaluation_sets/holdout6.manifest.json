@@ -73,7 +73,11 @@
  "hardware": "4 shared x86 processors, 16 GB, no graphics card, no swap. Quality on this machine; memory in a container limited to 3584 MiB without swap with Ollama 0.13.5",
  "load": {
   "set": "development4",
-  "questions_per_level": 48,
+  "questions_per_level": {
+   "research": 48,
+   "standard": 24,
+   "mixed": 24
+  },
   "users": [
    1,
    2,
@@ -86,6 +90,7 @@
   ],
   "warm_runs": 2,
   "units": "milliseconds per question, MiB of container memory",
-  "cold": "first question after all models were unloaded, reported apart"
+  "cold": "first question after all models were unloaded, reported apart",
+  "note": "Fewer questions where answers are written, decided before any load or quality measurement of this set."
  }
 }

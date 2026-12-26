@@ -7,7 +7,7 @@ import os
 import threading
 import time
 from collections import deque
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass
 
@@ -33,7 +33,8 @@ def integer(name, default, low, high):
 
 
 def settings():
-    return dict(wait=integer('RAG_AI_WAIT_SECONDS', 5, 0, 30),
+    # RAG_AI_QUEUE_SECONDS: a longer queue for small servers, where four written answers in a row take more than 30 seconds.
+    return dict(wait=integer('RAG_AI_QUEUE_SECONDS', 0, 0, 120) or integer('RAG_AI_WAIT_SECONDS', 5, 0, 30),
                 connect=integer('RAG_AI_CONNECT_SECONDS', 10, 1, 30),
                 read=integer('RAG_AI_READ_SECONDS', 180, 10, 600),
                 retries=integer('RAG_AI_CONNECT_RETRIES', 1, 0, 2),
@@ -82,6 +83,7 @@ class Breaker:
 _state = Breaker()
 queued = ContextVar('ai_queue_ms', default=0.0)  # Time this request has waited for the local model, in total.
 _mutex = threading.Lock()
+_held = ContextVar('ai_turn_held', default=False)  # This request already has the turn; its calls do not queue again.
 
 
 def _enter(cfg):
@@ -143,7 +145,7 @@ def local_call(provider='ollama'):
     cfg = settings()
     # Acquire the cross-process lock before updating the process-local breaker.
     asked = time.monotonic()
-    with inference_slot(cfg):
+    with nullcontext() if _held.get() else inference_slot(cfg):
         queued.set(queued.get() + (time.monotonic() - asked) * 1000)
         probe = _enter(cfg)
         outcome = 'other'
@@ -211,9 +213,29 @@ def short_call(provider='ollama'):
             yield
         return
     asked = time.monotonic()
-    with _short():
+    with nullcontext() if _held.get() else _short():
         queued.set(queued.get() + (time.monotonic() - asked) * 1000)
         yield
+
+
+@contextmanager
+def one_turn():
+    """One turn for several short calls of one question, so it does not wait behind a written answer for each of them.
+
+    First come, first served, across processes with admission control on. The turn ends with the block, also on an
+    error or a cancellation, and with the database connection when the process dies.
+    """
+    if _held.get():
+        yield
+        return
+    asked = time.monotonic()
+    with inference_slot(settings()) if enabled() else _short():
+        queued.set(queued.get() + (time.monotonic() - asked) * 1000)
+        token = _held.set(True)
+        try:
+            yield
+        finally:
+            _held.reset(token)
 
 
 def local_post(post, url, **kwargs):

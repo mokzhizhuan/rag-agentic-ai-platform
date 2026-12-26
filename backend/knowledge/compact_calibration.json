@@ -1,0 +1,30 @@
+{
+ "embedding_model": "granite-embedding:278m",
+ "ranker_model": null,
+ "judge_model": "qwen2.5:1.5b",
+ "weights": [
+  0.408,
+  0.214,
+  1.411,
+  0.192,
+  -1.384,
+  0.192,
+  2.085,
+  1.701,
+  -1.454,
+  -1.398
+ ],
+ "direct": {
+  "said": 0.9,
+  "similarity": 0.8,
+  "lead": 0.03
+ },
+ "asked": 4,
+ "clear": 0.85,
+ "hopeless": 0.1,
+ "least": 0.55,
+ "certain": 0.65,
+ "agree": 0.6,
+ "measured": "development6, development5, development4, development3, holdout, development2, development, regression",
+ "judge_prompt": "exact, then strict"
+}

@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from core.operational_log import emit
 
+from . import evidence_routing
 from .governance import personal_data
 from .query_profile import profile
 from .route_health import LocalHealth, default_health, route_key, token
@@ -335,6 +336,9 @@ def _stream(url, model, prompt, limit, call):
     body = dict(model=model, prompt=prompt, stream=True, options=dict(num_predict=limit, num_ctx=context))
     if call.scored:
         body.update(logprobs=True, top_logprobs=8, options=dict(body["options"], temperature=0))
+        if evidence_routing.compact():
+            # Read from its file and in small steps: on a full server the chat model stays loaded and this one gives way.
+            body["options"].update(use_mmap=True, num_batch=128)
     try:
         with requests.post(url.rstrip("/") + "/api/generate", json=body, stream=True, allow_redirects=False,
                            timeout=(min(4, remaining), min(60, remaining))) as response:

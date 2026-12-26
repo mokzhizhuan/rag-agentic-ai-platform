@@ -1,4 +1,7 @@
-"""How much checking a question gets before an answer, inside the opt-in Research mode. Off unless RAG_RESEARCH_ROUTING=1.
+"""How much checking a question gets before an answer, inside the opt-in Research mode.
+
+Off unless RAG_RESEARCH_ROUTING=1 (two embedding models) or RAG_RESEARCH_COMPACT=1 (only the one that already indexes
+the documents; it wins when both are set). Each has its own weights.
 
 1. Rules that account for every word answer alone and cost nothing.
 2. When one chain is well ahead and fits, a small local model is asked about it alone. If it is sure, that is the answer.
@@ -18,13 +21,21 @@ from pathlib import Path
 ROUTES = ("direct", "clear", "compared", "second_look", "none_close", "refused", "unchecked")
 
 
+def compact():
+    return os.getenv("RAG_RESEARCH_COMPACT", "0") == "1"
+
+
 def enabled():
-    return os.getenv("RAG_RESEARCH_ROUTING", "0") == "1"
+    return compact() or os.getenv("RAG_RESEARCH_ROUTING", "0") == "1"
 
 
 @lru_cache
+def _read(name):
+    return json.loads(Path(__file__).with_name(name).read_text("utf-8"))
+
+
 def policy():
-    return json.loads(Path(__file__).with_name("routing_calibration.json").read_text("utf-8"))
+    return _read("compact_calibration.json" if compact() else "routing_calibration.json")
 
 
 def fitted(embedding_model):

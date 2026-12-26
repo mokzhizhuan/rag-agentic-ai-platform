@@ -61,7 +61,7 @@ def generator(question, owner, ids, *, request=lambda: None, cancelled=lambda: F
 
     def ask(prompt, scored):
         try:
-            result = ((model_router.judge_router(judge_model) if routed else model).generate(prompt, owner, difficulty=1, request_id=request(), cancelled=cancelled, limit=1, timeout=20, scored=True) if scored
+            result = ((model_router.judge_router(judge_model) if routed else model).generate(prompt, owner, difficulty=1, request_id=request(), cancelled=cancelled, limit=1, timeout=45 if evidence_routing.compact() else 20, scored=True) if scored
                       else model.generate(prompt, owner, difficulty=level, request_id=request(), cancelled=cancelled))
         except model_router.BudgetExceeded:
             usage["budget_reached"] = True

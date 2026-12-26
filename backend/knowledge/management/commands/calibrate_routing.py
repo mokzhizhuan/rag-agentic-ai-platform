@@ -69,7 +69,7 @@ class Command(BaseCommand):
 
     def handle(self, sets, save, **options):
         if not evidence_routing.enabled():
-            raise CommandError("Set RAG_RESEARCH_ROUTING=1 for this command.")
+            raise CommandError("Set RAG_RESEARCH_ROUTING=1 or RAG_RESEARCH_COMPACT=1 for this command.")
         collected, limits = {name: self.collect(name) for name in sets}, evidence_routing.policy()
         fixed = dict(limits, asked=evidence_reader.CONSIDERED, clear=2, hopeless=0, certain=0, direct=dict(limits["direct"], said=2))   # Everybody is asked, nothing is asked twice.
         single = dict(limits, certain=0)                                                         # The route without its second look.
@@ -107,9 +107,8 @@ class Command(BaseCommand):
                 need, options = reader.candidates(case.question)
                 options = options[:evidence_reader.CONSIDERED]
                 shown = evidence_reader.described(need, case.question, options)
-                for one, close in zip(shown, reader.closest(evidence_time.timeless(case.question), [" ".join(o["facts"]) for o in shown]) if shown else ()):
-                    one["close"] = close
-                prompts = [[evidence_reader.prompt(case.question, chain, strict=strict) for _, chain in options] for strict in (True, False)]
+                reader.compare(evidence_time.timeless(case.question), shown)
+                prompts = [[evidence_reader.looks(case.question, chain)[again] for _, chain in options] for again in (0, 1)]
                 texts = [reliability._plain(" ".join(o["facts"])) for o in shown]
                 found.append(dict(id=case.id, options=shown, strict=[ask(p) for p in prompts[0]], loose=[ask(p) for p in prompts[1]], answerable=case.category not in ABSTAIN,
                                   right=[bool(case.must) and all(m.casefold() in t for m in case.must) and {names[s.row["document_id"]] for s in chain} <= set(case.gold)

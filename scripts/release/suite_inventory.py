@@ -22,6 +22,7 @@ ADVANCED_AI_TESTS = [
     'knowledge.case_review_test',
     'knowledge.judge_comparison_test',
     'knowledge.evidence_routing_test',
+    'knowledge.compact_route_test',
     'knowledge.score_answers_test',
     'knowledge.evidence_time_test',
     'knowledge.shared_work_test',

@@ -12,6 +12,7 @@ from pathlib import Path
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
+from core.ai_resources import ResourceError, one_turn
 from core.operational_log import emit
 
 from . import answer_planner, evidence_routing, evidence_time, ml_search, query_planner
@@ -30,6 +31,9 @@ DEEPER = 10          # Passages read when the first search did not settle a ques
 SAME_LANGUAGE = .06  # Added to the similarity when choosing what to ask about: statements in another language look closer than they are.
 FITTING = .03        # The same for a statement with the asked kind of value.
 PROMPT = "Question: {question}\n\nDoes this text answer the question? It may use other words. Reply yes or no.\n\nText: {facts}"
+# The compact route asks this first: one instruction for what counts and what does not.
+EXACT = ("Decide whether the facts answer the question. Everyday wording counts. A different thing, person, time or condition does not.\n\n"
+         "Facts: {facts}\nQuestion: {question}\n\nAnswered (yes or no):")
 # Asked about the chosen chain only, when the first reply was not certain. It is stricter about who and what is meant.
 STRICT = "Facts:\n{facts}\n\nQuestion: {question}\n\nDo these facts state the answer to exactly this question, about the same thing? Reply yes or no."
 
@@ -97,6 +101,13 @@ def prompt(question, chain, strict=False):
     return STRICT.format(facts="\n".join("- " + f for f in said), question=question) if strict else PROMPT.format(facts=" ".join(said), question=question)
 
 
+def looks(question, chain):
+    """What the judge is asked first, and what when that left a doubt."""
+    if evidence_routing.compact():
+        return EXACT.format(facts=" ".join(facts(chain)), question=evidence_time.timeless(question)), prompt(question, chain, strict=True)
+    return prompt(question, chain, strict=True), prompt(question, chain)
+
+
 def facts(chain):
     """What the statements say, without the clauses that only date them. Code compares the dates."""
     return list(dict.fromkeys(evidence_time.plain(part) for s in chain for part in s.parts))
@@ -146,17 +157,19 @@ class Reader:
 
     def candidates(self, target):
         """Chains of statements that could answer this, closest in meaning first: [(similarity, chain)]."""
-        need, target = answer_planner.understand(target), evidence_time.timeless(target)
+        need, target, compact = answer_planner.understand(target), evidence_time.timeless(target), evidence_routing.compact()
+        if compact:
+            need = answer_planner.everyday(need)
         self.exact(need)
         if wide():  # Without its date words, and deeper: other wording ranks lower. The scope is the same.
-            self.add(ml_search.search(target[:1000], self.owner, document_ids=self.ids, top_k=DEEPER)["evidence"])
-        read = lambda rows: answer_planner.statements(rows, loose=True)
+            self.add(ml_search.search(target[:1000], self.owner, document_ids=self.ids, top_k=DEEPER * (2 if compact else 1))["evidence"])
+        read = lambda rows: answer_planner.statements(rows, loose=True, titles=compact)
         pool = read(self.rows.values())
         words = lambda chain: "\n".join(facts(chain))
         near = dict(zip(map(id, pool), self.similar([(target, words([s])) for s in pool[:MAX_COMPARED]])))
         ranked = sorted((s for s in pool if id(s) in near), key=lambda s: -near[id(s)] - SAME_LANGUAGE * (answer_planner.script(s.text) == answer_planner.script(target)))
         about = [s for s in ranked if answer_planner.is_about(need, s)][:STARTS]
-        starts = about + [s for s in ranked if not any(s is a for a in about)][:STARTS // 2]
+        starts = about + [s for s in ranked if not any(s is a for a in about)][:max(STARTS // 2, STARTS - len(about)) if compact else STARTS // 2]
         found = answer_planner.chains(need, pool, starts, lambda text: read(self.related(text)))
         if wide():
             pool = read(self.rows.values())  # Following a name may have found more.
@@ -180,6 +193,12 @@ class Reader:
 
     def judge(self, target, found):
         """Let the model say which chain of source statements answers the question. It writes nothing itself."""
+        if evidence_routing.compact():
+            try:
+                with one_turn():
+                    return self.route(target, *self.candidates(target), found)
+            except ResourceError as error:
+                raise RetrievalError("The local model is busy.") from error
         need, options = self.candidates(target)
         if evidence_routing.enabled():
             return self.route(target, need, options, found)
@@ -216,15 +235,19 @@ class Reader:
             raise RetrievalError("The evidence could not be compared.") from error
         return [sum(a * b for a, b in zip(asked, v)) / ((math.hypot(*asked) * math.hypot(*v)) or 1) for v in given]
 
+    def compare(self, question, options):
+        """Fill in "close": from the second embedding model, or the similarity that is already known when there is none."""
+        ranked = options and evidence_routing.policy()["ranker_model"]
+        closest = self.closest(question, [" ".join(o["facts"]) for o in options]) if ranked else [o["similarity"] for o in options]
+        for one, close in zip(options, closest):
+            one["close"] = close
+
     def route(self, target, need, options, found):
         """Check as much as this question needs, within a fixed number of model calls."""
         question, shown = evidence_time.timeless(target), described(need, target, options[:CONSIDERED])
 
-        def compare(options):
-            for one, close in zip(options, self.closest(question, [" ".join(o["facts"]) for o in options])):
-                one["close"] = close
-        put = lambda n, strict: self.ask(prompt(target, options[n][1], strict=strict))
-        best, route, asked = evidence_routing.choose(shown, lambda n: put(n, True), lambda n: put(n, False), compare)
+        put = lambda n, again: self.ask(looks(target, options[n][1])[again])
+        best, route, asked = evidence_routing.choose(shown, lambda n: put(n, 0), lambda n: put(n, 1), lambda options: self.compare(question, options))
         emit("ai.route", reason=route, count=asked, model=evidence_routing.policy()["judge_model"])
         if best is not None:
             # Two versions differ in their dates, also when a month is written as a word.
