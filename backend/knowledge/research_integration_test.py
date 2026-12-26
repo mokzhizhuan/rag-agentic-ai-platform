@@ -220,6 +220,12 @@ class ReaderTests(ResearchCase):
             self.assertEqual((result["status"], [r["reason"] for r in result["reasons"]], result["citations"]), ("abstained", [reason], []), question)
             self.assertEqual(len(result["calls"]), calls)
 
+    def test_a_model_is_asked_only_for_explanations(self):
+        self.add("To reset SKU-42, hold the red button.")
+        result = self.ask("How do I reset SKU-42?", copy_sentences("reset"))
+        self.assertEqual((result["status"], len(result["calls"])), ("answered", 1))
+        self.assertEqual(len(self.ask("What is the voltage of SKU-42?", copy_sentences("reset"))["calls"]), 0)
+
     def test_the_newer_version_answers_and_the_older_is_marked(self):
         self.add("From 1 May 2023 the entry fee is SGD 5."); self.add("From 1 May 2025 the entry fee is SGD 8.")
         result = self.ask("How much is the entry fee?", "never used")

@@ -65,7 +65,15 @@ class Reader:
         need = answer_planner.understand(target)
         self.exact(need)
         return dict(answer_planner.resolve(need, answer_planner.statements(self.rows.values()), self.similar, self.related),
-                    named=bool(need.codes or need.names))
+                    open=answer_planner.is_open(target))
+
+    def settle_each(self, question):
+        """One answer per thing when a question asks the same about several."""
+        self.exact(answer_planner.understand(question))
+        pool = answer_planner.statements(self.rows.values())
+        names = answer_planner.subjects(question, pool)
+        parts = [query_planner.only(question, name, names) for name in names]
+        return [dict(self.settle(p), target=p) for p in parts]
 
 
 def read(question, targets, owner, ids, rows):
@@ -76,8 +84,11 @@ def read(question, targets, owner, ids, rows):
     if len(targets) > 1 and any(o["status"] not in SOLVED for o in outcomes):
         # Splitting can break a question that is really one chain.
         whole = reader.settle(question)
-        if whole["status"] in SOLVED:
-            outcomes = [dict(whole, target=question)]
+        if whole["status"] in SOLVED and not answer_planner.subjects(question, answer_planner.statements(reader.rows.values())):
+            return [dict(whole, target=question)], reader.rows
+    each = reader.settle_each(question)
+    if each and all(o["status"] in SOLVED for o in each):
+        return each, reader.rows
     return outcomes, reader.rows
 
 

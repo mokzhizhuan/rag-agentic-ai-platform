@@ -289,8 +289,8 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
         outcomes, rows = timed("reading", evidence_reader.read, question, state["targets"], owner_sub, ids, state["evidence"].values())
         solved = [o for o in outcomes if o["status"] in evidence_reader.SOLVED]
         reasons = [dict(question=o["target"], reason=o["status"]) for o in outcomes if o["status"] not in evidence_reader.SOLVED]
-        # A model is asked only when the question names nothing that could be looked up exactly.
-        final = all(r["reason"] != "attribute_missing" or o["named"] for r, o in zip(reasons, (o for o in outcomes if o["status"] not in evidence_reader.SOLVED)))
+        # On the first sealed set a model was asked 7 times about facts the reader had missed: no right answer, one wrong one.
+        final = not any(o["open"] for o in outcomes if o["status"] not in evidence_reader.SOLVED)
         if reasons and not final and (generate is not None or state["rounds"] < len(state["strategies"])):
             return dict(reasons=reasons)  # Another search or one careful model attempt may still help.
         if generate is None and not solved:

@@ -17,6 +17,7 @@ from .entity_extraction import _OPENERS, mentions
 from .evidence_text import _ATTRIBUTES, _QUALIFIERS, _QUESTION, attributes, codes, fold, sentences, terms
 from .governance import suspicious
 
+TYPED = .70          # Enough when only this kind of value was asked for, except for people, whose roles all look alike.
 BRIDGE = .76         # Similarity at which different wording counts as the same property. Checked on word pairs in four languages.
 RELATED = .55        # Enough when the statement also repeats part of the asked property and gives the asked kind of value.
 MARGIN = .05         # Another statement this close is a rival, not a worse match.
@@ -26,7 +27,7 @@ MAX_STATEMENTS = 400
 _CJK = re.compile(r"[一-鿿ぁ-ヿ가-힣]")
 _NUMBER = re.compile(r"\d")
 _ONE_CODE = r"(?<![A-Za-z0-9-])[A-Za-z]{1,12}-\d+(?![A-Za-z0-9])"
-_CLASS = re.compile(rf"([一-鿿ァ-ヿ]{{1,10}}|[가-힣]{{1,8}}\s)?{_ONE_CODE}(号)?")
+_CLASS = re.compile(rf"((?:(?![的是为由在])[一-鿿ァ-ヿ]){{1,10}}|[가-힣]{{1,8}}\s)?{_ONE_CODE}(号)?")
 # What kind of value answers the question. The first match wins.
 _KINDS = {kind: re.compile(pattern, re.I) for kind, pattern in (
     ("clock", r"\bwhat time\b|\bat what hour\b|几点|何時(?!間)|몇\s?시(?!간)"),
@@ -41,6 +42,7 @@ _KINDS = {kind: re.compile(pattern, re.I) for kind, pattern in (
     ("length", r"\bhow (?:far|tall|wide|deep|high)\b|\bhow many (?:kilomet|met)\w+\b|多远|多高"),
     ("money", r"\bhow much\b.{0,60}\b(?:pay|costs?|charged?|price|fee)\b|\b(?:pay|costs?|price|fee|fare|rent)\b|多少钱|价格|费用|[费費]是多少|花.{0,6}钱"
               r"|いくら|料金|価格|値段|얼마.{0,8}(?:내|냅|지불|듭|드나)|돈이?\s?얼마|가격|요금(?!제)|비용|료는|비는\s?얼마"),
+    ("people", r"\bhow many (?:people|persons)\b|(?:几|多少)(?:个|名|位)?人|何(?:人|名)|몇\s?(?:명|분(?=이|을|까지))"),
     ("person", r"\bwho(?:se|m)?\b|谁|哪位|誰|누구|누가"),
     ("place", r"\bwhere\b|哪里|哪儿|在哪|どこ|어디"),
     ("number", r"\bhow (?:many|much)\b|多少|几|いくつ|何|どのくらい|どれ(?:だけ|くらい)|얼마|몇"),
@@ -51,6 +53,7 @@ _KIND_IN_TEXT = {
     "date": r"\b(?:" + "|".join(_MONTHS) + r"|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b|(?<!\d)(?:19|20)\d{2}(?!\d)|\d\s?[月월日일号]|星期.|周[一二三四五六日]|.曜日|요일|:\d\d|\d\s?(?:[ap]m\b|点|時(?!間)|시(?!간))",
     "age": r"\d\s?(?:岁|歳|살)|\byears old\b|\baged? \d",
     "temperature": r"\d\s?(?:°|℃|度|도)|degrees",
+    "people": r"\d[\d,]*\s?(?:人|名|位|명|people|persons?|passengers?|guests?|pupils?|students?|visitors?|employees|seats?)\b|\d[\d,]*\s?(?:人|名|位|명)",
     "speed": r"\d\s*(?:knots?|km/h|kph|mph|m/s|节|公里/小时|ノット|노트)|시속",
     "place": r"\b(?:in|at|on|from|near|to)\b|位于|在|号|楼|にあり|室|階|で|에\s?있|에서|호|층",
 }
@@ -59,7 +62,7 @@ _COLUMNS = {   # What a table column is called when it holds this kind of value.
     "speed": r"km/h|mph|knots?|m/s|speed|速|속도", "date": r"date|day|month|year|日期|日付|年|月|日|날짜|월|일",
     "money": r"SGD|USD|EUR|JPY|KRW|CNY|GBP|[$€£¥₩]|price|cost|fee|rent|元|円|원|价|費|费|料|価格|가격|요금|료|비용",
     "mass": r"\b(?:g|kg|lb|t)\b|weight|重|무게|중량|公斤|キロ", "length": r"\b(?:mm|cm|m|km)\b|length|distance|range|height|width|距离|距離|米|公里|거리|길이|높이",
-    "temperature": r"°|℃|temperature|温度|온도", "age": r"\bage\b|年龄|年齢|나이",
+    "temperature": r"°|℃|temperature|温度|온도", "people": r"people|capacity|persons|人数|定員|정원|容纳|인원", "age": r"\bage\b|年龄|年齢|나이",
 }
 _AMOUNT = re.compile(r"\b(?:quantity|qty|count|stock|amount)\b|数量|個数|在庫|库存|수량|재고", re.I)
 _COUNTER = re.compile(r"(?:几|何|몇\s?)([^\W\d_ぁ-ゖ])|\b(?:which|what|how many) ([a-z]{3,})\b", re.I)
@@ -73,9 +76,10 @@ company companies firm use uses using each every per one ones inside into out an
 _NEUTRAL = {  # Words that only repeat which kind of value is wanted.
     "money": r"\b(?:pay\w*|cost\w*|spend\w*|buy\w*|purchase\w*|price\w*|charged?|money)\b|买|购|花|交|付|钱|要|買う?|払\w*|必要|だと|사려면|내나요|내야|돈이?|필요\w*|쓰면|\b(?:month|year|day)\b|[每毎][月年天日]|一天|매[달월년일]",
     "time": r"\btime\b|以内|이내|within|需要|时间|かかり\w*|時間|걸\w+|시간", "speed": r"\b(?:go|run|travel|move)\b|走る?|出|でき\w*", "date": r"\b(?:year|month|day|date)\b",
-    "temperature": r"\btemperature\b|温度|온도",
+    "temperature": r"\btemperature\b|温度|온도", "length": r"\b(?:kilomet\w*|met(?:er|re)s?|long|tall|wide|deep|high|far)\b|长|高|远|宽|長さ|高さ|길이|높이",
+    "people": r"\b(?:people|persons?)\b|人|名|명",
 }
-_IMPLIED = {"money": {"price"}, "mass": {"weight"}, "person": {"person", "maker", "supplier"}, "temperature": {"temperature"}}
+_IMPLIED = {"money": {"price"}, "mass": {"weight"}, "person": {"person", "maker", "supplier"}, "temperature": {"temperature"}, "people": {"capacity"}}
 _EFFECTIVE = re.compile(r"\b(?:from|since|as of|effective|valid|dated|version|revised|updated|policy|rules?|regulation)\b|自.{0,16}起|起|生效|版|规定|から|以降|付|規定|改定|改訂|부터|시행|규정|개정", re.I)
 # Says that two names mean the same thing, which connects them whatever was asked.
 _IDENTITY = re.compile(r"\b(?:is|are) (?:model|type|also called|known as)\b|型号[是为]|型番は|又称|别名|別名|モデル名?は|모델명?은", re.I)
@@ -198,12 +202,22 @@ def understand(text):
 _VALUE = re.compile(r"\S*\d\S*[가-힣]\S*(?=\s|$)|\d[\d,.]*\s?(?:分钟|小时|个月|公斤|公里|新元|グラム|キログラム|リットル|時間|か月|ヶ月|[GMKT]B|kg|km|cm|mm|[元円日天周週月年分秒时時点升米本枚台名人度%回巻個个])?以?内?")
 
 
+# Asks for an explanation rather than one fact. Only these are worth a language model when no statement fits.
+_OPEN = re.compile(r"\bhow (?:do|does|did|can|should|to|is|are)\b|\bwhy\b|\bwhat (?:does|do|did|happens|should)\b|\b(?:explain|describe|summari[sz]e|overview|tell me about|say about|steps?|compare|differences?)\b"
+                   r"|如何|怎么|怎样|为什么|说明|概述|总结|介绍|步骤|区别|どうやって|どのよう|なぜ|説明|概要|手順|まとめて|違い|어떻게|왜|설명|요약|절차|차이", re.I)
+
+
+def is_open(question):
+    folded = fold(question)
+    return bool(_OPEN.search(folded)) and not any(p.search(folded) for p in _KINDS.values())
+
+
 def _without_codes(text):
     """Remove codes together with the word that says what kind of thing they are, unless that word names a property."""
     def keep(match):
         word = (match.group(1) or "").strip()
         return " " + " ".join(m.group() for n in attributes(word) for m in _ATTRIBUTES[n].finditer(word)) + " "
-    text = re.sub(rf"(?:\bthe |^)[a-z]+ (?={_ONE_CODE})", " ", text, flags=re.I)
+    text = re.sub(rf"\b([a-z]+) (?={_ONE_CODE})", lambda m: " " if m.group(1).casefold() not in _PLAIN and not attributes(m.group(1)) else m.group(), text, flags=re.I)
     return _CLASS.sub(keep, text)
 
 
@@ -339,16 +353,20 @@ def _kind_fits(need, s):
         return kind in s.values
     if kind == "time":
         return bool({"time", "clock"} & s.values.keys())
+    if kind == "person":  # A number is no person, unless the statement also names a role.
+        return bool(s.attributes & _IMPLIED["person"]) or not _NUMBER.search(re.sub(_ONE_CODE, " ", s.folded))
     if kind == "number":
         return bool(_NUMBER.search(re.sub(r"[A-Za-z]{1,12}-\d+", " ", _DATE_EN.sub(" ", _DATE.sub(" ", s.folded)))))
     return True
 
 
-def _said(s):
-    """What a statement says about its subject."""
+def _said(s, kind=""):
+    """What a statement says about its subject, without the person it names when a person is asked for."""
     if s.header:
         return re.sub(r"[（(][^（）()]{1,12}[）)]", " ", s.header)
     said = s.folded
+    if kind == "person" and (match := re.match(r"(.+?)(?:は|是|(?<=[가-힣])[은는](?=\s))", said[len(s.subject):])):
+        return _without_codes(match.group(1))
     for name in [*s.names, s.subject]:
         said = re.sub(re.escape(name), " ", said, flags=re.I) if name else said
     return _without_codes(said)
@@ -364,7 +382,9 @@ def _judge(need, found, similar, path=()):
             continue
         target = need.target - settled
         known = target & s.attributes
-        if not known and (s.attributes - settled) and (target or not s.attributes & _IMPLIED.get(need.kind, set())):
+        if path and target and not known and not s.attributes - settled:
+            target = set()  # The property may be worded differently here; its words still have to be matched below.
+        if not known and (s.attributes - settled) and (target or need.kind and not s.attributes & _IMPLIED.get(need.kind, set())):
             stated_other = True  # It states a known property, and that is not the one asked for.
         else:
             stated_other = False
@@ -380,7 +400,7 @@ def _judge(need, found, similar, path=()):
             asked = _remainder(asked, _words(s.label.replace("\n", " ").casefold()))[0]
         elif s.subject:
             asked = _remainder(asked, s.subject)[0]
-        said = _words(_said(s))
+        said = _words(_said(s, need.kind))
         left, right = _remainder(asked, said)
         left = _KINDS["number"].sub(" ", left).strip() if _CJK.search(left) else left
         if s.header and need.kind == "number" and _AMOUNT.search(s.header) and not need.target:
@@ -398,7 +418,11 @@ def _judge(need, found, similar, path=()):
             if right:
                 # In English every open word has to be matched, so one good match cannot carry an unrelated word.
                 parts = left.split() if not _CJK.search(left) and len(left.split()) <= 3 else [left]
-                open_pairs.append((s, [(part, right) for part in parts], bool(known), RELATED if repeats and not known else BRIDGE))
+                foreign = bool(_CJK.search(left)) != bool(_CJK.search(right))  # Known words are only listed per language.
+                # A row with one fitting column, whose name says nothing more, leaves little to confuse.
+                alone = s.header and need.kind in _COLUMNS and len(right.split()) == 1 and sum(o.row is s.row and _kind_fits(need, o) for o in found) == 1
+                least = RELATED if alone else TYPED if foreign and known else BRIDGE if known or target and not foreign else RELATED if repeats else TYPED if need.kind in _KIND_IN_TEXT or need.kind in ("money", "mass", "length", "time") else BRIDGE
+                open_pairs.append((s, [(part, right) for part in parts], bool(known), least))
             elif repeats:
                 accepted.append((1.5, s))  # The statement adds nothing but the value to what the question repeats.
     if open_pairs:
@@ -479,6 +503,16 @@ def _asks_for(need, s):
     return _remainder(asked, _words(_said(s)))[0] != asked
 
 
+def subjects(question, pool):
+    """Different things one question asks the same about, such as two rooms and their capacity."""
+    folded = fold(question)
+    named = ["-".join(c) for c in sorted(codes(question))] or _names(question)
+    if len(named) < 2:
+        found = {s.subject for s in pool if s.subject and s.subject.casefold() in folded.casefold()}
+        named = [n for n in found if not any(n != other and n in other for other in found)]
+    return sorted(named, key=lambda n: folded.casefold().find(n.casefold())) if 2 <= len(named) <= 4 else []
+
+
 def resolve(need, pool, similar, expand=lambda text: []):
     """Answer one need from these statements.
 
@@ -491,10 +525,11 @@ def resolve(need, pool, similar, expand=lambda text: []):
     if not about:
         known = any(need.codes & s.codes or any(n.casefold() in s.folded.casefold() for n in need.names) for s in pool)
         return dict(status="attribute_missing" if known or not (need.codes or need.names) else "subject_missing", use=[], older=[])
+    found = dict(use=[], older=[], about=True)
     direct = _judge(need, about, similar)
     if direct:
         sure = [d for d in direct if not d[1].doubtful]
-        return _settle(need, sure) if sure else dict(status="uncertain", use=[], older=[])
+        return _settle(need, sure) if sure else dict(found, status="uncertain")
     # A link: each further statement is about a thing the one before names for the first time.
     join = lambda last, options: [(s, name) for s in options if s.text != last.text and not s.header and not s.doubtful and (name := _join(need, last, s))]
     paths = [([s], []) for s in about if not s.header and not s.doubtful and _asks_for(need, s)]
@@ -513,9 +548,9 @@ def resolve(need, pool, similar, expand=lambda text: []):
             break
         paths = longer[:20]
     if not chains:
-        return dict(status="broken_link" if partial else "attribute_missing", use=[], older=[])
+        return dict(found, status="broken_link" if partial else "attribute_missing")
     chains.sort(key=lambda c: -c[0])
     if len({tuple(c[3]) for c in chains}) > 1:
-        return dict(status="ambiguous", use=[], older=[])
+        return dict(found, status="ambiguous")
     settled = _settle(need, [(c[0], c[2]) for c in chains])
     return dict(settled, status="linked" if settled["status"] == "direct" else settled["status"], through=chains[0][1], links=chains[0][3])

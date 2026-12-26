@@ -26,6 +26,11 @@ def _without(text, others):
     return _tidy(re.sub(r"\b(of|between)\s+(?:and|or)\b", r"\1", re.sub(r"\s+", " ", text), flags=re.I))
 
 
+def only(question, name, names):
+    """The question about one of several things it names, without the others."""
+    return _without(question, [n for n in names if n != name])
+
+
 def _entities(text):
     """Entities in the question, leaving out a second name given in brackets."""
     return list(dict.fromkeys(m["label"] for m in mentions(text) if not m["alias_of"]))

@@ -34,6 +34,7 @@ class DirectTests(unittest.TestCase):
         for question, text in (("How long is the training for the lamp LT-8?", "Let the lamp LT-8 cool for 40 minutes before opening it."),
                                ("Who founded Alder House?", "The head chef at Alder House is Mia Chen."), ("How old is the head chef of Alder House?", "The head chef at Alder House is Mia Chen."),
                                ("What is the phone number of the person who runs Alder House?", "Alder House is run by Mia Chen."),
+                               ("青松楼归谁管？", "青松楼共有46个房间。"), ("オリーブ館の館長の誕生日はいつですか？", "オリーブ館の館長は陳美です。"),
                                ("桤木小馆是谁创办的？", "桤木小馆的主厨是陈美。"), ("はんのき亭を創業したのは誰ですか？", "はんのき亭の料理長は陳美です。"), ("오리나무집은 누가 창업했습니까?", "오리나무집의 주방장은 진미입니다."),
                                ("How many wheels does the cart LT-8 have?", "The cart LT-8 holds up to 12 boxes."),
                                ("What is the colour of the lamp LT-8?", "The price of the lamp LT-8 is EUR 40."),
@@ -70,6 +71,14 @@ class DirectTests(unittest.TestCase):
         self.assertEqual(ask("What does the lamp LT-8 weigh?", "The lamp LT-8 weighs 2 kg.", "The weight of the lamp LT-8 is 2000 g.")[0], "direct")
 
 
+class OpenQuestionTests(unittest.TestCase):
+    def test_only_explanations_are_left_to_a_model(self):
+        for question in ("How do I reset the lamp LT-8?", "Summarise the travel policy.", "What does the policy say about hotels?", "台灯怎么重置？", "ランプはどうやって初期化しますか？", "램프를 어떻게 초기화합니까?"):
+            self.assertTrue(planner.is_open(question), question)
+        for question in ("What is the battery life of the LT-8?", "How long does the LT-8 last?", "Who runs Alder House?", "台灯LT-8多少钱？", "いつ開きますか？", "누가 운영합니까?"):
+            self.assertFalse(planner.is_open(question), question)
+
+
 class VersionTests(unittest.TestCase):
     old, new = "From 1 May 2023 the entry fee is EUR 5.", "From 1 May 2025 the entry fee is EUR 8."
 
@@ -91,6 +100,14 @@ class VersionTests(unittest.TestCase):
 
     def test_without_dates_on_both_nothing_is_called_outdated(self):
         self.assertEqual(self.outcome("How much is the entry fee?", self.old, "The entry fee is EUR 8.")["status"], "contradiction")
+
+
+class SeveralTests(unittest.TestCase):
+    def test_things_named_together(self):
+        pool = planner.statements([row(1, "青松楼共有46个房间。"), row(2, "银杏楼共有38个房间。"), row(3, "桂花楼共有20个房间。")])
+        self.assertEqual(planner.subjects("青松楼和银杏楼各有多少个房间？", pool), ["青松楼", "银杏楼"])
+        self.assertEqual(planner.subjects("青松楼有多少个房间？", pool), [])
+        self.assertEqual(planner.subjects("How heavy are the lamps LT-9 and LT-8?", []), ["LT-9", "LT-8"])
 
 
 class LinkTests(unittest.TestCase):
@@ -132,6 +149,7 @@ class TableTests(unittest.TestCase):
         for question, value in (("How much does the LT-9 cost?", "LT-9 — Price (EUR): 55"), ("How heavy is the LT-8?", "LT-8 — Weight (kg): 3")):
             self.assertEqual(ask(question, *rows), ("direct", [value]))
         self.assertNotEqual(ask("What colour is the LT-8?", *rows)[0], "direct")
+        self.assertNotEqual(ask("What does parking near the LT-8 cost?", table(1, ["Lamp", "Bicycle fee (EUR)"], ["LT-8", "4"]), similarity=.72)[0], "direct")
         self.assertNotEqual(ask("How much is a bracket?", table(1, ["Item", "Quantity"], ["Bracket", "85"]))[0], "direct")
 
     def test_an_uncertain_reading_is_never_a_fact(self):
