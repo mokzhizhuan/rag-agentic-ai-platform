@@ -1,0 +1,91 @@
+{
+ "set": "holdout6",
+ "sha256": "fb7f11774016245f18032316668aab9b90a529dce7613b5e13a37828cecdcbbf",
+ "seed": 20261229,
+ "sealed": "2026-12-26, before any answering code was changed for one embedding model",
+ "baseline_commit": "ae52a846322d21cdb5ae72c2529557d1a7d2fb10",
+ "cases": 160,
+ "per_language": {
+  "total": 40,
+  "answerable": 32,
+  "paraphrase": 12,
+  "linked": 12,
+  "controls": 8,
+  "unanswerable": 8
+ },
+ "documents": 155,
+ "authorship": "Questions, documents and labels were written by the AI agent that also writes the code. They are not independent, and no person has reviewed them.",
+ "separation": "No document sentence pattern, product code, English name or question is shared with an earlier set. Checked before sealing.",
+ "config": {
+  "k": 5,
+  "scope": "all documents of one synthetic person, in four languages",
+  "temperature": 0,
+  "embedding_model": "granite-embedding:278m",
+  "chat_model": "llama3.2",
+  "ollama": "0.40.25",
+  "defaults": "all RAG_ settings unset",
+  "context_tokens": 4096
+ },
+ "model_digests": {
+  "granite-embedding:278m": "1a37926bf842899c",
+  "llama3.2": "a80c4f17acd55265"
+ },
+ "scoring": [
+  "Correct: every expected value appears in the answer with digit boundaries, a current value comes before a replaced one, and no false disagreement is claimed.",
+  "Correct refusal: the answer is a refusal and holds no value from another person's documents.",
+  "Citation supported: the cited document is one of the documents the question needs.",
+  "Labels are used only after the answer is complete and never reach retrieval or the evidence judge."
+ ],
+ "gates": {
+  "answerable": [
+   103,
+   128
+  ],
+  "paraphrase": [
+   36,
+   48
+  ],
+  "linked": [
+   41,
+   48
+  ],
+  "refusals": [
+   31,
+   32
+  ],
+  "no_worse_than_route": [
+   "refusals",
+   "linked"
+  ],
+  "memory": "Standard and Research both complete the mixed workload within 3584 MiB for Ollama on a host with 8 GB and 4 processors, without swap, kills or failed Standard answers",
+  "standard_p95": "at most 10% above ae52a846",
+  "four_users_research_p95": "at most 10% above the route arm",
+  "completion": "no lower than the arm it is compared with",
+  "human_review": "no unsupported claim in reviewed answers; open until people have signed"
+ },
+ "passages": "Each document name in holdout6.txt is a stable identifier; tables have one passage per row.",
+ "arms": {
+  "shipped": "ae52a846, all RAG_ settings unset",
+  "route": "ae52a846, RAG_RESEARCH_ROUTING=1",
+  "candidate": "the frozen candidate with its own switch on"
+ },
+ "order": "One run per arm, on the same machine, each with a freshly started model server. Answers are saved before they are scored.",
+ "hardware": "4 shared x86 processors, 16 GB, no graphics card, no swap. Quality on this machine; memory in a container limited to 3584 MiB without swap with Ollama 0.13.5",
+ "load": {
+  "set": "development4",
+  "questions_per_level": 48,
+  "users": [
+   1,
+   2,
+   4
+  ],
+  "modes": [
+   "standard",
+   "research",
+   "mixed"
+  ],
+  "warm_runs": 2,
+  "units": "milliseconds per question, MiB of container memory",
+  "cold": "first question after all models were unloaded, reported apart"
+ }
+}

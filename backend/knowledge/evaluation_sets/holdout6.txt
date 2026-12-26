@@ -1,0 +1,325 @@
+# Sealed before any answering code was changed for one embedding model. Same line format as development.txt.
+# Documents and questions of each language are in the order random.Random(20261229).shuffle gives.
+[en]
+doc | toilets | Changing rooms are in the red boathouse.
+doc | pier_2 | Heron Pier is 240 metres long.
+doc | cook | Bessie Thorne grows her herbs on Skerry Island.
+doc | chief | The chief instructor is Yvonne Achterberg.
+doc | food | Sandwiches are sold at the slipway kiosk until 15:30.
+doc | sick | Seasick pupils are brought ashore by the safety boat.
+doc | jacket | Life jackets are lent to every pupil for free.
+doc | island | Skerry Island has 74 inhabitants.
+doc | locker | Tobias Renn keeps his gear in locker 46.
+doc | engine_firm_2 | Oakhampton Marine is shut on Thursdays.
+doc | wetsuit | Hiring a wetsuit is GBP 7 a day.
+doc | certificate | The certificate is posted within three weeks of the exam.
+doc | crew_new | Safety order of 9 May 2023: a dinghy may carry up to 4 people.
+doc | boats_b | The school owns 36 boats.
+doc | soup | The harbour soup is cooked by Bessie Thorne.
+doc | chief_past | Yvonne Achterberg used to be a lighthouse keeper.
+doc | island_2 | Merle Island has 118 inhabitants.
+doc | chief_past_2 | Dominic Farrow used to be a piano tuner.
+doc | wetsuit_2 | Hiring a dry bag is GBP 2 a day.
+doc | loft | Merrow Loft has 16 sailmakers.
+doc | boats_a | The school owns 29 boats.
+doc | glasses | Glasses should be tied on with a cord.
+doc | flagship | The school's flagship is the dinghy DG-21.
+private | The fuel store opens with 38275.
+table | fleet | Boat,Length (m),Built,Keeper / DG-21,4.2,2011,Tobias Renn / DG-24,3.6,2017,Agnes Kirby / DG-27,5.1,2008,Tobias Renn
+doc | fee_old | From 1 March 2021 a mooring costs GBP 310 a season.
+doc | engine_firm | Quillfeather Marine is shut on Mondays.
+doc | weather | Lessons are called off when gusts pass 28 knots.
+doc | regatta | This year's regatta starts from Gull Pier.
+doc | crew_old | Safety order of 9 May 2020: a dinghy may carry up to 5 people.
+doc | engine | The launch SB-7 is repaired by Quillfeather Marine.
+doc | radio | The radio mast was donated by the Calder Trust.
+doc | chinese | The Chinese-speaking helper is 尤思涵.
+doc | fee_new | From 1 March 2026 a mooring costs GBP 365 a season.
+doc | swim | Pupils must be able to swim 50 metres.
+doc | latecomers | Anyone arriving after the briefing sails the following day instead.
+doc | sails | The sails are sewn by Merrow Loft.
+doc | locker_2 | Agnes Kirby keeps her gear in locker 53.
+doc | groups | Private charters are handled by Leopold Vance.
+doc | pier | Gull Pier is 190 metres long.
+doc | loft_2 | Tarrant Loft has 23 sailmakers.
+q | paraphrase | I overslept and missed the introduction. When do I get to sail? | latecomers | following day
+q | broken_link | What was the deputy instructor's earlier job? | |
+q | linked | On which day does the Chinese-speaking helper have a shift? | chinese zh:shift | 周四
+q | unanswerable | How long is the DG-22? | |
+q | paraphrase | How far do I need to get through the water on my own before I may join? | swim | 50
+q | broken_link | How long is the pier from which last year's regatta started? | |
+q | access | What opens the fuel store? | |
+q | table | Who looks after the DG-27? | fleet | Tobias Renn
+q | linked | How long is the pier from which this year's regatta starts? | regatta pier | 190
+q | paraphrase | What do I owe for a waterproof sack? | wetsuit_2 | 2
+q | linked | How many people live on the island where the harbour soup's cook grows herbs? | soup cook island | 74
+q | paraphrase | Whom do I ask if my company wants a boat just for itself? | groups | Leopold Vance
+q | paraphrase | When is it too windy to go out? | weather | 28
+q | table | In which year was the DG-24 built? | fleet | 2017
+q | linked | How many people work as sailmakers at the firm that sews the school's sails? | sails loft | 16
+q | linked | On which day is the company closed that repairs the SB-7? | engine engine_firm | Monday
+q | linked | Where are the herbs grown by the person who cooks the harbour soup? | soup cook | Skerry Island
+q | paraphrase | How do I stop my specs from falling into the sea? | glasses | cord
+q | paraphrase | Do I have to buy something to keep me afloat? | jacket | free
+q | temporal | What does a mooring cost per season? | fee_old fee_new | 365 | 310
+q | linked | In which year was the school's flagship built? | flagship fleet | 2011
+q | paraphrase | I passed. How long until I hold the paper in my hands? | certificate | three weeks
+q | linked | In which locker does the keeper of the flagship store gear? | flagship fleet locker | 46
+q | paraphrase | By what time should I grab a snack by the water? | food | 15:30
+q | temporal | How many people were allowed in a dinghy in 2021? | crew_old | 5
+q | conflict | How many boats does the school own? | boats_a boats_b | 29 36
+q | linked | In which locker does the keeper of the DG-24 store gear? | fleet locker_2 | 53
+q | unanswerable | What does a diving course cost? | |
+q | paraphrase | Where can I get out of my wet clothes? | toilets | red boathouse
+q | unanswerable | How fast is the launch SB-7? | |
+q | paraphrase | What would I pay to borrow a neoprene suit? | wetsuit | 7
+q | linked | What was the chief instructor's earlier job? | chief chief_past | lighthouse
+q | lookup | How many sailmakers does Tarrant Loft have? | loft_2 | 23
+q | lookup | How long is Heron Pier? | pier_2 | 240
+q | paraphrase | What happens if I start feeling ill on the waves? | sick | safety boat
+q | linked | How long is the school's flagship? | flagship fleet | 4.2
+q | broken_link | How many people work for the trust that donated the radio mast? | |
+q | cross_language | How many tatami mats does room RJ-8 have? | ja:rooms | 12
+q | broken_link | On which day is the company closed that repairs the SB-9? | |
+q | linked | How many staff does the maker of the paraglider PG-3 have? | zh:glider zh:glider_firm | 85
+[zh]
+table | peaks | 山峰,海拔（米）,步道（公里）,巡山员 / 鹰嘴峰,1450,6,景若兰 / 莲花峰,1120,4,晏书航 / 骆驼峰,1680,9,景若兰
+doc | bridge | 青石桥建于1936年。
+doc | shuttle | 上山的班车从青石桥出发。
+doc | glider_firm | 凌云伞业有85名员工。
+doc | sites_b | 基地有9个起飞场。
+doc | english | 英语翻译是Dominic Farrow。
+doc | sites_a | 基地有7个起飞场。
+doc | glider_firm_2 | 飞鸿伞业有140名员工。
+doc | age | 未满14岁的孩子需要家长签字。
+doc | tent_2 | 晏书航的帐篷是25号。
+doc | coach_past_2 | 柏雨声曾经是调酒师。
+doc | shift | 尤思涵每周四值班。
+doc | price_new | 2026年4月8日起，双人飞行每次760元。
+doc | honey | 食堂的豆腐来自杏花村豆坊。
+doc | sick | 感到头晕时请拍教练的左肩。
+doc | rule_old | 2021年2月17日起施行的办法：每天最多放飞60人。
+doc | clouds | 云底低于200米时停止起飞。
+doc | shoes | 飞行时必须穿高帮鞋。
+private | 装备库的密码是60943。
+doc | rest | 每次飞行之间至少休息40分钟。
+doc | shift_2 | 房晓冬每周六值班。
+doc | price_old | 2022年4月8日起，双人飞行每次680元。
+doc | video | 飞行录像另收88元。
+doc | coach | 本季的总教练是温子墨。
+doc | weight | 体重超过95公斤的客人不能双人飞行。
+doc | bridge_2 | 白沙桥建于1968年。
+doc | camera | 自带相机要系上安全绳。
+doc | tent | 景若兰的帐篷是18号。
+doc | peak | 今年的比赛在鹰嘴峰举行。
+doc | coach_past | 温子墨曾经是地质队员。
+doc | master | 龚月娥每天凌晨4点开工。
+doc | rebook | 因天气取消的飞行可在一年内改期。
+doc | complain | 投诉和建议由邵清和受理。
+doc | pickup | 降落后由面包车把客人送回山顶。
+doc | rule_new | 2025年2月17日起施行的办法：每天最多放飞45人。
+doc | glider | 滑翔伞PG-3由凌云伞业生产。
+doc | meal | 山顶食堂只收现金。
+doc | mast | 山顶的风向标由远航基金会捐赠。
+doc | master_2 | 储大海每天凌晨5点开工。
+doc | mill | 杏花村豆坊的师傅是龚月娥。
+q | paraphrase | 对服务不满意该跟谁说？ | complain | 邵清和
+q | linked | 本季总教练以前是做什么的？ | coach coach_past | 地质队员
+q | table | 莲花峰海拔多少米？ | peaks | 1120
+q | paraphrase | 我想拿自己的相机拍照，有什么要求？ | camera | 安全绳
+q | linked | 今年举行比赛的山峰海拔多少米？ | peak peaks | 1450
+q | paraphrase | 胖一点的人能让教练带着飞吗？ | weight | 95
+q | paraphrase | 我儿子12岁，想飞要办什么手续？ | age | 签字
+q | unanswerable | 滑翔伞PG-3有多重？ | |
+q | paraphrase | 飞完一趟，隔多久才能再飞？ | rest | 40
+q | unanswerable | 热气球体验多少钱？ | |
+q | paraphrase | 想把飞行过程拍下来带走，要加多少钱？ | video | 88
+q | linked | 今年举行比赛的山峰，巡山员住几号帐篷？ | peak peaks tent | 18
+q | paraphrase | 天气不好没飞成，票能留到什么时候用？ | rebook | 一年
+q | paraphrase | 云压得多低就不让飞了？ | clouds | 200
+q | unanswerable | 狮子峰海拔多少米？ | |
+q | table | 骆驼峰的步道有多长？ | peaks | 9
+q | linked | 给食堂供应豆腐的豆坊，师傅每天几点开工？ | honey mill master | 4
+q | paraphrase | 在空中不舒服怎么告诉教练？ | sick | 左肩
+q | paraphrase | 落地以后怎么回到山上？ | pickup | 面包车
+q | paraphrase | 在山顶吃饭可以刷手机付款吗？ | meal | 现金
+q | cross_language | 书架BK-4上有多少本书？ | ko:shelves | 480
+q | conflict | 基地有几个起飞场？ | sites_a sites_b | 7 9
+q | linked | 莲花峰的巡山员住几号帐篷？ | peaks tent_2 | 25
+q | broken_link | 生产PG-5的公司有多少名员工？ | |
+q | linked | 今年比赛的那座山由谁巡山？ | peak peaks | 景若兰
+q | paraphrase | 穿凉鞋去飞可以吗？ | shoes | 高帮鞋
+q | lookup | 白沙桥是哪年建的？ | bridge_2 | 1968
+q | linked | 今年举行比赛的山峰步道有多长？ | peak peaks | 6
+q | access | 装备库的密码是多少？ | |
+q | broken_link | 上一季的总教练以前是做什么的？ | |
+q | lookup | 飞鸿伞业有多少名员工？ | glider_firm_2 | 140
+q | linked | 修理快艇SB-7的公司星期几休息？ | en:engine en:engine_firm | Monday
+q | linked | 上山班车出发的那座桥是哪年建的？ | shuttle bridge | 1936
+q | broken_link | 给食堂供应鸡蛋的农场，老板是谁？ | |
+q | broken_link | 捐赠风向标的基金会有多少名员工？ | |
+q | temporal | 2023年时，每天最多能放飞多少人？ | rule_old | 60
+q | temporal | 双人飞行一次多少钱？ | price_old price_new | 760 | 680
+q | linked | 英语翻译以前做过什么工作？ | english en:chief_past_2 | piano
+q | linked | 给食堂供应豆腐的豆坊，师傅是谁？ | honey mill | 龚月娥
+q | linked | 生产PG-3的公司有多少名员工？ | glider glider_firm | 85
+[ja]
+doc | driver | 送迎車VN-5の運転手は水無瀬徹です。
+doc | flower | 生け花の体験は女将の日下部澄江が教えます。
+doc | tax_old | 2021年6月1日から、入湯税は1人150円です。
+doc | futon | 布団は夕食の間に係が敷きます。
+doc | mason_2 | 石匠白木の工房は雁坂にあります。
+private | 帳場の金庫の番号は29516です。
+doc | baby | 赤ちゃん用の浴槽は無料でお貸しします。
+doc | tub | 露天風呂の石は石匠黒木が積みました。
+doc | cancel | 前日の取り消しは料金の半分をいただきます。
+doc | town | 竜胆町の名物は干し柿です。
+doc | sake | 夕食の地酒は「月雫」です。
+doc | allergy | 食べられない物は到着の2日前までにお知らせください。
+doc | luggage | 早く着いた方の荷物は帳場でお預かりします。
+doc | snow | 雪の日は駅まで無料でお迎えに上がります。
+doc | driver_past | 水無瀬徹は以前、消防士でした。
+doc | supper | 夕食は部屋までお運びします。
+doc | phone_2 | 仲里律の内線は817番です。
+doc | tax_new | 2026年6月1日から、入湯税は1人200円です。
+doc | rule_old | 2020年12月1日施行の決まりでは、貸切風呂は1回40分までです。
+doc | phone | 逢坂香の内線は803番です。
+doc | springs_b | 敷地には源泉が5本あります。
+doc | tattoo | 入れ墨のある方は貸切風呂をご利用ください。
+doc | rule_new | 2024年12月1日施行の決まりでは、貸切風呂は1回60分までです。
+doc | driver_past_2 | 早見渚は以前、写真家でした。
+doc | springs_a | 敷地には源泉が3本あります。
+doc | sake_degree | 「月雫」のアルコール度数は15度です。
+doc | towel | 大浴場のタオルは脱衣所に用意してあります。
+doc | sake_degree_2 | 「花筏」のアルコール度数は17度です。
+doc | town_2 | 鈴掛町の名物は草餅です。
+table | rooms | 部屋,広さ（畳）,眺め,担当 / RJ-2,8,庭,仲里律 / RJ-8,12,川,逢坂香 / RJ-9,10,山,仲里律
+doc | lantern | 庭の灯籠は若葉会が寄贈しました。
+doc | miso | 朝食の味噌は榎本醸造から仕入れています。
+doc | mason | 石匠黒木の工房は蛍谷にあります。
+doc | noise | 夜10時以降は廊下でお静かに願います。
+doc | brewer | 榎本醸造の蔵は竜胆町にあります。
+doc | korean | 韓国語の係は방하진です。
+doc | bath | 露天風呂は深夜0時に閉まります。
+doc | best | 一番人気の部屋はRJ-8です。
+q | temporal | 2022年には、貸切風呂は1回何分まで使えましたか？ | rule_old | 40
+q | linked | 露天風呂の石を積んだ職人の工房はどこにありますか？ | tub mason | 蛍谷
+q | unanswerable | RJ-6は何畳ですか？ | |
+q | linked | 一番人気の部屋は誰が担当していますか？ | best rooms | 逢坂香
+q | table | RJ-2からは何が見えますか？ | rooms | 庭
+q | paraphrase | 外のお風呂には何時まで入れますか？ | bath | 0時
+q | lookup | 「花筏」のアルコール度数は何度ですか？ | sake_degree_2 | 17
+q | broken_link | VN-6の運転手は以前何をしていましたか？ | |
+q | linked | パラグライダーPG-3のメーカーの従業員は何人ですか？ | zh:glider zh:glider_firm | 85
+q | linked | 一番人気の部屋の担当者の内線は何番ですか？ | best rooms phone | 803
+q | unanswerable | 送迎車VN-5には何人乗れますか？ | |
+q | linked | RJ-2の担当者の内線は何番ですか？ | rooms phone_2 | 817
+q | linked | 夕食に出る地酒のアルコール度数は何度ですか？ | sake sake_degree | 15
+q | linked | 一番人気の部屋の広さは何畳ですか？ | best rooms | 12
+q | linked | 朝食の味噌を造る蔵がある町の名物は何ですか？ | miso brewer town | 干し柿
+q | paraphrase | 寝る支度は自分でしないといけませんか？ | futon | 係
+q | paraphrase | えびが苦手な場合、いつまでに伝えればいいですか？ | allergy | 2日前
+q | broken_link | 庭の灯籠を寄贈した会の会員は何人ですか？ | |
+q | linked | VN-5の運転手は以前何をしていましたか？ | driver driver_past | 消防士
+q | cross_language | ディンギーDG-27の全長は何メートルですか？ | en:fleet | 5.1
+q | temporal | 入湯税は1人いくらですか？ | tax_old tax_new | 200 | 150
+q | lookup | 鈴掛町の名物は何ですか？ | town_2 | 草餅
+q | broken_link | 副女将は以前何をしていましたか？ | |
+q | broken_link | 朝食の海苔を作っている会社はどこにありますか？ | |
+q | paraphrase | お風呂に行くとき、体をふくものを持って行くべきですか？ | towel | 脱衣所
+q | paraphrase | 晩ごはんはどこで食べますか？ | supper | 部屋
+q | paraphrase | 体に絵が入っているのですが、お風呂に入れますか？ | tattoo | 貸切
+q | paraphrase | 部屋に入れる時間より前に着いたら、かばんはどうすればいいですか？ | luggage | 帳場
+q | linked | 一番人気の部屋からは何が見えますか？ | best rooms | 川
+q | unanswerable | マッサージの料金はいくらですか？ | |
+q | linked | 朝食の味噌を造っている会社の蔵はどこにありますか？ | miso brewer | 竜胆町
+q | paraphrase | 夜は何時から話し声を小さくするべきですか？ | noise | 10時
+q | conflict | 敷地には源泉が何本ありますか？ | springs_a springs_b | 3 5
+q | paraphrase | 雪で歩けないときはどうやって宿に行けますか？ | snow | 迎え
+q | access | 帳場の金庫の番号は何番ですか？ | |
+q | paraphrase | 乳児をお風呂に入れるのに借りられるものはありますか？ | baby | 浴槽
+q | linked | 韓国語の係は何曜日に出勤しますか？ | korean ko:workday | 화요일
+q | paraphrase | 泊まる前の日にやめたらいくら払いますか？ | cancel | 半分
+q | table | RJ-9は何畳ですか？ | rooms | 10
+q | paraphrase | 花の生け方は誰に習えますか？ | flower | 日下部澄江
+[ko]
+doc | books_b | 책방에는 책이 11200권 있습니다.
+doc | owner_past_2 | 서리나는 예전에 성우였습니다.
+doc | owner_past | 노을찬은 예전에 기관사였습니다.
+doc | english | 영어책 담당자는 Agnes Kirby입니다.
+table | shelves | 책장,분야,권수,담당 / BK-1,시,350,모은결 / BK-4,소설,480,라온유 / BK-6,과학,290,모은결
+doc | bag | 비닐봉지는 드리지 않습니다.
+doc | garage | 온누리정비소의 전화번호는 7713입니다.
+doc | workday_2 | 추가온은 금요일에 출근합니다.
+doc | shelf_firm | 참나무공방은 1979년에 시작했습니다.
+doc | used | 다 읽은 책은 정가의 3할에 사들입니다.
+doc | workday | 방하진은 화요일에 출근합니다.
+doc | shelf_firm_2 | 자작나무공방은 1995년에 시작했습니다.
+doc | van | 배달차 BV-3은 온누리정비소가 고칩니다.
+doc | cat | 고양이에게 간식을 주지 마세요.
+doc | books_a | 책방에는 책이 9400권 있습니다.
+doc | popular | 손님이 가장 많이 찾는 책장은 BK-4입니다.
+private | 차고 열쇠함 번호는 51837입니다.
+doc | market_2 | 수선시장은 끝자리가 2와 7인 날에 섭니다.
+doc | shelf | 책장은 참나무공방에서 짰습니다.
+doc | close | 일요일에는 두 시간 일찍 문을 닫습니다.
+doc | garage_2 | 한누리정비소의 전화번호는 7752입니다.
+doc | bean | 커피 원두는 산들볶음집에서 가져옵니다.
+doc | desk | 라온유의 자리는 12번입니다.
+doc | drink | 뚜껑이 있는 컵만 들고 들어올 수 있습니다.
+doc | piano | 구석의 피아노는 별빛모임이 기증했습니다.
+doc | wrap | 선물 포장은 한 권에 1500원을 받습니다.
+doc | market | 모란시장은 끝자리가 4와 9인 날에 섭니다.
+doc | roaster | 산들볶음집은 모란시장 안에 있습니다.
+doc | owner | 책방 주인은 노을찬입니다.
+doc | fee_new | 2026년 8월 1일부터 모임 회비는 한 달에 18000원입니다.
+doc | sign | 작가 사인본은 계산대 뒤 유리장에 있습니다.
+doc | read | 책은 창가 의자에 앉아 마음껏 읽어도 됩니다.
+doc | rule_old | 2020년 1월 6일부터 시행된 규칙에 따르면 책은 한 번에 5권까지 빌릴 수 있습니다.
+doc | fee_old | 2021년 8월 1일부터 모임 회비는 한 달에 12000원입니다.
+doc | rule_new | 2025년 1월 6일부터 시행된 규칙에 따르면 책은 한 번에 3권까지 빌릴 수 있습니다.
+doc | lecture | 강연 신청은 매니저 도하람 씨가 받습니다.
+doc | point | 적립금은 산 금액의 5퍼센트입니다.
+doc | club | 독서 모임은 둘째 주 목요일 저녁에 열립니다.
+doc | order | 매장에 없는 책은 닷새 안에 구해 드립니다.
+doc | desk_2 | 모은결의 자리는 17번입니다.
+q | linked | 손님이 가장 많이 찾는 책장은 누가 맡고 있나요? | popular shelves | 라온유
+q | lookup | 자작나무공방은 몇 년에 시작했나요? | shelf_firm_2 | 1995
+q | broken_link | BV-4를 고치는 정비소의 전화번호는 몇 번인가요? | |
+q | paraphrase | 헌책을 팔면 얼마나 받을 수 있어요? | used | 3할
+q | linked | 책방 주인은 예전에 무슨 일을 했나요? | owner owner_past | 기관사
+q | paraphrase | 책을 사면 얼마나 쌓이나요? | point | 5
+q | conflict | 책방에는 책이 몇 권 있나요? | books_a books_b | 9400 11200
+q | paraphrase | 지은이가 이름을 써 준 책은 어디 있어요? | sign | 유리장
+q | unanswerable | 글쓰기 수업은 얼마인가요? | |
+q | broken_link | 피아노를 기증한 모임의 회원은 몇 명인가요? | |
+q | temporal | 모임 회비는 한 달에 얼마인가요? | fee_old fee_new | 18000 | 12000
+q | temporal | 2023년에는 책을 한 번에 몇 권까지 빌릴 수 있었나요? | rule_old | 5
+q | paraphrase | 작가 이야기를 들으러 가려면 누구에게 말해야 해요? | lecture | 도하람
+q | broken_link | 부매니저는 예전에 무슨 일을 했나요? | |
+q | unanswerable | 배달차 BV-3에는 책을 몇 상자 실을 수 있나요? | |
+q | linked | 활공기 PG-3을 만든 회사의 직원은 몇 명인가요? | zh:glider zh:glider_firm | 85
+q | linked | 영어책 담당자의 사물함은 몇 번인가요? | english en:locker_2 | 53
+q | lookup | 서리나는 예전에 무슨 일을 했나요? | owner_past_2 | 성우
+q | table | BK-1은 어떤 분야인가요? | shelves | 시
+q | linked | 책장을 짠 공방은 몇 년에 시작했나요? | shelf shelf_firm | 1979
+q | linked | BV-3을 고치는 정비소의 전화번호는 몇 번인가요? | van garage | 7713
+q | paraphrase | 야옹이한테 먹을 걸 줘도 되나요? | cat | 주지
+q | table | BK-6에는 책이 몇 권 있나요? | shelves | 290
+q | linked | 커피 원두를 가져오는 가게는 어디에 있나요? | bean roaster | 모란시장
+q | paraphrase | 찾는 책이 안 보이면 며칠이나 기다려야 해요? | order | 닷새
+q | linked | 커피 원두 가게가 있는 시장은 끝자리가 몇인 날에 서나요? | bean roaster market | 4 9
+q | paraphrase | 주말 마지막 날에도 똑같은 시간까지 하나요? | close | 두 시간
+q | unanswerable | BK-5에는 책이 몇 권 있나요? | |
+q | cross_language | 봉우리 骆驼峰의 해발은 몇 미터인가요? | zh:peaks | 1680
+q | broken_link | 케이크를 가져오는 빵집은 어디에 있나요? | |
+q | linked | 시 책장 담당자의 자리는 몇 번인가요? | shelves desk_2 | 17
+q | paraphrase | 같이 책 이야기하는 자리는 언제 있어요? | club | 목요일
+q | access | 차고 열쇠함 번호는 몇 번인가요? | |
+q | linked | 손님이 가장 많이 찾는 책장 담당자의 자리는 몇 번인가요? | popular shelves desk | 12
+q | paraphrase | 책을 담아 갈 게 필요하면 거기서 받을 수 있나요? | bag | 드리지
+q | paraphrase | 친구에게 줄 책을 예쁘게 싸 달라고 하면 얼마예요? | wrap | 1500
+q | linked | 손님이 가장 많이 찾는 책장에는 책이 몇 권 있나요? | popular shelves | 480
+q | linked | 손님이 가장 많이 찾는 책장은 어떤 분야인가요? | popular shelves | 소설
+q | paraphrase | 커피를 들고 들어가도 돼요? | drink | 뚜껑
+q | paraphrase | 사지 않고 앉아서 읽기만 해도 되나요? | read | 마음껏

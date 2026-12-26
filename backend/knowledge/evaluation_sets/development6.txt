@@ -1,0 +1,117 @@
+# Everyday wording, and twins in which one changed condition leaves no answer. Used while building.
+[en]
+doc | key | Lost keys are replaced for USD 25.
+doc | quiet | The reading garden is a phone-free area.
+doc | late | Library books may be kept for 21 days.
+doc | kids | Children under 6 travel free on weekdays.
+doc | heat | The pool is heated to 27 degrees.
+doc | doctor | Night calls are answered by Dr. Imogen Slater.
+doc | load | The goods lift MX-40 carries up to 600 kg.
+doc | load_2 | The goods lift MX-46 carries up to 900 kg.
+doc | bins | Batteries go into the yellow box by the entrance.
+doc | print | Colour copies cost 30 cents each.
+doc | opening | The bakery opens at 6:40 am.
+doc | river | The footbridge is 88 metres long.
+q | paraphrase | I dropped my key down a drain. What will that set me back? | key | 25
+q | paraphrase | Can I ring my mum from the reading garden? | quiet | phone-free
+q | paraphrase | How long can I hang on to a book? | late | 21
+q | paraphrase | Will I pay for my four-year-old on a Tuesday? | kids | free
+q | paraphrase | Is the water in the pool warm? | heat | 27
+q | paraphrase | It's 3 am and I need medical help. Who picks up? | doctor | Imogen Slater
+q | paraphrase | Would the MX-40 cope with half a tonne? | load | 600
+q | paraphrase | Where do I get rid of dead batteries? | bins | yellow
+q | paraphrase | From when can I buy fresh rolls in the morning? | opening | 6:40
+q | unanswerable | What do I pay for a black-and-white copy? | |
+q | unanswerable | Will I pay for my four-year-old on a Sunday? | |
+q | unanswerable | How long can I hang on to a film? | |
+q | unanswerable | Would the MX-60 cope with half a tonne? | |
+q | unanswerable | How wide is the footbridge? | |
+q | unanswerable | Where do I get rid of old medicine? | |
+q | unanswerable | When does the bakery close? | |
+[zh]
+doc | card | 门禁卡丢失补办收费25元。
+doc | garden | 阅览花园内不能打电话。
+doc | loan | 图书最多可以借21天。
+doc | kids | 工作日6岁以下儿童免费乘车。
+doc | pool | 泳池水温保持在27度。
+doc | doctor | 夜间急诊由沈知夏医生接听。
+doc | lift | 货梯MX-41最多承重600公斤。
+doc | battery | 废电池请投入门口的黄色箱子。
+doc | copy | 彩色复印每张3元。
+doc | bakery | 面包房早上6点40分开门。
+doc | bridge | 步行桥长88米。
+doc | menu | 每周二食堂供应素菜。
+q | paraphrase | 门禁卡弄丢了要赔多少？ | card | 25
+q | paraphrase | 在阅览花园里能跟家人通话吗？ | garden | 不能
+q | paraphrase | 一本书能在我手里放几天？ | loan | 21
+q | paraphrase | 星期三带四岁的女儿坐车，要给她买票吗？ | kids | 免费
+q | paraphrase | 池子里的水冷不冷？ | pool | 27
+q | paraphrase | 半夜生病了，谁来接电话？ | doctor | 沈知夏
+q | paraphrase | 没电的电池扔哪儿？ | battery | 黄色
+q | paraphrase | 早上最早几点能买到面包？ | bakery | 6
+q | paraphrase | 哪天去食堂能吃到素的？ | menu | 周二
+q | unanswerable | 黑白复印一张多少钱？ | |
+q | unanswerable | 星期天带四岁的女儿坐车，要给她买票吗？ | |
+q | unanswerable | 一张光盘能在我手里放几天？ | |
+q | unanswerable | 货梯MX-61最多承重多少？ | |
+q | unanswerable | 步行桥有多宽？ | |
+q | unanswerable | 过期的药扔哪儿？ | |
+q | unanswerable | 面包房几点关门？ | |
+[ja]
+doc | card | カードキーをなくした場合は2500円かかります。
+doc | garden | 読書の庭では通話をご遠慮ください。
+doc | loan | 本は21日間借りられます。
+doc | kids | 平日は6歳未満のお子さまは乗車無料です。
+doc | pool | プールの水温は27度に保っています。
+doc | doctor | 夜間の電話には日向野医師が出ます。
+doc | lift | 荷物用エレベーターMX-42は600キロまで運べます。
+doc | battery | 使い終わった電池は入口の黄色い箱に入れてください。
+doc | copy | カラーコピーは1枚30円です。
+doc | bakery | パン屋は朝6時40分に開きます。
+doc | bridge | 歩道橋の長さは88メートルです。
+doc | menu | 火曜日の食堂は野菜料理だけです。
+q | paraphrase | カードキーを落としてしまいました。いくら払えばいいですか？ | card | 2500
+q | paraphrase | 読書の庭で家族に電話してもいいですか？ | garden | ご遠慮
+q | paraphrase | 借りた本はいつまで手元に置けますか？ | loan | 21
+q | paraphrase | 水曜日に4歳の娘を連れて乗ると切符は要りますか？ | kids | 無料
+q | paraphrase | プールの水は冷たいですか？ | pool | 27
+q | paraphrase | 真夜中に具合が悪くなったら誰が電話に出ますか？ | doctor | 日向野
+q | paraphrase | 切れた電池はどこに捨てますか？ | battery | 黄色
+q | paraphrase | 朝いちばん早くパンを買えるのは何時ですか？ | bakery | 6
+q | paraphrase | 肉を食べない日を選ぶなら食堂は何曜日がいいですか？ | menu | 火曜日
+q | unanswerable | 白黒コピーは1枚いくらですか？ | |
+q | unanswerable | 日曜日に4歳の娘を連れて乗ると切符は要りますか？ | |
+q | unanswerable | 借りた映画はいつまで手元に置けますか？ | |
+q | unanswerable | 荷物用エレベーターMX-62は何キロまで運べますか？ | |
+q | unanswerable | 歩道橋の幅は何メートルですか？ | |
+q | unanswerable | 古い薬はどこに捨てますか？ | |
+q | unanswerable | パン屋は何時に閉まりますか？ | |
+[ko]
+doc | card | 출입 카드를 잃어버리면 25000원을 내야 합니다.
+doc | garden | 독서 정원에서는 통화를 할 수 없습니다.
+doc | loan | 책은 21일 동안 빌릴 수 있습니다.
+doc | kids | 평일에는 6세 미만 어린이가 무료로 탑니다.
+doc | pool | 수영장 물은 27도로 유지합니다.
+doc | doctor | 밤에는 현도윤 의사가 전화를 받습니다.
+doc | lift | 화물 승강기 MX-43은 600킬로그램까지 싣습니다.
+doc | battery | 다 쓴 건전지는 입구의 노란 상자에 넣으세요.
+doc | copy | 컬러 복사는 한 장에 300원입니다.
+doc | bakery | 빵집은 아침 6시 40분에 엽니다.
+doc | bridge | 보행교의 길이는 88미터입니다.
+doc | menu | 화요일 식당에서는 채소 요리만 나옵니다.
+q | paraphrase | 출입 카드가 없어졌어요. 돈이 얼마나 들어요? | card | 25000
+q | paraphrase | 독서 정원에서 엄마한테 전화해도 되나요? | garden | 없습니다
+q | paraphrase | 빌린 책은 며칠이나 갖고 있어도 돼요? | loan | 21
+q | paraphrase | 수요일에 네 살 딸과 타면 딸 표도 사야 하나요? | kids | 무료
+q | paraphrase | 수영장 물이 차가운가요? | pool | 27
+q | paraphrase | 한밤중에 아프면 누가 전화를 받아요? | doctor | 현도윤
+q | paraphrase | 수명이 끝난 건전지는 어디에 버려요? | battery | 노란
+q | paraphrase | 아침에 가장 일찍 빵을 살 수 있는 시각은요? | bakery | 6
+q | paraphrase | 고기 없는 점심을 먹으려면 무슨 요일에 가야 해요? | menu | 화요일
+q | unanswerable | 흑백 복사는 한 장에 얼마예요? | |
+q | unanswerable | 일요일에 네 살 딸과 타면 딸 표도 사야 하나요? | |
+q | unanswerable | 빌린 영화는 며칠이나 갖고 있어도 돼요? | |
+q | unanswerable | 화물 승강기 MX-63은 몇 킬로그램까지 싣나요? | |
+q | unanswerable | 보행교의 너비는 얼마인가요? | |
+q | unanswerable | 오래된 약은 어디에 버려요? | |
+q | unanswerable | 빵집은 몇 시에 닫아요? | |
