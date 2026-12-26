@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 
 from chat.memory import active_memories, memory_system_context, rejected, related_memories
 from chat.models import Conversation, MemoryPreference, UserMemory
-from core.authentication import TokenUser
+from core.test_people import signed_in
 
 URL = "/api/chat/memories/"
 
@@ -26,7 +26,7 @@ class MemoryTests(TestCase):
         self.client = APIClient(); self.login("a")
 
     def login(self, owner):
-        self.client.force_authenticate(user=TokenUser({"sub": owner}))
+        self.client.force_authenticate(user=signed_in(owner))
 
     def save(self, content="My project uses Keycloak", **extra):
         return self.client.post(URL, dict(content=content, **extra), format="json")

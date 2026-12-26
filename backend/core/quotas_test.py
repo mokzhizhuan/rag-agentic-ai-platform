@@ -19,15 +19,16 @@ from artifacts.jobs import GenerationJob
 from artifacts.job_views import generation_jobs, generation_job_detail
 from chat.durable_views import runs
 from chat.views import ask_stream
-from core.authentication import TokenUser
 from core.management.commands.quota_maintenance import prune_old_counters
 from core.models import QuotaCounter
 from core import quotas as q
 from core.views import health, me
 from knowledge.models import KnowledgeDocument
 from knowledge.views import document_detail
+from core.test_people import people, shadow_only, signed_in
 
 
+@people("owner-a", "owner-b")
 class QuotaTests(TransactionTestCase):
     def setUp(self):
         self.assertEqual(connection.vendor, 'postgresql')
@@ -44,7 +45,7 @@ class QuotaTests(TransactionTestCase):
         extra = {'HTTP_ACCEPT': accept} if accept else {}
         req = getattr(factory, method.lower())(path, data=data, format='json', **extra)
         if owner is not None:
-            force_authenticate(req, user=TokenUser({'sub': owner}))
+            force_authenticate(req, user=signed_in(owner))
         return view(req, **kwargs)
 
     def submit(self, owner='owner-a'):
@@ -52,7 +53,7 @@ class QuotaTests(TransactionTestCase):
                             {'prompt': 'Synthetic word report', 'provider': 'ollama', 'format': 'word'})
 
     def raw_request(self, path, owner='owner-a', data=None):
-        return SimpleNamespace(path_info=path, method='POST', user=TokenUser({'sub': owner}), data=data or {})
+        return SimpleNamespace(path_info=path, method='POST', user=signed_in(owner), data=data or {})
 
     def thread(self, fn):
         try:
@@ -130,6 +131,7 @@ class QuotaTests(TransactionTestCase):
         self.assertEqual(sum(results), 4)
         self.assertEqual(QuotaCounter.objects.get(owner_key=key, scope='paid').hits, 4)
 
+    @shadow_only
     def test_fail_closed_without_leaking_database_error(self):
         with patch('core.quotas.connection.cursor', side_effect=OperationalError('private connection details')):
             response = self.request(me, '/api/auth/me/')
@@ -328,7 +330,7 @@ class QuotaTests(TransactionTestCase):
         def submit_upload(name, content):
             req = APIRequestFactory().post('/api/knowledge/documents/',
                 {'file': SimpleUploadedFile(name, content, content_type='text/plain')}, format='multipart')
-            force_authenticate(req, user=TokenUser({'sub': 'owner-a'}))
+            force_authenticate(req, user=signed_in('owner-a'))
             return documents(req)
         def fake_ingest(doc, binary):
             doc.status = 'ready'

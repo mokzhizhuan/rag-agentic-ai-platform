@@ -10,7 +10,7 @@ from ai_frameworks.engine import stream_with_engine
 from chat.providers import ChatProviderError, _content_text, stream_generate
 from config import text_providers
 from config.text_providers import HOSTED_TEXT_PROVIDERS, TEXT_PROVIDERS
-from core.authentication import TokenUser
+from core.test_people import signed_in
 
 KEY = "synthetic-key-for-tests"
 
@@ -18,7 +18,7 @@ KEY = "synthetic-key-for-tests"
 class ProviderCatalogTests(TestCase):
     def test_reports_status_without_keys(self):
         client = APIClient()
-        client.force_authenticate(user=TokenUser({"sub": "a"}))
+        client.force_authenticate(user=signed_in("a"))
         with patch.object(text_providers, "_read_secret", side_effect=lambda n: KEY if n == "mistral_api_key" else ""):
             response = client.get("/api/ai/providers/")
         rows = {r["id"]: r for r in response.data["providers"]}

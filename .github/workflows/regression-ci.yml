@@ -22,3 +22,43 @@ jobs:
           persist-credentials: false
       - name: Run isolated CI
         run: python3 -B scripts/operations/ci.py
+
+  repository-connector:
+    name: Repository connector with a disposable Git server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Both servers exist only for this job and hold nothing but what the test creates.
+    services:
+      db:
+        image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+        env: {POSTGRES_DB: ragdb, POSTGRES_USER: raguser, POSTGRES_PASSWORD: synthetic-ci-db-password}
+        ports: ['127.0.0.1:5432:5432']
+        options: --health-cmd "pg_isready -U raguser -d ragdb" --health-interval 5s --health-timeout 5s --health-retries 20
+      git:
+        image: gitea/gitea:1.24.7@sha256:918955f16b1e91732af6c449bb2db3a34271748dbed1ccfbae48f8a2fb5480b8
+        env: {GITEA__security__INSTALL_LOCK: 'true'}
+        ports: ['127.0.0.1:3300:3000']
+        options: --health-cmd "wget -q --spider http://localhost:3000/api/healthz" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install the backend requirements
+        run: python3.12 -m venv /tmp/venv && /tmp/venv/bin/pip install --quiet -r backend/requirements.txt
+      - name: Copy, change, rename, delete and lose access
+        working-directory: backend
+        env:
+          GIT_SERVER: ${{ job.services.git.id }}
+          RAG_TEST_GITEA: http://127.0.0.1:3300
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PASSWORD: synthetic-ci-db-password
+          DJANGO_SECRET_KEY: synthetic-ci-django-not-for-production
+          KEYCLOAK_JWKS_URL: http://localhost/certs
+          KEYCLOAK_ISSUER: http://localhost/realm
+          KEYCLOAK_AUDIENCE: rag-api
+        run: |
+          RAG_TEST_GITEA_PASSWORD="$(openssl rand -hex 16)"; export RAG_TEST_GITEA_PASSWORD
+          docker exec -u git "$GIT_SERVER" gitea admin user create --username tester --password "$RAG_TEST_GITEA_PASSWORD" --email tester@example.test --admin --must-change-password=false >/dev/null
+          /tmp/venv/bin/python manage.py test connectors.live_repository_test --noinput 2>&1 | tee /tmp/result
+          grep -q '^OK$' /tmp/result

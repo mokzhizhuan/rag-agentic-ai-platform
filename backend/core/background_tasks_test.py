@@ -12,7 +12,6 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 from billiard.exceptions import SoftTimeLimitExceeded
 
 from config.celery_app import app
-from core.authentication import TokenUser
 from core.background_lock import generation_lock
 from core.background_tasks import generation_tick, agent_tick, workflow_tick, evaluation_tick, source_sync_tick
 from artifacts.jobs import GenerationJob
@@ -22,6 +21,7 @@ from chat.durable_models import AgentRun
 from chat import durable_execution
 from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
 from ai_frameworks.langgraph_agent.advanced.controller import Controller
+from core.test_people import people, signed_in
 
 
 class TaskConfigTests(SimpleTestCase):
@@ -69,6 +69,7 @@ class TaskConfigTests(SimpleTestCase):
                 task.run(owner='untrusted', job_id=123)
 
 
+@people("synthetic-task-owner", "owner-a")
 class TaskDatabaseTests(TransactionTestCase):
     def setUp(self):
         self.assertEqual(connection.vendor, 'postgresql')
@@ -93,7 +94,7 @@ class TaskDatabaseTests(TransactionTestCase):
 
     def cancel_job(self, job, owner='synthetic-task-owner'):
         req = APIRequestFactory().delete('/api/artifacts/jobs/')
-        force_authenticate(req, user=TokenUser({'sub': owner}))
+        force_authenticate(req, user=signed_in(owner))
         return generation_job_detail(req, job.pk)
 
     def test_generation_duplicate_tick_never_replays_completed_job(self):

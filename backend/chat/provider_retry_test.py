@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 
 from chat.models import ChatMessage
 from chat.providers import ChatBusyError, ChatProviderError, stream_generate
-from core.authentication import TokenUser
+from core.test_people import signed_in
 from knowledge import route_health
 
 
@@ -82,7 +82,7 @@ class PartialAnswerTests(TestCase):
             yield from parts
             raise ChatProviderError('stopped')
         client = APIClient()
-        client.force_authenticate(user=TokenUser({'sub': 'partial-a'}))
+        client.force_authenticate(user=signed_in('partial-a'))
         with patch('chat.views.stream_with_engine', tokens), patch('chat.views.record') as record, \
                 patch('chat.views.plan_auto', return_value='general'):
             response = client.post('/api/chat/ask-stream/', dict(question='What is a vector?', mode='auto', engine='custom',

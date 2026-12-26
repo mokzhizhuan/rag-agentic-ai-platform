@@ -1,16 +1,17 @@
 from unittest.mock import patch
 from django.test import TestCase
 from rest_framework.test import APIClient
-from core.authentication import TokenUser
 from .models import KnowledgeDocument, KnowledgeChunk
+from core.test_people import ENGINEER, people, signed_in
 
 URL = '/api/knowledge/retrieval-comparison/'
 
 
+@people()
 class ComparisonIntegrationTests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.client.force_authenticate(user=TokenUser({'sub':'a'}))
+        self.client.force_authenticate(user=signed_in('a', ENGINEER))
         self.a = self.chunk('a','a.xlsx','Bluebird uses Keycloak.', 'Inventory')
         self.extra = self.chunk('a','extra.xlsx','Bluebird uses Docker.', 'Other')
         self.b = self.chunk('b','b.xlsx','Bluebird uses PRIVATE-B.', 'Inventory')

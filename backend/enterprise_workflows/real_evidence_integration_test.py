@@ -7,13 +7,13 @@ from django.db import connection, transaction
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
-from core.authentication import TokenUser
 from knowledge.models import KnowledgeDocument, KnowledgeChunk
 from knowledge.embeddings import config
 
 from . import adapters, synthesis
 from .execution import claim, step, decide, process_one
 from .models import Workflow, WorkflowVersion, WorkflowRun
+from core.test_people import people, signed_in
 
 
 ROOT = '/api/workflows/'
@@ -32,6 +32,7 @@ CONFIG = {
 }
 
 
+@people(OWNER)
 class RealEvidenceTests(TransactionTestCase):
 
     def setUp(self):
@@ -54,13 +55,13 @@ class RealEvidenceTests(TransactionTestCase):
         self.client = APIClient()
 
         self.client.force_authenticate(
-            user=TokenUser({'sub': OWNER})
+            user=signed_in(OWNER)
         )
 
         self.other = APIClient()
 
         self.other.force_authenticate(
-            user=TokenUser({'sub': OTHER})
+            user=signed_in(OTHER)
         )
 
         self.doc_a, self.chunk_a = self.document(

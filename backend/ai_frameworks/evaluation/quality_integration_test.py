@@ -5,19 +5,20 @@ from uuid import uuid4
 from django.db import connection, transaction
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
-from core.authentication import TokenUser
 from knowledge.models import KnowledgeDocument, KnowledgeChunk
 from .models import QualityDataset, QualityJob
 from .quality_contract_test import fixture
 from .quality_contract import deterministic
 from .quality_execution import claim, process_one
 from . import quality_capture
+from core.test_people import ENGINEER, people, signed_in
 
 ROOT='/api/evaluation/quality/'
 OWNER='quality-synthetic-a'
 OTHER='quality-synthetic-b'
 
 
+@people()
 class QualityIntegrationTests(TransactionTestCase):
     def setUp(self):
         self.assertEqual(connection.vendor,'postgresql')
@@ -27,8 +28,8 @@ class QualityIntegrationTests(TransactionTestCase):
             'OLLAMA_BASE_URL':'http://host.docker.internal:11434','RAG_LANGSMITH_ENABLED':'false',
             'RAG_LANGFUSE_ENABLED':'false','LANGSMITH_TRACING':'false','LANGCHAIN_TRACING_V2':'false'})
         env.start();self.addCleanup(env.stop)
-        self.client=APIClient();self.client.force_authenticate(user=TokenUser({'sub':OWNER}))
-        self.other=APIClient();self.other.force_authenticate(user=TokenUser({'sub':OTHER}))
+        self.client=APIClient();self.client.force_authenticate(user=signed_in(OWNER, ENGINEER))
+        self.other=APIClient();self.other.force_authenticate(user=signed_in(OTHER, ENGINEER))
         self.doc=self.make_doc(OWNER);self.foreign=self.make_doc(OTHER)
         self.real_capture=quality_capture.capture
         self.capture=patch('ai_frameworks.evaluation.quality_capture.capture',side_effect=self.fake_capture)

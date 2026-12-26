@@ -12,8 +12,10 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from artifacts.jobs import GenerationJob, GenerationJobInput
 from artifacts.job_views import generation_job_detail
+from core.test_people import USER, people
 
 
+@people("synthetic-job-owner")
 class WorkerCancellationTests(TransactionTestCase):
 
     def setUp(self):
@@ -41,7 +43,7 @@ class WorkerCancellationTests(TransactionTestCase):
     def cancel(self, job, owner=None):
         identity = SimpleNamespace(
             sub=owner or self.owner,
-            is_authenticated=True,
+            is_authenticated=True, roles=[USER],
             is_active=True,
         )
 

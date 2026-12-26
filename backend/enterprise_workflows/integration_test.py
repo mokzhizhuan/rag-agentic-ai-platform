@@ -4,23 +4,24 @@ from uuid import uuid4
 from django.db import connection, transaction
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
-from core.authentication import TokenUser
 from knowledge.grounding import ABSTENTION
 from .models import Workflow, WorkflowVersion, WorkflowRun
 from .execution import claim, step, pause, decide, cancel
 from .validation import TEMPLATES
+from core.test_people import people, signed_in
 
 ROOT = '/api/workflows/'
 
 
+@people("workflow-owner-a", "workflow-owner-b")
 class WorkflowTests(TransactionTestCase):
     def setUp(self):
         self.assertEqual(connection.vendor, 'postgresql')
         self.assertEqual(connection.settings_dict['NAME'], 'test_ragdb')
         self.client = APIClient()
-        self.client.force_authenticate(user=TokenUser({'sub':'workflow-owner-a'}))
+        self.client.force_authenticate(user=signed_in('workflow-owner-a'))
         self.other = APIClient()
-        self.other.force_authenticate(user=TokenUser({'sub':'workflow-owner-b'}))
+        self.other.force_authenticate(user=signed_in('workflow-owner-b'))
         env = patch.dict('os.environ', {'RAG_TASK_EXECUTION_MODE':'celery','RAG_PHASE13_QUOTAS':'0','EMBEDDING_PROVIDER':'ollama'})
         env.start(); self.addCleanup(env.stop)
 

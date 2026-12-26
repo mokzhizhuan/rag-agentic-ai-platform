@@ -33,6 +33,7 @@ from ai_frameworks.observability.langsmith_tracer import (
 from ai_frameworks.observability.langfuse_tracer import (
     submit_langfuse_trace,
 )
+from core.test_people import ADMIN, people
 
 
 METADATA = {
@@ -60,6 +61,7 @@ PRIVATE_FIELDS = {
 }
 
 
+@people()
 class LlamaIndexObservabilityTests(TestCase):
 
     def setUp(self):
@@ -87,7 +89,7 @@ class LlamaIndexObservabilityTests(TestCase):
             request,
             user=SimpleNamespace(
                 sub=owner,
-                is_authenticated=True,
+                is_authenticated=True, roles=[ADMIN],
             ),
         )
 

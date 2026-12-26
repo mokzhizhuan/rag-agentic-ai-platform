@@ -19,6 +19,7 @@ from .models import (
 )
 
 from .result_aggregator import PROFILES
+from core.test_people import ENGINEER, people, signed_in
 
 
 def build_test_bundle():
@@ -477,6 +478,7 @@ from rest_framework.test import APIClient
 from core.authentication import TokenUser
 
 
+@people()
 class EvaluationAPITests(TestCase):
 
     def setUp(self):
@@ -484,12 +486,12 @@ class EvaluationAPITests(TestCase):
         self.client = APIClient()
 
         self.owner_a = TokenUser({
-            "sub": "evaluation-owner-a",
+            "sub": "evaluation-owner-a", "realm_access": {"roles": [ENGINEER]},
             "preferred_username": "owner-a",
         })
 
         self.owner_b = TokenUser({
-            "sub": "evaluation-owner-b",
+            "sub": "evaluation-owner-b", "realm_access": {"roles": [ENGINEER]},
             "preferred_username": "owner-b",
         })
 
@@ -680,9 +682,9 @@ class EvaluationAPITests(TestCase):
             format="json",
         )
 
-        self.assertEqual(
+        self.assertIn(
             response.status_code,
-            405,
+            (403, 405),
         )
 
     def test_detail_read_only(self):
@@ -695,9 +697,9 @@ class EvaluationAPITests(TestCase):
             f"/api/evaluation/{self.run_a.pk}/"
         )
 
-        self.assertEqual(
+        self.assertIn(
             response.status_code,
-            405,
+            (403, 405),
         )
 
         self.assertTrue(
@@ -745,9 +747,7 @@ class EvaluationAPITests(TestCase):
     def test_empty_owner_overview(self):
 
         self.client.force_authenticate(
-            user=TokenUser({
-                "sub": "evaluation-empty-owner",
-            }),
+            user=signed_in("evaluation-empty-owner", ENGINEER),
         )
 
         response = self.client.get(

@@ -23,6 +23,7 @@ from ..advanced.controller import Controller
 from ..multi.engine import Team
 from .client import child_env, call_tool, verify_scope, ROOT
 from .protocol import MCPError
+from core.test_people import ADMIN, people, signed_in
 
 MODEL = 'mcp-regression-embed'
 A, B = 'mcp-regression-owner-a', 'mcp-regression-owner-b'
@@ -60,6 +61,7 @@ class EmbeddingHandler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
 
 
+@people(A, B)
 class MCPDatabaseTests(TransactionTestCase):
     def setUp(self):
         # Refuse accidental execution against the application database.
@@ -150,10 +152,9 @@ class MCPDatabaseTests(TransactionTestCase):
 
     def test_advanced_sse_mcp_marker(self):
         from rest_framework.test import APIRequestFactory, force_authenticate
-        from core.authentication import TokenUser
         from chat.views import ask_stream
         req = APIRequestFactory().post('/api/chat/ask-stream/', dict(question='Calculate 25 * 12', provider='ollama', engine='langgraph', mode='advanced'), format='multipart')
-        force_authenticate(req, user=TokenUser({'sub': A}))
+        force_authenticate(req, user=signed_in(A))
         with patch('ai_frameworks.langgraph_agent.advanced.controller.model_text', side_effect=['{"action":"tool","name":"calculator","arguments":{"expression":"25*12"}}', '{"action":"final"}', 'The result is 300.']):
             response = ask_stream(req)
             self.assertEqual(response.status_code, 200)
@@ -171,7 +172,7 @@ class MCPDatabaseTests(TransactionTestCase):
         from core.authentication import TokenUser
         run=AgentRun.objects.create(owner_sub=A,request_id=uuid4(),objective=ATLAS,mode='multi',approval_policy='manual')
         def approve(a):
-            req=APIRequestFactory().post('/',{'decision':'approve'},format='json'); force_authenticate(req,user=TokenUser({'sub':A}))
+            req=APIRequestFactory().post('/',{'decision':'approve'},format='json'); force_authenticate(req,user=signed_in(A))
             self.assertEqual(approval_decision(req,run.pk,a.pk).status_code,200)
         with patch('chat.multi_execution.drive_multi',side_effect=lambda pk:drive_multi(pk,lambda *a,**kw:Team(*a,**kw,model=lambda *_:'{"question":"Project Atlas equipment cost per unit"}'))):
             self.assertTrue(process_one())
@@ -209,7 +210,7 @@ class MCPDatabaseTests(TransactionTestCase):
         from core.authentication import TokenUser
         from chat.durable_views import approval_decision
         req=APIRequestFactory().post('/',{'decision':decision},format='json')
-        force_authenticate(req,user=TokenUser({'sub':A}))
+        force_authenticate(req,user=signed_in(A))
         self.assertEqual(approval_decision(req,run.pk,approval.pk).status_code,200)
 
     def assert_structured_result(self, run, other):
@@ -330,7 +331,7 @@ class MCPDatabaseTests(TransactionTestCase):
             if purpose=='planning': return next(decisions)
             self.a.delete(); return 'SGD 120 [1].'
         req=APIRequestFactory().post('/api/chat/ask-stream/',dict(question='Search my knowledge base for Project Atlas price',provider='ollama',engine='langgraph',mode='advanced'),format='multipart')
-        force_authenticate(req,user=TokenUser({'sub':A}))
+        force_authenticate(req,user=signed_in(A))
         with patch('ai_frameworks.langgraph_agent.advanced.controller.model_text',side_effect=model):
             response=ask_stream(req)
             self.assertEqual(response.status_code,200)
@@ -437,8 +438,8 @@ class MCPDatabaseTests(TransactionTestCase):
         KnowledgeChunk.objects.filter(document=self.a).update(text=(
             'Project Atlas uses PostgreSQL as its database. The authentication service is Keycloak. '
             'Each equipment unit costs 120 SGD.'))
-        api=APIClient();api.force_authenticate(user=TokenUser({'sub':A}))
-        foreign=APIClient();foreign.force_authenticate(user=TokenUser({'sub':B}))
+        api=APIClient();api.force_authenticate(user=signed_in(A, ADMIN))
+        foreign=APIClient();foreign.force_authenticate(user=signed_in(B, ADMIN))
         base='/api/chat/agent-runs/'
         evaluation='/api/observability/agent-evaluation/'
         with patch.dict(os.environ,{'RAG_AGENT_EMBED_CACHE':'1','RAG_AGENT_CACHE_EPOCH':str(uuid4())}):
@@ -495,8 +496,8 @@ class MCPDatabaseTests(TransactionTestCase):
         self.assertEqual(conninfo_to_dict(get_checkpoint_conninfo())['dbname'],connection.settings_dict['NAME'])
         setup_checkpoints()
         KnowledgeChunk.objects.filter(document=self.a).update(text='Project Atlas uses PostgreSQL as its database.')
-        api=APIClient();api.force_authenticate(user=TokenUser({'sub':A}))
-        other=APIClient();other.force_authenticate(user=TokenUser({'sub':B}))
+        api=APIClient();api.force_authenticate(user=signed_in(A, ADMIN))
+        other=APIClient();other.force_authenticate(user=signed_in(B, ADMIN))
         question='Which database does Project Atlas use?'
         answer='PostgreSQL [1].'
         def generate(*args,**kwargs):
@@ -554,13 +555,13 @@ class MCPDatabaseTests(TransactionTestCase):
         from rest_framework.test import APIClient
         from core.authentication import TokenUser
         from ai_frameworks.observability.agent_views import snapshot
-        api=APIClient();api.force_authenticate(user=TokenUser({'sub':A}))
+        api=APIClient();api.force_authenticate(user=signed_in(A))
         payload={'objective':'Calculate 63 * 12.','request_id':str(uuid4()),'mode':'multi','approval_policy':'manual'}
         created=api.post('/api/chat/agent-runs/',payload,format='json')
         self.assertEqual(created.status_code,202)
         run_id=created.data['id'];url='/api/chat/agent-runs/'+run_id+'/'
         self.assertTrue(process_one())
-        refreshed=APIClient();refreshed.force_authenticate(user=TokenUser({'sub':A}))
+        refreshed=APIClient();refreshed.force_authenticate(user=signed_in(A))
         pending=refreshed.get(url).data;self.assertEqual(pending['status'],'awaiting_approval')
         approval=pending['approval'];self.assertEqual(approval['arguments'],{'expression':'63 * 12'})
         self.assertFalse(process_one())

@@ -760,7 +760,7 @@ class ArtifactIntelligenceTests(unittest.TestCase):
 
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
-from core.authentication import TokenUser
+from core.test_people import signed_in
 
 
 class ArtifactNamingAPITests(TestCase):
@@ -772,9 +772,9 @@ class ArtifactNamingAPITests(TestCase):
         settings.enable()
         self.addCleanup(settings.disable)
         self.client = APIClient()
-        self.client.force_authenticate(user=TokenUser({'sub':'phase1611r-owner-a'}))
+        self.client.force_authenticate(user=signed_in('phase1611r-owner-a'))
         self.other = APIClient()
-        self.other.force_authenticate(user=TokenUser({'sub':'phase1611r-owner-b'}))
+        self.other.force_authenticate(user=signed_in('phase1611r-owner-b'))
 
     def create_file(self, filename='Cedar.txt'):
         from artifacts.models import GeneratedArtifact

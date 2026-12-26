@@ -1,4 +1,4 @@
-"""The repository adapter against a real, disposable Gitea server. Not part of CI, which has no network.
+"""The repository adapter against a real, disposable Gitea server. CI runs it in a job of its own.
 
     docker run -d --rm --name ragtest-gitea -p 127.0.0.1:3300:3000 -e GITEA__security__INSTALL_LOCK=true gitea/gitea:1.24
     docker exec -u git ragtest-gitea gitea admin user create --username tester --password <any> --email tester@example.test --admin

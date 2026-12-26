@@ -34,6 +34,7 @@ from ai_frameworks.langflow.config import (
 from ai_frameworks.langflow.exceptions import (
     LangflowDisabledError,
 )
+from core.test_people import ENGINEER, people
 
 
 RUNNER = "ai_frameworks.benchmarks.runner"
@@ -41,6 +42,7 @@ RUNNER = "ai_frameworks.benchmarks.runner"
 ADAPTER = "ai_frameworks.benchmarks.langflow_runner"
 
 
+@people(database=False)
 class LangflowPreflightTests(SimpleTestCase):
 
     def setUp(self):
@@ -248,7 +250,7 @@ class LangflowPreflightTests(SimpleTestCase):
             request,
             user=SimpleNamespace(
                 sub="test-owner",
-                is_authenticated=True,
+                is_authenticated=True, roles=[ENGINEER],
             ),
         )
 

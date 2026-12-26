@@ -14,14 +14,16 @@ from ai_frameworks.observability.privacy import ALLOWED_ENGINES
 from ai_frameworks.engine import SUPPORTED_ENGINES
 from ai_frameworks.benchmarks.runner import BENCHMARK_ENGINES
 from ai_frameworks.langflow.rag_views import run_rag_workflow
+from core.test_people import ADMIN, people, signed_in
 
 READINESS = '/api/diagnostics/system-readiness/'
 STREAM = '/api/chat/ask-stream/'
 
 
+@people(database=False)
 class SystemIntegrationApiTests(SimpleTestCase):
     def setUp(self):
-        self.client=APIClient();self.client.force_authenticate(user=TokenUser({'sub':'system-owner-a'}))
+        self.client=APIClient();self.client.force_authenticate(user=signed_in('system-owner-a', ADMIN))
 
     def advanced(self, **fields):
         data={'question':'Calculate 25 * 12.','engine':'langgraph','mode':'advanced','provider':'ollama',**fields}
@@ -31,7 +33,7 @@ class SystemIntegrationApiTests(SimpleTestCase):
     def test_readiness_authentication_method_and_parameters(self, snap):
         anonymous=APIClient()
         self.assertIn(anonymous.get(READINESS).status_code,(401,403))
-        self.assertEqual(self.client.post(READINESS,{},format='json').status_code,405)
+        self.assertEqual(self.client.post(READINESS,{},format='json').status_code,403)
         self.assertEqual(self.client.get(READINESS,{'url':'http://example.invalid'}).status_code,400)
         self.client.force_authenticate(user=TokenUser({'sub':' invalid '}))
         self.assertEqual(self.client.get(READINESS).status_code,403)

@@ -19,6 +19,7 @@ from chat.models import (
     SavedAttachment,
 )
 from chat.views import ask_stream
+from core.test_people import USER, people
 
 
 OWNER = "phase11-attachment-test-owner"
@@ -26,6 +27,7 @@ CODE = "TEMP-ATTACHMENT-8624"
 ANSWER = f"The verification code is {CODE}."
 
 
+@people()
 class AttachmentRegressionTests(TransactionTestCase):
     def test_nul_characters_are_removed(self):
         files = [SimpleUploadedFile('notes.txt', b'\x00\x00 Leave is 27 days.')]
@@ -36,7 +38,7 @@ class AttachmentRegressionTests(TransactionTestCase):
 
         self.user = SimpleNamespace(
             sub=OWNER,
-            is_authenticated=True,
+            is_authenticated=True, roles=[USER],
         )
 
         # Isolate file storage from existing application media.

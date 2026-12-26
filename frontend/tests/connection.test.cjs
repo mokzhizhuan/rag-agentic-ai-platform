@@ -72,3 +72,11 @@ test('every page has its own address and unknown addresses open home',()=>{
   for(const path of ['/nope','/chat/extra','/constructor','//evil.example','/%E0%A4%A'])assert.equal(pageFromPath(path),'overview');
   assert.equal(pageFromPath('/chat/'),'chat');
 });
+test('offline, too slow, signed out and not permitted are four different messages',async()=>{
+  const {safeApiError}=require('/tmp/connection-contracts/requestPolling.js');
+  const hang=init=>new Promise((_,no)=>init.signal.addEventListener('abort',()=>no(init.signal.reason)));
+  const text=async(outcomes,timeout)=>{const s=setup(outcomes);if(timeout)s.env.timeout=timeout;return sendRequest('u',{},s.env).then(r=>safeApiError(r.status),e=>e.message);};
+  const seen=[await text([network(),network(),network()]),await text([hang],20),await text([reply(401)]),await text([reply(403)])];
+  for(const [n,pattern] of [/Cannot reach the server/,/too long/,/Sign in again/,/Access denied/].entries())assert.match(seen[n],pattern);
+  assert.equal(new Set(seen).size,4);
+});

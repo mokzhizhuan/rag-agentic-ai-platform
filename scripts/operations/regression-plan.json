@@ -165,6 +165,7 @@
       "ai_frameworks.evaluation.application_evaluator_integrated_test",
       "ai_frameworks.evaluation.extraction_pipeline_test",
       "ai_frameworks.evaluation.evaluator_metadata_test",
+      "ai_frameworks.evaluation.import_evaluation_contract_test",
       "ai_frameworks.evaluation.import_evaluation_v2_test"
     ]
   },

@@ -2,23 +2,24 @@ from uuid import uuid4
 from unittest.mock import patch
 from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
-from core.authentication import TokenUser
 from core import quality_provenance as p
 from ai_frameworks.evaluation.models import EvaluationRun, EvaluationResponse, EvaluationMetricResult, QualityDataset, QualityJob
 from ai_frameworks.evaluation.quality_contract import digest, deterministic, cases
 from enterprise_workflows import schema_five_integration_test as five
 from enterprise_workflows.models import Workflow, WorkflowVersion, WorkflowRun
 from django.utils import timezone
+from core.test_people import ADMIN, people, signed_in
 
 ROOT='/api/quality-provenance/'
 OWNER='phase168-owner'
 OTHER='phase168-other'
 
+@people()
 class QualityProvenanceTests(TestCase):
     def setUp(self):
         env=patch.dict('os.environ',{'RAG_PHASE13_QUOTAS':'0'});env.start();self.addCleanup(env.stop)
-        self.client=APIClient();self.client.force_authenticate(user=TokenUser({'sub':OWNER}))
-        self.other=APIClient();self.other.force_authenticate(user=TokenUser({'sub':OTHER}))
+        self.client=APIClient();self.client.force_authenticate(user=signed_in(OWNER, ADMIN))
+        self.other=APIClient();self.other.force_authenticate(user=signed_in(OTHER, ADMIN))
         self.run=EvaluationRun.objects.create(owner_sub=OWNER,name='PRIVATE_MARKER',schema_version='evaluation-bundle-v2',bundle_sha256='a'*64)
         self.response=EvaluationResponse.objects.create(run=self.run,capture_key='a'*64,case_id='PRIVATE_MARKER',engine='custom',prompt_profile='test',provider='ollama',generation_model='test',top_k=2,threshold=.15,captured_at=timezone.now(),quality_profile='test',source_count=1,citation_required=True)
         self.metric=EvaluationMetricResult.objects.create(response=self.response,metric_name='faithfulness',metric_profile='test-v1',judge_model='test',score=.8,status='success')
@@ -55,14 +56,17 @@ class QualityProvenanceTests(TestCase):
         self.assertEqual(self.other.get(ROOT+'comparison/',{'baseline':str(self.base.pk),'candidate':str(self.candidate.pk)}).status_code,404)
     def test_bad_queries(self):
         for q in ('?limit=51','?offset=501','?kind=bad','?kind=quality&kind=historical','?owner=x','?id=bad'): self.assertEqual(self.client.get(ROOT+'evaluations/'+q).status_code,400)
-    def test_read_only(self): self.assertEqual(self.client.post(ROOT+'summary/',{},format='json').status_code,405)
+    def test_read_only(self): self.assertEqual(self.client.post(ROOT+'summary/',{},format='json').status_code,403)
     def test_legacy_pending(self):
         w=Workflow.objects.create(owner_sub=OWNER,name='PRIVATE_MARKER');spec={'schema':1,'steps':['retrieve','synthesize']};v=WorkflowVersion.objects.create(workflow=w,number=1,definition=spec,published=True)
         r=WorkflowRun.objects.create(owner_sub=OWNER,version=v,request_id=uuid4(),definition=spec,inputs={'question':'PRIVATE_MARKER'})
         self.assertEqual(self.get('workflows/'+str(r.pk)+'/')['verification'],'not_available')
 
 class QualityProvenanceExportTests(TransactionTestCase):
-    setUp=five.SchemaFiveTests.setUp
+    def setUp(self):
+        five.SchemaFiveTests.setUp(self)
+        for client, owner in ((self.client, five.legacy.OWNER), (self.other, five.legacy.OTHER)):
+            client.force_authenticate(user=signed_in(owner, ADMIN))  # Quality records need more than an ordinary user.
     mock=five.SchemaFiveTests.mock
     document=five.SchemaFiveTests.document
     reference=five.SchemaFiveTests.reference

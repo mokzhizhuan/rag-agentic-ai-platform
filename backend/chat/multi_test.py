@@ -1,7 +1,6 @@
 from uuid import uuid4
 from django.test import TransactionTestCase
 from rest_framework.test import APIRequestFactory,force_authenticate
-from core.authentication import TokenUser
 from ai_frameworks.langgraph_agent.multi.engine import Team
 from ai_frameworks.observability.models import Execution
 from .durable_models import AgentRun
@@ -9,11 +8,13 @@ from .durable_views import runs,run_detail,run_cancel
 from .durable_execution import claim_next,cancel_run,process_one
 from .multi_execution import drive_multi
 from unittest.mock import patch
+from core.test_people import people, signed_in
 
+@people("owner-a", "owner-b")
 class MultiDurableTests(TransactionTestCase):
     def req(self,method,body=None,owner='owner-a'):
         r=getattr(APIRequestFactory(),method)('/api/chat/agent-runs/',body,format='json')
-        if owner:force_authenticate(r,user=TokenUser({'sub':owner}))
+        if owner:force_authenticate(r,user=signed_in(owner))
         return r
     def create(self,**kw):
         return AgentRun.objects.create(**{**dict(owner_sub='owner-a',request_id=uuid4(),objective='Calculate 2+2 for a report',mode='multi'),**kw})

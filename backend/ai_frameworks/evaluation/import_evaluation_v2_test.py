@@ -16,19 +16,20 @@ from django.core.management.base import CommandError
 from django.db import IntegrityError, connection
 from django.test import TestCase
 from rest_framework.test import APIClient
-from core.authentication import TokenUser
 
 from .models import EvaluationRun, EvaluationResponse, EvaluationMetricResult
 from .management.commands.import_evaluation import (
     APPROVED_V2_SHA256, BASELINE_SHA256, fingerprint,
     metric_execution_metadata, database_capture_fingerprint,
 )
+from core.test_people import ENGINEER, people, signed_in
 
 BUNDLE = Path('/tmp/phase10-9-7E-8I-integrated-bundle-v2.json')
 OWNER = 'v2-regression-owner-a'
 OTHER = 'v2-regression-owner-b'
 
 
+@people()
 class IntegratedImportTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -165,7 +166,7 @@ class IntegratedImportTests(TestCase):
     def test_owner_api_preserves_v2_metadata(self):
         run = self.import_run()
         client = APIClient()
-        client.force_authenticate(user=TokenUser({'sub':OWNER}))
+        client.force_authenticate(user=signed_in(OWNER, ENGINEER))
         result = client.get(f'/api/evaluation/{run.pk}/')
         self.assertEqual(result.status_code,200)
         self.assertEqual(result.data['run']['schema_version'],'evaluation-bundle-v2')
@@ -180,7 +181,7 @@ class IntegratedImportTests(TestCase):
     def test_cross_owner_api_denied(self):
         run = self.import_run()
         client = APIClient()
-        client.force_authenticate(user=TokenUser({'sub':OTHER}))
+        client.force_authenticate(user=signed_in(OTHER, ENGINEER))
         self.assertEqual(client.get(f'/api/evaluation/{run.pk}/').status_code,404)
         overview = client.get('/api/evaluation/')
         self.assertEqual(overview.status_code,200)

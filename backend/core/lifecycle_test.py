@@ -5,16 +5,17 @@ from datetime import timedelta
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
-from core.authentication import TokenUser
 from core import lifecycle
 from chat.durable_models import AgentRun, AgentApproval, AgentEvent
 from artifacts.jobs import GenerationJob
 from enterprise_workflows.models import Workflow, WorkflowVersion, WorkflowRun, WorkflowArtifact
 from ai_frameworks.evaluation.models import QualityDataset, QualityJob
 from knowledge.models import KnowledgeDocument
+from core.test_people import ENGINEER, people, signed_in
 
 ROOT='/api/lifecycle/'
 
+@people('phase167-owner-a', roles=(ENGINEER,))
 class LifecycleTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -34,7 +35,7 @@ class LifecycleTests(TestCase):
             k=KnowledgeDocument.objects.create(owner_sub=owner,filename='PRIVATE_MARKER',file='private.txt',byte_size=1,status='ready')
             cls.ids[owner]=dict(workflow=r.pk,generation=g.pk,agent=a.pk,approval=p.pk,quality=q.pk,ingestion=k.pk)
     def setUp(self):
-        self.client=APIClient(); self.client.force_authenticate(user=TokenUser({'sub':self.owner}))
+        self.client=APIClient(); self.client.force_authenticate(user=signed_in(self.owner, ENGINEER))
     def get(self,path,params=None):
         response=self.client.get(ROOT+path,params or {})
         self.assertEqual(response.status_code,200,response.status_code)
@@ -80,8 +81,8 @@ class LifecycleTests(TestCase):
         # Measure lifecycle retrieval independently of quota counter SQL, even
         # when the full regression inherits the optimized runtime environment.
         with patch.dict(os.environ, {'RAG_PHASE13_QUOTAS': '0'}):
-            with self.assertNumQueries(6): self.get('activities/')
-        self.assertEqual(self.client.post(ROOT+'activities/',{},format='json').status_code,405)
+            with self.assertNumQueries(7): self.get('activities/')
+        self.assertEqual(self.client.post(ROOT+'activities/',{},format='json').status_code,403)
         self.assertEqual(AgentRun.objects.count(),2)
 
     def test_workflow_name_and_version_owner_scoped(self):
