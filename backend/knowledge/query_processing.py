@@ -11,6 +11,27 @@ def _valid(text):
     return isinstance(text, str) and 2 <= len(text.strip()) <= 1000
 
 
+_QUOTED = re.compile(r'"([^"]+)"|“([^”]+)”|「([^」]+)」|『([^』]+)』|《([^》]+)》')
+_LIMITS = re.compile(r'\b(?:only|except|without|before|after|until|since|at least|at most|more than|less than|all|every)\b|只|仅|除了|之前|之后|以上|以下|超过|不到|だけ|以外|以前|以降|より前|未満|만(?=\s)|제외|이전|이후|이상|이하|미만', re.I)
+
+
+def same_conditions(original, variant):
+    """Whether another wording still asks under the same conditions: codes, names, quotes, numbers, units, dates, limits and negation."""
+    from .conflicts import _NEGATED, _values
+    from .entity_extraction import mentions
+    from .evidence_text import codes, fold
+    a, b = fold(original), fold(variant)
+    numbers = lambda t: sorted(re.findall(r'\d+(?:[.,:]\d+)*', t))
+    quoted = lambda t: {next(filter(None, m)) for m in _QUOTED.findall(t)}
+    limits = lambda t: sorted(m.casefold() for m in _LIMITS.findall(t))
+    units = lambda t: {kind: value[:2] for kind, value in _values(t).items()}
+    # The first word of a sentence is a capital anyway, so "Find Bluebird" only names Bluebird.
+    names = lambda t: {(m['label'].partition(' ')[2] if t.startswith(m['label']) and ' ' in m['label'] else m['label']).casefold() for m in mentions(t)}
+    return (codes(a) == codes(b) and numbers(a) == numbers(b) and units(a) == units(b) and quoted(original) == quoted(variant)
+            and limits(a) == limits(b) and bool(_NEGATED.search(a)) == bool(_NEGATED.search(b))
+            and all(n in b.casefold() for n in names(a)) and all(any(w in a.casefold() for w in n.split()[:1]) for n in names(b)))
+
+
 def plan_queries(question, *, max_queries=3, rewrite=True, decompose=True,
                  assistant=None):
     """Return original-first search plan; assistant is an optional trusted callback.
@@ -64,7 +85,8 @@ def plan_queries(question, *, max_queries=3, rewrite=True, decompose=True,
             if not isinstance(values, list) or len(values) > 5 or not all(_valid(v) for v in values):
                 raise ValueError('Invalid query list.')
             for value in values:
-                add(value)
+                if same_conditions(original, value):  # A nicer wording that asks something else is worse than none.
+                    add(value)
             status = 'accepted'
         except Exception:
             status = 'fallback'

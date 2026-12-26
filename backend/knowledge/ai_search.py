@@ -1,7 +1,7 @@
 """Validated entry point for the AI search endpoint."""
 import os
 
-from . import adaptive_agent, entailment, governance, graph_store, ml_search, model_router
+from . import adaptive_agent, entailment, evidence_routing, governance, graph_store, ml_search, model_router
 from .embedding_cache import VectorCache
 from .embeddings import config
 
@@ -39,6 +39,8 @@ def generator(question, owner, ids, *, request=lambda: None, cancelled=lambda: F
     usage = dict(route=None, tier=None, input_tokens=0, output_tokens=0, cost_micros=0, calls=0,
                  budget_reached=False)
     level = model_router.difficulty(question, len(ids))
+    routed = evidence_routing.enabled()
+    judge_model = evidence_routing.policy()["judge_model"] if routed else os.getenv("OLLAMA_CHAT_MODEL", "llama3.2")
 
     def generate(prompt, scored=False):
         """The model's text, or with scored=True how likely its answer to a yes/no question is "yes" (None if unknown)."""
@@ -46,7 +48,7 @@ def generator(question, owner, ids, *, request=lambda: None, cancelled=lambda: F
             # The prompt holds the passages as they were just read with this owner's access, so another
             # owner, another version or another question is another entry. Nothing is kept as text.
             try:
-                return judgements.get_many(owner, "judge", os.getenv("OLLAMA_CHAT_MODEL", "llama3.2"), [prompt], lambda _: [[judged(prompt)]])[0][0]
+                return judgements.get_many(owner, "judge", judge_model, [prompt], lambda _: [[judged(prompt)]])[0][0]
             except NoReply:
                 return None
         return ask(prompt, scored)
@@ -59,7 +61,7 @@ def generator(question, owner, ids, *, request=lambda: None, cancelled=lambda: F
 
     def ask(prompt, scored):
         try:
-            result = (model.generate(prompt, owner, difficulty=1, request_id=request(), cancelled=cancelled, limit=1, timeout=20, scored=True) if scored
+            result = ((model_router.judge_router(judge_model) if routed else model).generate(prompt, owner, difficulty=1, request_id=request(), cancelled=cancelled, limit=1, timeout=20, scored=True) if scored
                       else model.generate(prompt, owner, difficulty=level, request_id=request(), cancelled=cancelled))
         except model_router.BudgetExceeded:
             usage["budget_reached"] = True

@@ -1,0 +1,24 @@
+{
+ "embedding_model": "granite-embedding:278m",
+ "ranker_model": "bge-m3",
+ "judge_model": "qwen2.5:1.5b",
+ "weights": [
+  0.381,
+  0.226,
+  -0.4,
+  -0.53,
+  1.089,
+  0.427,
+  1.849,
+  2.124,
+  -1.15,
+  -5.385
+ ],
+ "asked": 3,
+ "clear": 0.7,
+ "hopeless": 0.1,
+ "least": 0.35,
+ "certain": 0.8,
+ "agree": 0.4,
+ "measured": "regression, development, development2, development3, development4, development5, holdout"
+}

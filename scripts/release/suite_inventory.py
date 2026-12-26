@@ -21,6 +21,7 @@ ADVANCED_AI_TESTS = [
     'knowledge.answer_planner_test',
     'knowledge.case_review_test',
     'knowledge.judge_comparison_test',
+    'knowledge.evidence_routing_test',
     'knowledge.evidence_time_test',
     'knowledge.shared_work_test',
     'knowledge.ai_search_api_test',

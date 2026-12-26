@@ -773,6 +773,34 @@ def unexplained(need, chain, pool):
     return next((name for s in pool if s.text != first.text and len(name := _join(need, s, first)) > 2 and re.match(rf"(?:the )?{re.escape(name)}", first.folded, re.I)), "")
 
 
+_MEASURED = frozenset("price warranty delivery weight pressure temperature capacity phone height depth speed focal".split())
+_FUNCTION = re.compile(r"[的在是有会可能最多少几什哪为和与及从到把被里上中号每该这那本はがをにのでとへもやか은는이가을를의에와과도로하]")
+
+
+def contradicts(need, chain):
+    """Why a chain cannot answer, whatever a model says about it, or an empty string.
+
+    "Hannah Cole runs the store" stops one step short of her phone number, and what the truck
+    Juniper carries says nothing about the truck Hyacinth.
+    """
+    first, question = chain[0], fold(need.text)
+    if need.kind not in ("", "person") and need.target & _MEASURED or "phone" in need.target and re.search(r"number|extension|号|番|번호", question):
+        plain = re.sub(_ONE_CODE, " ", " ".join(s.folded for s in chain))
+        if not _NUMBER.search(plain) and not _NUMBER_WORD.search(plain):
+            return "value_missing"
+    subject = first.subject
+    if subject and not first.header and subject not in question and not first.codes & need.codes:
+        for size in range(len(subject) - 2, 1, -1):
+            kind, own, at = subject[:size], subject[size:].strip(), question.find(subject[:size])
+            if at >= 0:
+                follows = question[at + size:]
+                named = re.match(r"\s?[一-鿿ァ-ヴー가-힣]{2}", follows)
+                if own[:2] not in question and named and re.fullmatch(r"[一-鿿ァ-ヴー가-힣]{2,}", own) and not _FUNCTION.match(follows.lstrip()[:1]) and not _FUNCTION.search(own):
+                    return "other_thing"
+                break
+    return ""
+
+
 def chains(need, pool, starts, expand=lambda text: []):
     """Every way to get from what the question is about to a statement that may answer it.
 
