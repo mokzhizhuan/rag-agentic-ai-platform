@@ -759,6 +759,18 @@ def script(text):
     return "ko" if re.search(r"[가-힣]", text) else "ja" if re.search(r"[ぁ-ヿ]", text) else "zh" if _CJK.search(text) else "en"
 
 
+def unexplained(need, chain, pool):
+    """The name a chain starts from, when the question never says it and another statement introduces it.
+
+    "What is the phone number of the company that cleans the windows?" is not answered by the number
+    of a company that another document names for the lunches. The step that names it has to be shown.
+    """
+    first = chain[0]
+    if first.header or first.before or need.kind == "person" or not need.kind and need.target <= {"date"}:
+        return ""  # When a name is asked for, the statement about it is the answer.
+    return next((name for s in pool if s.text != first.text and len(name := _join(need, s, first)) > 2 and re.match(rf"(?:the )?{re.escape(name)}", first.folded, re.I)), "")
+
+
 def chains(need, pool, starts, expand=lambda text: []):
     """Every way to get from what the question is about to a statement that may answer it.
 

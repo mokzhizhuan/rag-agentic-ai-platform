@@ -132,6 +132,47 @@ class JudgeTests(JudgeCase):
         self.assertEqual(self.judged("What is the price of SKU-42?", lambda facts: 0.0)["asked"], [])
 
 
+class RewordedTests(JudgeCase):
+    """Other words, next to facts that look alike. The model agrees with everything here; code has to hold the line."""
+    CASES = (
+        ("When is the last chance to ride into town?", "The last bus into town departs at 21:40.", "The first bus into town departs at 07:15.", "21:40"),
+        ("东西丢在店里，多久之内能领？", "顾客遗失的物品保管15天。", "顾客寄存的物品保管3天。", "15"),
+        ("子どもとはぐれたらどこへ行けばいいですか？", "迷子は受付でお預かりします。", "忘れ物は倉庫でお預かりします。", "受付"),
+        ("표를 분실하면 얼마를 내야 하나요?", "분실한 표는 2000원을 받고 다시 만들어 줍니다.", "단체 표는 9000원을 받고 만들어 줍니다.", "2000"))
+
+    def test_other_words_find_the_fact_and_not_its_neighbour(self):
+        for question, fact, neighbour, value in self.CASES:
+            KnowledgeDocument.objects.all().delete()
+            self.add(fact); self.add(neighbour)
+            result = self.judged(question, lambda facts: .9 if fact in facts else .2)
+            self.assertIn(value, result["text"], (question, result["asked"], result["reasons"]))
+            self.assertNotIn(neighbour, result["text"], question)
+
+    def test_a_named_thing_needs_the_step_that_names_it(self):
+        for question, fact, naming in (("What is the phone number of the company that cleans the windows?", "Lindqvist Events has the phone number 555-0142.", "Lunches are cooked by Lindqvist Events."),
+                                       ("清洁窗户的公司电话号码是多少？", "晨光食品的电话号码是8842。", "午餐由晨光食品提供。"),
+                                       ("窓の清掃をしている会社の電話番号は何番ですか？", "丸福フーズの電話番号は8842です。", "昼食は丸福フーズが作っています。"),
+                                       ("창문을 닦는 회사의 전화번호는 몇 번인가요?", "한결식품의 전화번호는 8842입니다.", "점심은 한결식품에서 만듭니다.")):
+            KnowledgeDocument.objects.all().delete()
+            self.add(fact); self.add(naming)
+            result = self.judged(question, lambda facts: .9 if naming not in facts else .2)
+            self.assertEqual(result["status"], "abstained", question)
+
+    def test_the_date_of_a_question_picks_the_version(self):
+        self.add("From 1 May 2021 a locker costs EUR 3."); self.add("From 1 May 2024 a locker costs EUR 5.")
+        for question, shown, hidden in (("What did a locker cost in 2022?", "EUR 3", "EUR 5"), ("What does a locker cost now?", "EUR 5", None)):
+            result = self.judged(question, lambda facts: .9 if "ocker costs EUR" in facts else .1)
+            self.assertIn(shown, result["text"].split("Replaced")[0], question)
+            if hidden:
+                self.assertNotIn(hidden, result["text"], question)
+            self.assertFalse([a for a in result["asked"] if "2021" in a or "2024" in a])   # The model compares no dates.
+
+    def test_a_deleted_version_leaves_the_other(self):
+        self.add("From 1 May 2021 a locker costs EUR 3."); new = self.add("From 1 May 2024 a locker costs EUR 5.")
+        new.delete()
+        self.assertIn("EUR 3", self.judged("What does a locker cost?", lambda facts: .9)["text"])
+
+
 class CalibrationTests(ResearchCase):
     def test_the_weights_belong_to_two_models(self):
         with patch("knowledge.ml_search.config", return_value=("ollama", "granite-embedding:278m")):

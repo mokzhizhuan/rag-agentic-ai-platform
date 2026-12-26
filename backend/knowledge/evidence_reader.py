@@ -21,6 +21,7 @@ MAX_COMPARED = 48    # Phrase pairs compared by meaning for one part of a questi
 SOLVED = ("direct", "linked", "contradiction")
 ASKED = 5            # Chains a model is asked about for one part of a question.
 STARTS = 8
+DEEPER = 10          # Passages read when the first search did not settle a question.
 SAME_LANGUAGE = .06  # Added to the similarity when choosing what to ask about: statements in another language look closer than they are.
 FITTING = .03        # The same for a statement with the asked kind of value.
 PROMPT = "Question: {question}\n\nDoes this text answer the question? It may use other words. Reply yes or no.\n\nText: {facts}"
@@ -135,6 +136,8 @@ class Reader:
         """Chains of statements that could answer this, closest in meaning first: [(similarity, chain)]."""
         need, target = answer_planner.understand(target), evidence_time.timeless(target)
         self.exact(need)
+        if reworded():  # Without its date words, and deeper: other wording ranks lower. The scope is the same.
+            self.add(ml_search.search(target[:1000], self.owner, document_ids=self.ids, top_k=DEEPER)["evidence"])
         read = lambda rows: answer_planner.statements(rows, loose=True)
         pool = read(self.rows.values())
         words = lambda chain: "\n".join(facts(chain))
@@ -143,6 +146,9 @@ class Reader:
         about = [s for s in ranked if answer_planner.is_about(need, s)][:STARTS]
         starts = about + [s for s in ranked if not any(s is a for a in about)][:STARTS // 2]
         found = answer_planner.chains(need, pool, starts, lambda text: read(self.related(text)))
+        if reworded():
+            pool = read(self.rows.values())  # Following a name may have found more.
+            found = [c for c in found if not answer_planner.unexplained(need, c, pool)]
         order = lambda pair: -pair[0] - SAME_LANGUAGE * (answer_planner.script(pair[1][-1].text) == answer_planner.script(target)) - FITTING * answer_planner.fits(need, pair[1][-1])
         return need, sorted(zip(self.similar([(target, words(c)) for c in found]), found), key=order)
 
