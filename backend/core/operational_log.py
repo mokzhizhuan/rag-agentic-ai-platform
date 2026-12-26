@@ -10,8 +10,13 @@ from datetime import datetime, timezone
 
 _context = ContextVar('operational_id', default=None)
 logger = logging.getLogger('rag.operations')
-EVENTS = {'http.completed', 'http.stream.closed', 'ai.failure', 'worker.tick', 'tool.completed'}
+EVENTS = {'ai.run', 'ai.model', 'http.completed', 'http.stream.closed', 'ai.failure', 'worker.tick', 'tool.completed'}
 FAILURES = {'admission', 'connect_timeout', 'uncertain_timeout', 'connection', 'upstream_unavailable', 'upstream_rejected', 'other'}
+
+
+def trace_id():
+    """The ID of the request or job being worked on, to store with work that continues later."""
+    return _context.get() or ''
 
 
 def emit(event, **fields):
@@ -19,21 +24,27 @@ def emit(event, **fields):
         return
     data = {'timestamp': datetime.now(timezone.utc).isoformat(), 'event': event,
             'correlation_id': _context.get()}
-    for key in ('status', 'duration_ms'):
+    for key in ('status', 'duration_ms', 'queue_ms', 'tokens', 'cost_micros'):
         value = fields.get(key)
         if type(value) in (int, float) and 0 <= value < 10**10:
             data[key] = value
     for key, allowed in [('method', {'GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'}),
                          ('failure', FAILURES), ('provider', {'ollama'}),
                          ('tool', {'library_overview','create_draft'}),
-                         ('worker', {'generation','agent','workflow','evaluation'}), ('outcome', {'success','busy','error','closed','exhausted'})]:
+                         ('worker', {'generation','agent','workflow','evaluation','source_sync'}),
+                         ('reason', {'subject_missing','attribute_missing','broken_link','ambiguous','uncertain','plan','retrieve','grade','read','compare','generate','verify'}),
+                         ('result', {'answered','conflict','excerpt','abstained','no_evidence','evidence','withdrawn','cancelled','timeout','error','settled','released','uncertain'}),
+                         ('outcome', {'success','busy','error','closed','exhausted'})]:
         value = fields.get(key)
         if isinstance(value, str) and value in allowed:
             data[key] = value
     route = fields.get('route')
     if isinstance(route, str) and re.fullmatch(r'[A-Za-z0-9_/<>:.-]{1,160}', route):
         data['route'] = route
-    logger.info(json.dumps(data, allow_nan=False, separators=(',', ':')))
+    try:
+        logger.info(json.dumps(data, allow_nan=False, separators=(',', ':')))
+    except Exception:
+        pass  # A log that cannot be written must not fail the work it describes.
 
 
 @contextmanager

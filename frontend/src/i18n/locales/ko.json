@@ -1546,5 +1546,9 @@
   "Search or the model was not available. Next attempt:": "검색 또는 모델을 사용할 수 없었습니다. 다음 시도:",
   "Continued after an interruption": "중단 후 계속됨",
   "Waiting to try again": "다시 시도 대기 중",
-  "Judging the evidence": "근거 판정"
+  "Judging the evidence": "근거 판정",
+  "Background research": "백그라운드 조사",
+  "No answer because": "답변하지 않은 이유",
+  "Stopped after": "중지 전 단계",
+  "Start": "시작"
 }

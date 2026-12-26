@@ -20,6 +20,7 @@ from ai_frameworks.langgraph_agent.advanced.api_adapter import progress_payload,
 from ai_frameworks.observability.models import Execution
 from ai_frameworks.observability.privacy import sanitize_metadata, sanitize_nodes
 from core import access
+from core.operational_log import correlation
 from .durable_models import AgentRun, AgentEvent
 from . import approvals
 
@@ -194,22 +195,27 @@ def process_one():
     with locked_advanced_run():
         run_id=claim_next()
         if run_id is None: return False
-        try:
-            run=AgentRun.objects.get(pk=run_id); mode, lease=run.mode, run.lease
-            if access.problem(run.owner_sub,'agent','knowledge.read'):
-                with transaction.atomic():
-                    finish(AgentRun.objects.select_for_update().get(pk=run_id),'failed','access_revoked')
-                return True
-            if mode=='research':
-                from .research_execution import drive_research
-                drive_research(run_id)
-            elif mode=='multi':
-                from .multi_execution import drive_multi
-                drive_multi(run_id)
-            else: drive(run_id)
-        except Exception:
+        run=AgentRun.objects.get(pk=run_id)
+        with correlation(run.trace): return _work(run)
+
+
+def _work(run):
+    run_id, mode, lease = run.pk, run.mode, run.lease
+    try:
+        if access.problem(run.owner_sub,'agent','knowledge.read'):
             with transaction.atomic():
-                run=AgentRun.objects.select_for_update().get(pk=run_id)
-                # A worker that lost its lease must not stop the run that another one continues.
-                if run.status=='running' and run.lease==lease: finish(run,'interrupted','execution_error')
-        return True
+                finish(AgentRun.objects.select_for_update().get(pk=run_id),'failed','access_revoked')
+            return True
+        if mode=='research':
+            from .research_execution import drive_research
+            drive_research(run_id)
+        elif mode=='multi':
+            from .multi_execution import drive_multi
+            drive_multi(run_id)
+        else: drive(run_id)
+    except Exception:
+        with transaction.atomic():
+            run=AgentRun.objects.select_for_update().get(pk=run_id)
+            # A worker that lost its lease must not stop the run that another one continues.
+            if run.status=='running' and run.lease==lease: finish(run,'interrupted','execution_error')
+    return True

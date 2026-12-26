@@ -18,6 +18,7 @@ SUFFIXES = (".pdf", ".docx", ".txt", ".md", ".csv", ".xlsx", ".png", ".jpg", ".j
 MAX_FILE = 10 * 1024 * 1024
 MAX_ENTRIES = 5000
 MAX_DEPTH = 12
+MAX_PAGES = 100
 
 
 class SourceError(Exception):
@@ -193,13 +194,21 @@ class Repository:
         if data is None:
             return Listing([], unchanged=True, state=state)
         try:
-            files = [Entry(r["path"], r["sha"], int(r.get("size", 0))) for r in data["tree"]
+            commit, rows, page = str(data["sha"]) if "sha" in data else "", list(data["tree"]), 1
+            if commit and commit == state.get("commit"):
+                return Listing([], unchanged=True, state=state)
+            # Gitea sends long listings in pages. Asking by commit keeps them from one moment even if someone pushes meanwhile.
+            while data.get("truncated") and "page" in data and re.fullmatch(r"[0-9a-f]{40,64}", commit) and page < MAX_PAGES and data["tree"]:
+                page += 1
+                data, _ = self._get(f"git/trees/{commit}?recursive=1&page={page}")
+                rows += data["tree"]
+            files = [Entry(r["path"], r["sha"], int(r.get("size", 0))) for r in rows
                      if r["type"] == "blob" and r["mode"] in ("100644", "100755") and re.fullmatch(r"[0-9a-f]{40,64}", r["sha"]) and _supported(r["path"])
                      and not any(p in ("", ".", "..") for p in r["path"].split("/"))]
             complete = data.get("truncated") is False and len(files) <= MAX_ENTRIES
         except (KeyError, TypeError, ValueError):
             raise Temporary("source_error") from None
-        return Listing(sorted(files, key=lambda e: e.id)[:MAX_ENTRIES], complete, {"etag": tag} if complete else {})
+        return Listing(sorted(files, key=lambda e: e.id)[:MAX_ENTRIES], complete, {"etag": tag, "commit": commit} if complete else {})
 
     def read(self, entry):
         data, _ = self._get(f"git/blobs/{entry.version}")

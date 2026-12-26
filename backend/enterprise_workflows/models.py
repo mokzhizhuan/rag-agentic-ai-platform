@@ -1,5 +1,6 @@
 from uuid import uuid4
 from django.db import models
+from core.operational_log import trace_id
 
 
 class Workflow(models.Model):
@@ -25,6 +26,7 @@ class WorkflowRun(models.Model):
     owner_sub = models.CharField(max_length=120, db_index=True)
     version = models.ForeignKey(WorkflowVersion, on_delete=models.PROTECT, related_name='runs')
     request_id = models.UUIDField()
+    trace = models.CharField(max_length=32, default=trace_id, blank=True, editable=False)  # Correlation ID of the request that started it.
     definition = models.JSONField()
     inputs = models.JSONField()
     status = models.CharField(max_length=24, default='queued', db_index=True)

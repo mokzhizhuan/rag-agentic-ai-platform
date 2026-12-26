@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -29,6 +30,7 @@ from .providers import Denied, Entry, Folder, Repository, SourceError, Temporary
 class GitHost(BaseHTTPRequestHandler):
     files, replies, seen = {}, [], []
     truncated = False
+    page_size = 0
 
     def do_GET(self):
         type(self).seen.append((self.path, self.headers.get("Authorization")))
@@ -41,6 +43,10 @@ class GitHost(BaseHTTPRequestHandler):
             if self.headers.get("If-None-Match") == tag:
                 return self.answer(304, {}, None)
             tree = [dict(path=n, type="blob", mode="120000" if n.startswith("link") else "100644", sha=sha(d), size=len(d)) for n, d in self.files.items()]
+            if self.page_size:  # Gitea: no ETag, a commit, and pages.
+                page = int((re.findall(r"page=(\d+)", self.path) or [1])[0])
+                part = tree[(page - 1) * self.page_size:page * self.page_size]
+                return self.answer(200, {}, dict(sha=hashlib.sha1(tag.encode()).hexdigest(), tree=part, page=page, truncated=page * self.page_size < len(tree)))
             return self.answer(200, {"ETag": tag}, dict(tree=tree, truncated=self.truncated))
         data = next((d for d in self.files.values() if self.path.endswith(sha(d))), None)
         self.answer(200 if data is not None else 404, {}, dict(content=base64.encodebytes(data or b"").decode(), encoding="base64"))
@@ -319,6 +325,20 @@ class RepositoryTests(SourceCase):
         GitHost.truncated, GitHost.files = True, {"docs/c.md": b"Leave is 20 days."}
         self.assertEqual((self.sync(link).error_code, self.names()), ("listing_incomplete", ["b.md", "c.md"]))
         self.assertNotIn("hidden-token", json.dumps(self.client.get("/api/connectors/").data) + str(list(SyncRun.objects.values())) + str(list(Connection.objects.values())))
+
+    def test_a_listing_in_pages_without_an_etag(self):
+        GitHost.page_size = 2; self.addCleanup(setattr, GitHost, "page_size", 0)
+        GitHost.files = {f"docs/{n}.md": f"Rule {n} applies.".encode() for n in range(5)}
+        link = self.connect("docs/", source="docs")
+        self.assertEqual(self.sync(link).counts, {"added": 5})
+        lists = [path for path, _ in GitHost.seen if "/git/trees/" in path]
+        self.assertEqual((len(lists), "/main?" in lists[0], any("/main?" in p for p in lists[1:])), (3, True, False))   # Later pages ask for the same commit.
+        GitHost.seen.clear()
+        self.assertEqual((self.sync(link).counts, len(GitHost.seen)), ({}, 1))
+        GitHost.files.pop("docs/0.md")
+        with patch("connectors.providers.MAX_PAGES", 1):
+            self.assertEqual(self.sync(link).error_code, "listing_incomplete")
+        self.assertEqual(len(self.names()), 5)
 
     def test_busy_server_is_asked_again_later(self):
         link = self.connect("docs/", source="docs")

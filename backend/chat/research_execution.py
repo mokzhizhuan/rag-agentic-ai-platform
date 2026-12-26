@@ -16,7 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from knowledge import adaptive_agent, ai_search, governance, model_router, research_chat
+from knowledge import adaptive_agent, ai_observability, ai_search, governance, model_router, research_chat
 from knowledge.retrieval import RetrievalError
 
 from .durable_models import AgentRun
@@ -132,6 +132,7 @@ def drive_research(run_id):
     # Fail closed: a result that cannot be audited is not saved.
     governance.audit(owner, "answer", dict(status=result["status"], documents=len(ids), route=usage["route"],
                                            cited=[c["chunk_id"] for c in result["citations"]], withheld=result["withheld"]))
+    ai_observability.record(owner, question, dict(result, mode="background", model=usage), result["timings"]["total"])
     outcome = dict(answer=research_chat.compose(question, result), retrieved=len(result["evidence"]),
                    sources=[{k: s[k] for k in SOURCE_FIELDS} for s in research_chat.sources(result)])
 

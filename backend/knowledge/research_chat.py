@@ -100,7 +100,7 @@ def nothing_found(question):
 
 def stream(question, owner):
     """Yield ("status", message) while working, then ("result", outcome)."""
-    began, first = perf_counter(), None
+    began, first, step = perf_counter(), None, ""
     elapsed = lambda: (perf_counter() - began) * 1000
     ids = documents(owner)
     if not ids:
@@ -111,13 +111,13 @@ def stream(question, owner):
         for kind, value in adaptive_agent.iterate(question, owner, document_ids=ids, generate=generate, research=True,
                                                   verifier=ai_search.verifier(owner)):
             if kind == "step":
-                first = first or elapsed()
+                first, step = first or elapsed(), value["step"].split(":")[0]
                 yield "status", STAGES[value["step"].split(":")[0]]
     except GeneratorExit:  # The browser went away; nothing more is computed.
-        ai_observability.record_stopped(owner, "assistant", question, "cancelled", elapsed())
+        ai_observability.record_stopped(owner, "assistant", question, "cancelled", elapsed(), step)
         raise
     except Exception:
-        ai_observability.record_stopped(owner, "assistant", question, "error", elapsed())
+        ai_observability.record_stopped(owner, "assistant", question, "error", elapsed(), step)
         raise
     # Fail closed: an answer that cannot be audited is not shown.
     governance.audit(owner, "answer", dict(status=value["status"], documents=len(ids), route=usage["route"],

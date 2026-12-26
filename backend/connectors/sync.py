@@ -17,6 +17,7 @@ from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from core import access as core_access
+from core.operational_log import correlation
 from knowledge.ingest import ingest_document
 from knowledge.models import KnowledgeDocument, KnowledgeGraphIndex, KnowledgeMention
 
@@ -107,7 +108,8 @@ def process_one():
         return False
     run.counts = {k: v for k, v in run.counts.items() if k in ("added", "updated", "renamed", "removed")}
     try:
-        perform(run)
+        with correlation(run.trace):
+            perform(run)
     except Pause:
         SyncRun.objects.filter(pk=run.pk, lease=run.lease).update(
             status="queued", counts=run.counts, attempts=0, lease=None, lease_until=None, next_attempt_at=timezone.now())

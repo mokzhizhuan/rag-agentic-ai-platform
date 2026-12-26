@@ -1,12 +1,14 @@
 """Private durable agent runs; never exported as tracing metadata."""
 from uuid import uuid4
 from django.db import models
+from core.operational_log import trace_id
 
 
 class AgentRun(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     owner_sub = models.CharField(max_length=120, db_index=True)
     request_id = models.UUIDField()
+    trace = models.CharField(max_length=32, default=trace_id, blank=True, editable=False)  # Correlation ID of the request that started it.
     objective = models.CharField(max_length=1500)
     mode = models.CharField(max_length=16, default="single", choices=[("single", "Single"), ("multi", "Multi"), ("research", "Research")])
     status = models.CharField(max_length=24, default='queued', db_index=True)

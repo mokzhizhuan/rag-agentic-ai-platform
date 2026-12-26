@@ -1546,5 +1546,9 @@
   "Search or the model was not available. Next attempt:": "Search or the model was not available. Next attempt:",
   "Continued after an interruption": "Continued after an interruption",
   "Waiting to try again": "Waiting to try again",
-  "Judging the evidence": "Judging the evidence"
+  "Judging the evidence": "Judging the evidence",
+  "Background research": "Background research",
+  "No answer because": "No answer because",
+  "Stopped after": "Stopped after",
+  "Start": "Start"
 }

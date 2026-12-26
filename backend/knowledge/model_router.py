@@ -22,6 +22,8 @@ from uuid import UUID, uuid4
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
+from core.operational_log import emit
+
 from .governance import personal_data
 from .query_profile import profile
 from .route_health import LocalHealth, default_health, route_key, token
@@ -166,6 +168,7 @@ def _close(row, status, *, reason="", usage=None, call=None):
         row.elapsed_ms = round((monotonic() - call._start) * 1000, 2)
     row.save()
     total.save()
+    emit("ai.model", result=status, duration_ms=row.elapsed_ms, tokens=sum(usage[:2]) if usage else None, cost_micros=usage[2] if usage else None)
     return True
 
 

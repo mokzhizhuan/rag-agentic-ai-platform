@@ -1546,5 +1546,9 @@
   "Search or the model was not available. Next attempt:": "搜索或模型暂时不可用。下次尝试时间：",
   "Continued after an interruption": "中断后已继续",
   "Waiting to try again": "等待重试",
-  "Judging the evidence": "判断依据是否回答问题"
+  "Judging the evidence": "判断依据是否回答问题",
+  "Background research": "后台研究",
+  "No answer because": "未回答的原因",
+  "Stopped after": "停止前的步骤",
+  "Start": "开始"
 }
