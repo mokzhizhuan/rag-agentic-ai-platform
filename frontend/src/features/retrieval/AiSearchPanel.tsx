@@ -144,7 +144,7 @@ export function AiSearchPanel({workspace}:{workspace:Workspace}) {
                 <td>{Math.round(100*row.mean_confidence)}%</td></tr>)}</tbody></table>
             {Object.entries(metrics.modes).filter(([,row])=>Object.keys(row.stages).length).map(([name,row])=><details key={name}><summary>{t[name as Mode]??ragText(name==='assistant'?'AI Assistant':name)}: {ragText('Time per step')} ({row.timed_runs})</summary>
                 <table style={{width:'100%'}}><thead><tr>{['Step','Typical','Slowest 5%','Count'].map(h=><th key={h} scope="col">{ragText(h)}</th>)}</tr></thead>
-                <tbody>{Object.entries(row.stages).map(([stage,v])=><tr key={stage}><th scope="row">{ragText(stageNames[stage]??stage)}</th><td>{v.p50_ms} {ragText('ms')}</td><td>{v.p95_ms} {ragText('ms')}</td><td>{v.n}</td></tr>)}</tbody></table>
+                <tbody>{Object.keys(stageNames).filter(stage=>stage in row.stages).map(stage=>[stage,row.stages[stage]] as const).map(([stage,v])=><tr key={stage}><th scope="row">{ragText(stageNames[stage]??stage)}</th><td>{v.p50_ms} {ragText('ms')}</td><td>{v.p95_ms} {ragText('ms')}</td><td>{v.n}</td></tr>)}</tbody></table>
                 <p>{Object.entries(row.statuses).map(([k,n])=>`${t[k as Status]??k}: ${n}`).join(' · ')}</p></details>)}</div>:<p>{t.empty}</p>)}
     </details>
 }

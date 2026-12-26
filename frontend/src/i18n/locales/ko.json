@@ -1535,5 +1535,6 @@
   "Copied from": "복사 원본",
   "Hidden from answers until access to its source is confirmed again.": "원본 접근 권한이 다시 확인될 때까지 답변에 사용되지 않습니다.",
   "withdrawn": "숨김",
-  "First sealed set, opened and then used": "첫 번째 봉인 질문(개봉 후 개선에 사용)"
+  "First sealed set, opened and then used": "첫 번째 봉인 질문(개봉 후 개선에 사용)",
+  "Complete answers": "전체 답변 결과"
 }

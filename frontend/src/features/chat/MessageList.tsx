@@ -32,7 +32,7 @@ export function MessageList({ workspace }: {
               <small> {ragText("· chunk")} {s.chunk_index}{s.page ? ` · page ${s.page}` : ''} · {s.rerank_score !== undefined ? `rerank ${s.rerank_score.toFixed(4)}` : `similarity ${s.similarity ?? 'N/A'}`}</small>
               {s.source && <small>{Object.entries(s.source).map(([key,value]) => `${key}: ${value}`).join(' · ')}</small>}
               {s.conflict && <p><strong>{ragText('Another document disagrees with this source')}</strong></p>}
-              {!!s.path?.length && <small>{ragText('Found through')}: {s.path.map(step => `${step.filename} (${step.entity})`).join(', ')}</small>}
+              {!!s.path?.length && <small> · {ragText('Found through')}: {s.path.map(step => `${step.filename} (${step.entity})`).join(', ')}</small>}
               <p>{s.excerpt}</p>
               {s.chunk_id !== undefined && s.document_id > 0 && <SourceView api={workspace.api} documentId={s.document_id} chunkId={s.chunk_id} />}
             </div>)}

@@ -52,6 +52,25 @@ Run inside the backend container, for example `docker compose exec backend pytho
 
 `python -m knowledge.evaluation_stats --save run.json` stores a benchmark run; `--previous run.json` exits with code 2 on a regression.
 
+## How a research answer is made
+
+1. The question is split into parts, and each part becomes a need: the thing, the property, and the kind of value (money, time, person, place and so on).
+2. The reader looks for a sentence or table cell where all three fit. Codes and names must match exactly. Words the source does not repeat must mean the same; that is measured on those words alone.
+3. If no statement fits, it follows a link: "made by Tanaka Industrial", then a statement *about* Tanaka Industrial. At most three statements, each shown as a source.
+4. Dated rules: the version in force answers, and older ones are marked as replaced. Different values without dates are shown side by side.
+5. Everything shown is copied from a source and checked for access once more. Otherwise the answer is a refusal with its reason.
+
+A language model is asked only for explanations ("how do I…", "summarise…"). Its text must still match the sources.
+
+## Tables, scans and pictures
+
+- PDF text is used when a page has any. Only pages without it, and PNG or JPG files, go through local text recognition (Tesseract) in English, Simplified Chinese, Japanese and Korean.
+- Ruled tables keep their column names, also on the next page and under merged headers. Tables without lines are read as plain text.
+- Uncertain digits are marked and never used as an answer. A product code misread on a Korean or Chinese page may lead to a refusal.
+- Files are opened in a separate process without passwords or write access, with limits: 100 pages for tables, 20 scanned pages, 24 million pixels, 2 minutes.
+- Charts, photos, handwriting and formulas are not interpreted.
+- Documents uploaded earlier are not read again by themselves. Delete and upload a file to get its tables.
+
 ## Measured results
 
 Offline benchmark: 152 synthetic questions in four languages, tested on topics the reranker never saw. **Similarity is simulated with character overlap, not a real embedding model.**

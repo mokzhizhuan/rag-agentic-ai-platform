@@ -103,7 +103,8 @@ export function ReliabilityReport({ api }: { api: ReturnType<typeof createApi> }
     const human = data?.human ?? null;
     const available = Object.keys(sets).filter(name => data?.sets?.[name]);
     const live = data?.sets?.[set || available[0]] ?? data?.live ?? null;
-    const stages = Object.entries(live?.answers[profile]?.stages ?? {});
+    const measured = live?.answers[profile]?.stages ?? {};
+    const stages = Object.keys(stageNames).filter(name => name in measured).map(name => [name, measured[name]] as const);
     const download = () => {
         const url = URL.createObjectURL(new Blob([JSON.stringify(live, null, 2)], { type: 'application/json' }));
         Object.assign(document.createElement('a'), { href: url, download: `reliability-${live!.settings.question_set ?? 'run'}.json` }).click();
@@ -118,7 +119,7 @@ export function ReliabilityReport({ api }: { api: ReturnType<typeof createApi> }
             <pre>python manage.py measure_reliability</pre></>}
         {live && <>
             <div className="reliability-tools">
-                {available.length > 0 && <label>{ragText('Questions')}<select value={set || available[0]} onChange={e => setSet(e.target.value)}>{available.map(name => <option key={name} value={name}>{ragText(sets[name])}</option>)}</select></label>}
+                {available.length > 0 && <label>{ragText('Questions')} <select value={set || available[0]} onChange={e => setSet(e.target.value)}>{available.map(name => <option key={name} value={name}>{ragText(sets[name])}</option>)}</select></label>}
                 <button type="button" onClick={download}>{ragText('Download results')}</button>
             </div>
             {live.settings.question_set !== 'holdout2' && <p className="muted">{ragText('These questions were used while building, so results on new questions can be lower.')}</p>}
@@ -137,7 +138,7 @@ export function ReliabilityReport({ api }: { api: ReturnType<typeof createApi> }
                 rows={inOrder(live.retrieval).map(([name, r]) => [name, percent(r.recall), r.mrr.value?.toFixed(2) ?? '–', r.ndcg.value?.toFixed(2) ?? '–',
                     time(r.warm.p50_ms), time(r.warm.p95_ms), time(r.cold.p95_ms), r.questions_per_second ?? '–', total(r.errors)])} />
             {live.retrieval[system] && <Breakdown title="Found" name={system} split={live.retrieval[system]} />}
-            {answers.length > 0 && <Table caption="Answers from the local model" selected={profile} onSelect={setProfile}
+            {answers.length > 0 && <Table caption="Complete answers" selected={profile} onSelect={setProfile}
                 columns={['Correct', 'Citations that support the answer', 'Refused correctly', 'Refused wrongly', 'Conflicts shown', 'Finished', 'First words', 'Typical time', 'Slowest 5%', 'Errors']}
                 rows={answers.map(([name, r]) => [name, percent(r.correct), percent(r.citations_supported), percent(r.correct_abstention), percent(r.false_abstention),
                     percent(r.conflict_shown), percent(r.completed), time(r.first_token.p50_ms), time(r.latency.p50_ms), time(r.latency.p95_ms), total(r.errors)])} />}

@@ -1535,5 +1535,6 @@
   "Copied from": "コピー元",
   "Hidden from answers until access to its source is confirmed again.": "ソースへのアクセスが再確認されるまで、回答には使われません。",
   "withdrawn": "非表示",
-  "First sealed set, opened and then used": "最初の封印した質問（開封後に改善へ使用）"
+  "First sealed set, opened and then used": "最初の封印した質問（開封後に改善へ使用）",
+  "Complete answers": "回答全体の結果"
 }
