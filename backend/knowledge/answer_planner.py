@@ -190,6 +190,8 @@ def understand(text):
         rest = _KINDS[kind].sub(" ", rest) if _CJK.search(folded) else rest
         rest = re.sub(_NEUTRAL.get(kind, "$^"), " ", rest, flags=re.I)
     need.rest = rest
+    if kind == "number" and not need.attributes and (re.search(r"\bhow much (?:is|are|was|were)\b(?!.*\bof\b)", folded, re.I) or "얼마" in folded and len(_words(rest).split()) <= 1):
+        need.kind = "money"  # "How much is a bracket?" asks for its price, not for how many there are.
     return need
 
 

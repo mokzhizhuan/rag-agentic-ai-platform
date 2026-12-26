@@ -132,6 +132,7 @@ class TableTests(unittest.TestCase):
         for question, value in (("How much does the LT-9 cost?", "LT-9 — Price (EUR): 55"), ("How heavy is the LT-8?", "LT-8 — Weight (kg): 3")):
             self.assertEqual(ask(question, *rows), ("direct", [value]))
         self.assertNotEqual(ask("What colour is the LT-8?", *rows)[0], "direct")
+        self.assertNotEqual(ask("How much is a bracket?", table(1, ["Item", "Quantity"], ["Bracket", "85"]))[0], "direct")
 
     def test_an_uncertain_reading_is_never_a_fact(self):
         rows = [table(1, self.head, ["LT-8", "40", "3", "9000"], doubtful_cells=[1])]

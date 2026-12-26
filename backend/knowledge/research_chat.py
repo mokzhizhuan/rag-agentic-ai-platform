@@ -2,7 +2,7 @@
 import os
 from time import perf_counter
 
-from . import adaptive_agent, ai_observability, ai_search, governance
+from . import adaptive_agent, ai_observability, ai_search, document_layout, governance
 from .embeddings import config
 from .grounding import ABSTENTION
 from .models import KnowledgeDocument
@@ -61,6 +61,14 @@ def compose(question, result):
     return "\n".join(lines)
 
 
+def _excerpt(row):
+    """A table row is shown with its column names, not as it is stored."""
+    source = (row.get("chunk_metadata") or {}).get("source") or {}
+    if source.get("headers") and source.get("cells"):
+        return document_layout.row_text(source["headers"], source["cells"])
+    return row["text"][:2000]
+
+
 def sources(result):
     """Only passages the answer cites, with the path that led to each one."""
     rows = {r["chunk_id"]: r for r in result["evidence"]}
@@ -68,7 +76,7 @@ def sources(result):
     names = {pk: r["filename"] for pk, r in rows.items()}
     return [dict(document_id=rows[c["chunk_id"]]["document_id"], filename=c["filename"], page=c["page"],
                  chunk_index=rows[c["chunk_id"]]["chunk_index"], chunk_id=c["chunk_id"], citation_id=c["citation_id"],
-                 excerpt=rows[c["chunk_id"]]["text"][:2000], similarity=None,
+                 excerpt=_excerpt(rows[c["chunk_id"]]), similarity=None,
                  rerank_score=round(rows[c["chunk_id"]]["score"], 4), retrieval_profile="research",
                  conflict=c["chunk_id"] in disputed,
                  path=[dict(filename=names[s["chunk_id"]], entity=s["entity"])
