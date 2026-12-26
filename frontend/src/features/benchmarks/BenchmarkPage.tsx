@@ -8,6 +8,7 @@ import { createApi } from '../../services/api';
 import { useBenchmarkActions } from '../../hooks/useBenchmarkActions';
 
 import { BenchmarkResults } from './BenchmarkResults';
+import { ReliabilityReport } from './ReliabilityReport';
 import { BenchmarkFrameworkSelector } from './BenchmarkFrameworkSelector';
 
 import '../../benchmarks.css';
@@ -135,6 +136,8 @@ export function BenchmarkPage({
                     </p>
                 </article>
             )}
+
+            <ReliabilityReport api={api} />
 
         </section>
     );
