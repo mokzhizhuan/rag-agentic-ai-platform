@@ -53,8 +53,8 @@ On Windows, use `--env-file .env.network -f compose.self-hosted.yml` instead.
 ## Say these limits before being asked
 
 - The questions are synthetic and written by the same AI agent as the code. No person has reviewed the answers.
-- On 120 sealed questions, Research answered 75% correctly and the goal was 80%. It gave no wrong answer but refused 24 questions it could have answered. Reworded questions are weakest. Details: [Measured reliability](MEASURED-RELIABILITY.md).
-- One local model judges the evidence for everyone, so four people at once can wait up to 20 seconds.
+- On 160 sealed questions, Research answered 74% correctly and the goal was 80%. It handles reworded questions much better than before (27 of 48 instead of 2), but three times it answered with a neighbouring fact instead of refusing. That is why this version is on hold. Details: [Measured reliability](MEASURED-RELIABILITY.md).
+- One local model judges the evidence for everyone, so four people at once can wait about 11 seconds.
 - Research answers facts by quoting. It does not summarise well with a small local model.
 - Charts and photos are not interpreted, only text and ruled tables.
 

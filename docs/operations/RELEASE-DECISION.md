@@ -2,6 +2,16 @@
 
 Each use has its own gate. A passed gate says nothing about the ones below it.
 
+## Support for reworded questions: hold
+
+Measured once on a new sealed set of 160 questions. All four quality gates were missed: 95 of 103 needed correct answers, 27 of 36 reworded, 39 of 40 linked, 29 of 31 refusals. **Correct refusals fell from 32 to 29 of 32**, which alone is a reason to wait. The speed goal was reached. Details: [Measured reliability](../MEASURED-RELIABILITY.md).
+
+- Research stays a choice people make, and Standard stays the default.
+- Do not release this version with `RAG_RESEARCH_REWORDED=1`. The failing stage is the small model that judges evidence.
+- Next: a stronger judge, tried on opened sets, then a new sealed set. `qwen2.5:1.5b` was twice as fast and no better on two of three development sets, and needs 1.6 GB more memory, too much for an 8 GB server.
+
+The table below is about the parts released earlier.
+
 | Use | Decision | Why |
 |---|---|---|
 | **Local demo**, synthetic documents | **Go** | Automated tests, a measured holdout and the restore rehearsal pass |
