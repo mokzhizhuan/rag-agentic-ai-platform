@@ -1,9 +1,14 @@
 """Source-model checks; actual Compose and PowerShell verification is separate."""
+import contextlib
+import importlib.util
+import io
 import json
 from pathlib import Path
 import re
 import sys
+import tempfile
 import unittest
+import unittest.mock
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -199,6 +204,31 @@ class NetworkStackTests(unittest.TestCase):
     def test_setup_script_is_plain_ascii(self):
         # Windows PowerShell 5.1 misreads other characters in a file without a byte order mark.
         (ROOT / 'scripts/self-hosted/network.ps1').read_bytes().decode('ascii')
+
+
+class StagingServerTests(unittest.TestCase):
+    """The rendered compose.staging.yml is checked in staging_compose_test.py, which needs Docker Compose."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('staging', ROOT / 'deploy/staging/prepare.py')
+        cls.staging = importlib.util.module_from_spec(spec); spec.loader.exec_module(cls.staging)
+
+    def test_setup_writes_private_settings_once_and_refuses_bad_names(self):
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.multiple(
+                self.staging, PRIVATE=Path(folder, 'private'), ENV=Path(folder, 'env')), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.staging.setup('staging.example.com')
+            values = {p.name: p.read_text() for p in Path(folder, 'private').glob('*.txt')}
+            self.staging.setup('staging.example.com')
+            self.assertEqual(values, {p.name: p.read_text() for p in Path(folder, 'private').glob('*.txt')})
+            self.assertEqual((len(set(values.values())), oct(Path(folder, 'private').stat().st_mode & 0o777)), (3, '0o700'))
+            self.assertFalse([v for v in values.values() if v in out.getvalue()])
+            realm = json.loads(Path(folder, 'private/realm.json').read_text())
+            self.assertFalse(realm['registrationAllowed'])
+            for name in ('https://x.example.com', 'x.example.com:443', 'x.example.com/a', '-x.com', '10.0.0.1', '', 'other.example.com'):
+                with self.assertRaises(SystemExit):
+                    self.staging.setup(name)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,3 +1,4 @@
+import { ragText } from '../ragLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { WorkspaceState } from './useWorkspaceState';
 import type { Api } from '../services/api';
@@ -8,7 +9,7 @@ import type { useWorkspaceRefresh } from './useWorkspaceRefresh';
 import type { Memory } from '../types';
 import { safeApiError } from '../services/requestPolling';
 import { freshToken, sendRequest } from '../services/connection';
-import { readChatStream } from '../services/chatStream';
+import { PartialAnswerError, readChatStream } from '../services/chatStream';
 import { validateChatAttachments } from '../services/chatAttachmentValidation';
 export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keycloak, refresh: ReturnType<typeof useWorkspaceRefresh>['refresh']) {
     const { 
@@ -29,6 +30,8 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setError, 
         setMemories, 
         setMemoryDraft, 
+        memoryOff,
+        setMemoriesUsed,
         setMemoryFeedback, 
         setMemoryMode, 
         setMessages, 
@@ -66,6 +69,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setMessages([]);
         setStreamText('');
         setPendingQuestion('');
+        setMemoriesUsed([]);
         setChatFiles([]);
         setStreamSources([]);
         setStreamStatus('');
@@ -115,6 +119,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setError('');
         setNotice('');
         setMemoryFeedback('');
+        setMemoriesUsed([]);
         setPendingQuestion(text + ((requestFiles.length) ? '\n[Files: ' + requestFiles.map(f => f.name).join(', ') + ']' : ''));
         setStreamText('');
         setStreamSources([]);
@@ -122,7 +127,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
         setToolStatus('');
         setGraphExecution({ route: null, nodes: [], error: '' });
         if (!edit) setQuestion('');
-        let completed = false;
+        let completed = false, partial = false;
         try {
             const token = await freshToken(keycloak);
             controller.signal.throwIfAborted();
@@ -137,6 +142,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             form.append('mode', mode);
             form.append('engine', engine);
             if (retrievalProfile !== 'standard') form.append('retrieval_profile', retrievalProfile);
+            if (memoryOff) form.append('memory', 'off');
             if (activeId !== null)
                 form.append('conversation_id', String(activeId));
             if (edit?.messageId !== undefined)
@@ -176,6 +182,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                     setStreamSources(payload.sources || []);
                 if (event === 'token')
                     setStreamText(v => v + (payload.text || ''));
+                if (event === 'memory_used') setMemoriesUsed(payload.memories);
                 if (event === 'memory_saved') {
                     const saved = Array.isArray(payload.memories) ? payload.memories : [];
                     if (saved.length) {
@@ -217,6 +224,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                 setNotice('Response stopped in browser. Server may still finish; check history before retrying.');
                 setGraphExecution({ route: null, nodes: [], error: '' });
             } else {
+                partial = e instanceof PartialAnswerError;
                 setChatRequestError(e instanceof Error ? e.message : String(e));
                 if (!completed && engine === 'langgraph') setGraphExecution(v => ({ ...v, error: String(e) }));
             }
@@ -229,7 +237,7 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                 setBusy(false);
                 setStreamStatus('');
                 setToolStatus('');
-                if (!completed) {
+                if (!completed && !partial) {
                     setStreamText('');
                     setStreamSources([]);
                     setPendingQuestion('');
@@ -345,6 +353,9 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
                 setGraphExecution({ route: null, nodes: [], error: '' });
                 setActiveId(null);
                 setMessages([]);
+                setPendingQuestion('');
+                setStreamText('');
+                setStreamSources([]);
             }
             await refresh();
         }
@@ -362,29 +373,30 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
             setError(String(e));
         }
     }
-    async function saveMemory() {
-        if (!memoryDraft.trim())
-            return;
+    async function memoryRequest(path: string, method: string, body: object | undefined, done: string) {
         try {
-            await api('/api/chat/memories/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: memoryDraft }) });
-            setMemoryDraft('');
-            setMemoryFeedback('Memory saved manually.');
+            await api('/api/chat/memories/' + path, { method, ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+            setMemoryFeedback(done);
             await refresh();
+            return true;
         }
         catch (e) {
-            setError(String(e));
+            setError(e instanceof Error ? e.message : String(e));
+            return false;
         }
     }
+    async function saveMemory(options: { expires_in_days?: number; conversation_id?: number } = {}) {
+        if (memoryDraft.trim() && await memoryRequest('', 'POST', { content: memoryDraft, ...options }, 'Memory saved manually.'))
+            setMemoryDraft('');
+    }
+    async function updateMemory(memory: Memory, content: string) {
+        return memoryRequest(`${memory.id}/`, 'PATCH', { version: memory.version, content }, 'Memory updated.');
+    }
     async function deleteMemory(id: number) {
-        if (!window.confirm('Delete this saved memory?'))
-            return;
-        try {
-            await api(`/api/chat/memories/${id}/`, { method: 'DELETE' });
-            await refresh();
-        }
-        catch (e) {
-            setError(String(e));
-        }
+        if (window.confirm(ragText('Delete this saved memory?'))) await memoryRequest(`${id}/`, 'DELETE', undefined, 'Memory deleted.');
+    }
+    async function forgetMemories() {
+        if (window.confirm(ragText('Delete every saved memory? This cannot be undone.'))) await memoryRequest('', 'DELETE', undefined, 'All memories deleted.');
     }
     async function fetchGraphCheckpoints(id: number) {
         return api(`/api/chat/conversations/${id}/checkpoints/`);
@@ -392,5 +404,5 @@ export function useChatActions(state: WorkspaceState, api: Api, keycloak: Keyclo
     async function resetGraphCheckpoints(id: number) {
         await api(`/api/chat/conversations/${id}/checkpoints/`, { method: 'DELETE' });
     }
-    return { canStopChat, stopChat, selectConversation, send, editChatMessage, chatRequestError, removeChat, changeMemoryMode, saveMemory, deleteMemory, fetchGraphCheckpoints, resetGraphCheckpoints };
+    return { canStopChat, stopChat, selectConversation, send, editChatMessage, chatRequestError, removeChat, changeMemoryMode, saveMemory, updateMemory, deleteMemory, forgetMemories, fetchGraphCheckpoints, resetGraphCheckpoints };
 }

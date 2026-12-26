@@ -119,6 +119,8 @@ def main():
             if not re.fullmatch(r'NoNewPrivs:\s+1\s*',priv):
                 raise common.ReleaseError('CI backend privilege restriction inactive.')
             suite('release-tooling',[sys.executable,'-B','-m','unittest','discover','-s','scripts/release','-p','test_*.py'],'python',120)
+            # Runs on the runner itself: the backend image has no Docker.
+            suite('staging-compose',[sys.executable,'-B','-m','unittest','discover','-s','scripts/operations','-p','staging_compose_test.py'],'python',120)
             # PyYAML is already installed in the backend image; mount the synthetic checkout,
             # with no network and no secret mounts in this separate validation process.
             image=run(['docker','compose','images','-q','backend'],capture=True,timeout=30).strip()
@@ -169,6 +171,10 @@ def main():
             suite('phase16-document-completion',backend+['manage.py','test','artifacts.document_completion_test','--verbosity','1'],'python')
             db_guard()
             suite('phase16-advanced-ai',backend+['manage.py','test',*suite_inventory.ADVANCED_AI_TESTS,'--verbosity','1'],'python')
+            db_guard()
+            run(['docker','compose','up','-d','--no-deps','--wait','--wait-timeout','60','redis-cache'],timeout=180)
+            suite('shared-cooldowns',['docker','compose','exec','-T','-e','RAG_TEST_REDIS=redis-cache:6379','backend','python',
+                  'manage.py','test',*suite_inventory.SHARED_COOLDOWN_TESTS,'--verbosity','1'],'python',180)
             db_guard()
             suite('django-check',backend+['manage.py','check'],timeout=120)
             suite('migration-check',backend+['manage.py','makemigrations','--check','--dry-run'],timeout=120)

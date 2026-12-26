@@ -6,9 +6,14 @@ from unittest.mock import patch, MagicMock
 from contextlib import nullcontext
 from chat import providers
 from artifacts import longform, generator
+from knowledge.route_health import default_health
 
 
 class DocumentCompletionTests(unittest.TestCase):
+    def setUp(self):
+        default_health.cache_clear()
+        self.addCleanup(default_health.cache_clear)
+
     def stream(self, events, provider='ollama', **kwargs):
         response = MagicMock()
         response.ok = True
@@ -113,6 +118,7 @@ class DocumentCompletionTests(unittest.TestCase):
             ('invalid', 'Check your OpenRouter account limits'),
         ]:
             with self.subTest(header=header):
+                default_health.cache_clear()  # Each case is a fresh provider, not one still resting.
                 response = MagicMock(status_code=429, headers={'Retry-After': header})
                 with patch.object(providers, 'hosted_text_key', return_value='offline-test'), patch.object(
                     providers.requests, 'post', return_value=nullcontext(response),

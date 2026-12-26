@@ -3,10 +3,10 @@ import type { Api } from '../services/api';
 import { useEffect } from 'react';
 import { permits, type RbacProfile } from '../services/rbacCandidate';
 export function useWorkspaceRefresh(state: WorkspaceState, api: Api, profile?: RbacProfile) {
-    const { setConversations, setDocs, setError, setMemories, setMemoryMode } = state;
+    const { setConversations, setDocs, setDocsLoaded, setError, setMemories, setMemoryMode } = state;
     async function refresh() {
         const pending: Promise<void>[] = [];
-        if (permits(profile,'knowledge.read')) pending.push(api('/api/knowledge/documents/').then(list => setDocs(list.documents)));
+        if (permits(profile,'knowledge.read')) pending.push(api('/api/knowledge/documents/').then(list => {setDocs(list.documents); setDocsLoaded(true);}, error => {setDocsLoaded(false); throw error;}));
         else setDocs([]);
         if (permits(profile,'chat')) {
             pending.push(api('/api/chat/conversations/').then(chats => setConversations(chats.conversations)));

@@ -35,6 +35,9 @@ x-application-environment: &application-environment
   RAG_TASK_EXECUTION_MODE: celery
   RAG_AGENT_CACHE_BACKEND: redis
   RAG_PHASE13_DJANGO_CACHE: "1"
+  RAG_SHARED_ROUTE_HEALTH: "1"
+  RAG_MCP_TOOLS: ${RAG_MCP_TOOLS:-}
+  RAG_MCP_APPROVERS: ${RAG_MCP_APPROVERS:-}
   # Shared use: limit each person and queue model calls instead of running them all at once.
   RAG_PHASE13_QUOTAS: "1"
   RAG_AI_RESOURCES: "1"

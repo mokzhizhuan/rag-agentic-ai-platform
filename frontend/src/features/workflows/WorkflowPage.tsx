@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type Keycloak from 'keycloak-js';
 import { createApi } from '../../services/api';
 import './workflows.css';
+import { ToolPanel } from './ToolPanel';
 import { startVisiblePoll } from '../../services/requestPolling';
 
 import { buildDefinition, describe, documentScope, artifactPath, verifyBlob, engines, formats, labels } from './workflowContracts';
@@ -173,5 +174,6 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
             {detail.status==='completed'&&!detail.output_unavailable&&detail.artifact&&<div className="workflow-export"><h4>{ragText("Published artifact")}</h4><p>{detail.artifact.filename} · {detail.artifact.byte_size} {ragText("bytes")}</p><p>SHA-256: <code>{detail.artifact.sha256}</code></p><button disabled={busy} onClick={download}>{ragText("Verify and download")}</button><p role="status">{downloadNote}</p></div>}
             <h4>{ragText("Execution events")}</h4><ul>{detail.events?.map((e,i)=><li key={i}>{ragDisplay(e.status)}{e.step?` · ${ragDisplay(labels[e.step])}`:''}{e.duration_ms!==undefined?` · ${e.duration_ms} ms`:''}{e.generation_calls!==undefined?` · generation calls ${e.generation_calls}`:''}</li>)}</ul>
         </article>}
+        <ToolPanel api={api}/>
     </section>;
 }

@@ -16,7 +16,8 @@ class State(TypedDict, total=False):
 
 
 def _context(owner, conversation_id, recall):
-    from chat.models import Conversation, UserMemory
+    from chat.memory import active_memories
+    from chat.models import Conversation
     history, notes = [], []
     if conversation_id is not None:
         conversation = Conversation.objects.filter(pk=conversation_id, owner_sub=owner,
@@ -26,14 +27,14 @@ def _context(owner, conversation_id, recall):
         messages = conversation.messages.order_by("-pk").values_list("role", "content")[:6]
         history = [(role, text[:500]) for role, text in reversed(list(messages))]
     if recall:
-        notes = [s[:1200] for s in UserMemory.objects.filter(owner_sub=owner)
+        notes = [s[:1200] for s in active_memories(owner, conversation_id)
                  .order_by("-pk").values_list("content", flat=True)[:5]]
     return {"history": history, "notes": notes}
 
 
 def _save(owner, note):
     from chat.models import UserMemory
-    return UserMemory.objects.create(owner_sub=owner, content=note).pk
+    return UserMemory.objects.create(owner_sub=owner, content=note, source='research').pk
 
 
 def run(question, owner_sub, *, document_ids, metadata_filters=None,

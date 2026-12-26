@@ -58,7 +58,14 @@ class ConversationSummary(models.Model):
 class UserMemory(models.Model):
     owner_sub = models.CharField(max_length=120, db_index=True)
     content = models.TextField(max_length=1200)
+    # Raised by every edit, so two people editing at once cannot silently overwrite each other.
+    version = models.PositiveIntegerField(default=1)
+    source = models.CharField(max_length=10, default='manual')  # manual, auto or research
+    # Empty means every conversation; otherwise it disappears with that conversation.
+    conversation = models.ForeignKey(Conversation, null=True, blank=True, on_delete=models.CASCADE, related_name='memories')
+    expires_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-created_at']

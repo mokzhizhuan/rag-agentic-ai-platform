@@ -1,29 +1,79 @@
 """Route generation to the cheapest capable model within a persistent daily budget.
 
 Token reservations are taken before each call under a row lock, so parallel
-workers cannot overspend together. Prompts and answers are never stored.
+workers cannot overspend together. Every attempt has its own ledger row, so a
+repeated request, a lost worker or an unclear failure cannot charge twice or
+return tokens that may have been used. Prompts and answers are never stored.
 Costs are integers in millionths of a dollar; local models cost nothing.
 """
 import json
 import os
+import random
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from functools import lru_cache
 from time import monotonic, sleep
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from .governance import personal_data
 from .query_profile import profile
+from .route_health import LocalHealth, default_health, route_key, token
 
+ATTEMPTS = 2            # Per route.
+DEADLINE = 90           # Seconds for one answer, including retries and other routes.
+GRACE = 60              # A reservation this long past its deadline belongs to a lost worker.
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,59}")
 
 
 class BudgetExceeded(RuntimeError):
     """The owner's daily allowance does not cover any capable route."""
+
+
+class DuplicateRequest(RuntimeError):
+    """This request ID was already accepted; it is never sent to a model again."""
+
+
+class Cancelled(RuntimeError):
+    """The caller stopped waiting."""
+
+
+class ProviderRejected(TimeoutError):
+    """The provider certainly did not run the request, so nothing is owed."""
+    def __init__(self, message, *, reason="rejected", retry_after=0):
+        super().__init__(message)
+        self.reason, self.retry_after = reason, retry_after
+
+
+class Call:
+    """Limits and timing for the call in progress. Providers read it with current_call()."""
+    def __init__(self, deadline, cancelled):
+        self.deadline, self.cancelled, self.first_token_ms, self._start = deadline, cancelled, None, monotonic()
+
+    def remaining(self):
+        return self.deadline - monotonic()
+
+    def check(self):
+        if self.cancelled():
+            raise Cancelled("Cancelled")
+        if self.remaining() <= 0:
+            raise TimeoutError("Deadline reached")
+
+    def first_token(self):
+        if self.first_token_ms is None:
+            self.first_token_ms = round((monotonic() - self._start) * 1000, 2)
+
+
+_call = ContextVar("model_call", default=None)
+
+
+def current_call():
+    return _call.get()
 
 
 @dataclass(frozen=True)
@@ -82,23 +132,80 @@ def eligible(routes, level):
                                          r.tier if r.tier >= level else -r.tier, r.name))
 
 
+def _lock(owner):
+    with connection.cursor() as cursor:  # One ledger change at a time per owner.
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ["model-usage:" + owner])
+
+
+def _close(row, status, *, reason="", usage=None, call=None):
+    """Move one reservation to its final state exactly once. The owner lock must be held."""
+    from .models import ModelReservation, ModelUsage
+    row = ModelReservation.objects.select_for_update().get(pk=row.pk)
+    if row.status != "reserved" and not (row.status == "uncertain" and status in ("settled", "released")):
+        return False
+    total = ModelUsage.objects.select_for_update().get(pk=row.usage_id)
+    held = "reserved" if row.status == "reserved" else "uncertain"
+    setattr(total, f"{held}_tokens", getattr(total, f"{held}_tokens") - row.tokens)
+    setattr(total, f"{held}_micros", getattr(total, f"{held}_micros") - row.micros)
+    if row.status == "reserved":
+        total.calls += 1
+        total.failures += status != "settled" or bool(reason)
+    if status == "uncertain":
+        total.uncertain_tokens += row.tokens
+        total.uncertain_micros += row.micros
+    if usage:
+        row.input_tokens, row.output_tokens, row.cost_micros = usage
+        total.input_tokens += usage[0]
+        total.output_tokens += usage[1]
+        total.cost_micros += usage[2]
+    row.status, row.reason = status, reason[:20]
+    if call:
+        row.first_token_ms = call.first_token_ms
+        row.elapsed_ms = round((monotonic() - call._start) * 1000, 2)
+    row.save()
+    total.save()
+    return True
+
+
+def expire(owner=None):
+    """Reservations of lost workers become uncertain, not free."""
+    from .models import ModelReservation
+    stale = ModelReservation.objects.filter(status="reserved", expires_at__lt=timezone.now())
+    count = 0
+    for row in list((stale if owner is None else stale.filter(owner_sub=owner)).order_by("pk")[:500]):
+        with transaction.atomic():
+            _lock(row.owner_sub)
+            count += _close(row, "uncertain", reason="worker_lost")
+    return count
+
+
+def reconcile(owner, request_id, attempt, usage=None):
+    """Operator decision for one uncertain call: usage from the provider's records, or None if it never ran."""
+    from .models import ModelReservation
+    with transaction.atomic():
+        _lock(owner)
+        row = ModelReservation.objects.get(owner_sub=owner, request_id=request_id, attempt=attempt)
+        if row.status != "uncertain":
+            return False
+        return _close(row, "settled" if usage else "released", reason="reconciled", usage=usage)
+
+
 class ModelRouter:
     """provider(route) returns call(prompt, limit) -> (text, input_tokens, output_tokens)."""
-    def __init__(self, routes, provider, *, daily_tokens=200_000, daily_cost_micros=0):
+    def __init__(self, routes, provider, *, daily_tokens=200_000, daily_cost_micros=0, health=None):
         self.routes, self.calls = list(routes), {r.name: provider(r) for r in routes}
         self.daily_tokens, self.daily_cost = daily_tokens, daily_cost_micros
-        self.health = {}
+        self.health = health or LocalHealth()
 
-    def _reserve(self, route, owner, tokens, cost):
-        """Count finished and in-flight usage across all routes for today."""
-        from .models import ModelUsage
+    def _reserve(self, route, owner, tokens, cost, request_id, attempt, seconds):
+        """Count measured, in-flight and uncertain usage across all routes for today."""
+        from .models import ModelReservation, ModelUsage
         day = timezone.now().date()
         with transaction.atomic():
-            with connection.cursor() as cursor:  # One reservation at a time per owner.
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ["model-usage:" + owner])
+            _lock(owner)
             rows = list(ModelUsage.objects.select_for_update().filter(owner_sub=owner, day=day).order_by("pk"))
-            used = sum(r.input_tokens + r.output_tokens + r.reserved_tokens for r in rows)
-            spent = sum(r.cost_micros + r.reserved_micros for r in rows)
+            used = sum(r.input_tokens + r.output_tokens + r.reserved_tokens + r.uncertain_tokens for r in rows)
+            spent = sum(r.cost_micros + r.reserved_micros + r.uncertain_micros for r in rows)
             if used + tokens > self.daily_tokens or (route.paid and spent + cost > self.daily_cost):
                 return None
             row = next((r for r in rows if r.route == route.name), None) or ModelUsage(
@@ -106,81 +213,162 @@ class ModelRouter:
             row.reserved_tokens += tokens
             row.reserved_micros += cost
             row.save()
-            return row.pk
+            return ModelReservation.objects.create(
+                owner_sub=owner, request_id=request_id, attempt=attempt, usage=row, tokens=tokens, micros=cost,
+                expires_at=timezone.now() + timedelta(seconds=seconds + GRACE))
 
-    @staticmethod
-    def _settle(pk, tokens, cost, usage):
-        """Replace a reservation with actual usage; usage is None when the call failed."""
-        from .models import ModelUsage
-        with transaction.atomic():
-            row = ModelUsage.objects.select_for_update().get(pk=pk)
-            row.reserved_tokens -= tokens
-            row.reserved_micros -= cost
-            row.calls += 1
-            if usage is None:
-                row.failures += 1
-            else:
-                row.input_tokens += usage[0]
-                row.output_tokens += usage[1]
-                row.cost_micros += usage[2]
-            row.save()
-
-    def generate(self, prompt, owner_sub, *, difficulty, limit=512):
+    def generate(self, prompt, owner_sub, *, difficulty, limit=512, request_id=None, timeout=DEADLINE,
+                 cancelled=lambda: False):
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 48000:
             raise ValueError("Invalid prompt")
         if type(limit) is not int or not 1 <= limit <= 2048 or difficulty not in (1, 2, 3):
             raise ValueError("Invalid generation settings")
+        if type(timeout) not in (int, float) or not 0 < timeout <= DEADLINE:
+            raise ValueError("Invalid deadline")
+        from .models import ModelReservation
+        expire(owner_sub)
+        repeated = request_id is not None
+        request_id = UUID(str(request_id)) if repeated else uuid4()
+        if repeated and ModelReservation.objects.filter(owner_sub=owner_sub, request_id=request_id).exists():
+            raise DuplicateRequest("Request already accepted")
         # UTF-8 bytes / 2 is a deliberately high token estimate for all four languages.
         estimate = len(prompt.encode()) // 2 + 64
-        refused, trace = False, uuid4().hex
+        deadline, attempt, refused, reason = monotonic() + timeout, 0, False, ""
         restricted = bool(personal_data(prompt))
         for route in eligible(self.routes, difficulty):
             if restricted and route.endpoint == "cloud":
                 continue  # Personal data stays on local models.
-            for _ in range(2):
-                failures, until = self.health.get(route.name, (0, 0))
-                if until > monotonic():
+            key = route_key(route.name, route.model, route.endpoint, os.getenv("RAG_ROUTE_CREDENTIAL_LABEL", "default"))
+            for again in range(ATTEMPTS):
+                if cancelled():
+                    raise Cancelled("Cancelled")
+                if monotonic() >= deadline:
+                    raise TimeoutError("Deadline reached")
+                probe = token()
+                if not self.health.acquire(key, probe):
+                    reason = reason or "cooldown"
                     break
                 tokens, cost = estimate + limit, route.cost(estimate, limit)
-                pk = self._reserve(route, owner_sub, tokens, cost)
-                if pk is None:
+                attempt += 1
+                try:
+                    row = self._reserve(route, owner_sub, tokens, cost, request_id, attempt, deadline - monotonic())
+                except IntegrityError:  # The same request ID won the race in another worker.
+                    self.health.report(key, "release", probe)
+                    raise DuplicateRequest("Request already accepted") from None
+                if row is None:
+                    self.health.report(key, "release", probe)
                     refused = True
                     break
-                usage, start = None, monotonic()
-                try:
-                    text, incoming, outgoing = self.calls[route.name](prompt, limit)
-                    if (not isinstance(text, str) or not text.strip()
-                            or any(type(n) is not int or n < 0 for n in (incoming, outgoing))):
-                        raise ValueError("Invalid provider result")
-                    usage = incoming, outgoing, route.cost(incoming, outgoing)
-                except TimeoutError:
-                    failures += 1
-                    self.health[route.name] = failures, monotonic() + 30 if failures >= 2 else 0
-                finally:
-                    self._settle(pk, tokens, cost, usage)
-                if usage:
-                    self.health[route.name] = 0, 0
-                    return dict(answer=text, route=route.name, tier=route.tier, input_tokens=incoming,
-                                output_tokens=outgoing, cost_micros=usage[2], trace=trace,
-                                elapsed_ms=round((monotonic() - start) * 1000, 2))
-                sleep(0.2)
+                result, wait = self._attempt(route, row, prompt, limit, deadline, cancelled, key, probe)
+                if result:
+                    return dict(result, trace=request_id.hex, attempts=attempt, fallback_reason=reason)
+                reason = reason or row.reason
+                if again + 1 < ATTEMPTS:
+                    wait = wait and wait + 0.05 + 0.1 * random.random() or 0.2 * 2 ** again * (1 + random.random())
+                    if wait >= deadline - monotonic():
+                        break
+                    sleep(wait)
         raise BudgetExceeded("Daily model budget reached") if refused else RuntimeError("No healthy route")
+
+    def _attempt(self, route, row, prompt, limit, deadline, cancelled, key, probe):
+        """Run one reserved call. Returns (result, seconds to wait before a retry)."""
+        call, wait = Call(deadline, cancelled), 0
+        status, reason, usage, health = "uncertain", "error", None, "release"
+        previous = _call.set(call)
+        try:
+            text, incoming, outgoing = self.calls[route.name](prompt, limit)
+            if any(type(n) is not int or n < 0 for n in (incoming, outgoing)):
+                raise ValueError("Invalid provider result")
+            # The provider reported its use, so it is owed even when the text is unusable.
+            status, reason, usage = "settled", "", (incoming, outgoing, route.cost(incoming, outgoing))
+            if not isinstance(text, str) or not text.strip():
+                reason = "empty"
+                raise ValueError("Invalid provider result")
+            health = "ok"
+            return dict(answer=text, route=route.name, tier=route.tier, input_tokens=incoming, output_tokens=outgoing,
+                        cost_micros=usage[2], first_token_ms=call.first_token_ms,
+                        elapsed_ms=round((monotonic() - call._start) * 1000, 2)), 0
+        except ProviderRejected as exc:
+            status, reason, health, wait = "released", exc.reason, "failed", exc.retry_after
+        except TimeoutError:
+            reason, health = "timeout", "failed"
+        except Cancelled:
+            reason = "cancelled"
+            raise
+        finally:
+            _call.reset(previous)
+            self.health.report(key, health, probe, min(wait, 300))
+            with transaction.atomic():
+                _lock(row.owner_sub)
+                _close(row, status, reason=reason, usage=usage, call=call)
+            row.reason = reason
+        return None, wait
+
+
+def _retry_after(response):
+    value = str(response.headers.get("Retry-After", "")).strip()
+    return int(value) if value.isascii() and value.isdecimal() and len(value) <= 6 else 0
+
+
+def _stream(url, model, prompt, limit, call):
+    """Read an Ollama stream so that a deadline or cancellation also stops the server's work."""
+    import requests
+    remaining = max(0.1, call.remaining())
+    body = dict(model=model, prompt=prompt, stream=True, options=dict(num_predict=limit, num_ctx=8192))
+    try:
+        with requests.post(url.rstrip("/") + "/api/generate", json=body, stream=True, allow_redirects=False,
+                           timeout=(min(4, remaining), min(60, remaining))) as response:
+            if response.status_code in (429, 503):
+                raise ProviderRejected("Provider is busy", reason="rate_limited", retry_after=_retry_after(response))
+            if response.status_code in (502, 504):
+                raise TimeoutError("Transient failure")
+            if not 200 <= response.status_code < 300:
+                raise ProviderRejected("Provider refused the request", reason="refused")
+            parts = []
+            for line in response.iter_lines():
+                call.check()
+                if not line:
+                    continue
+                item = json.loads(line)
+                if item.get("error"):
+                    raise TimeoutError("Provider stopped")
+                if item.get("response"):
+                    call.first_token()
+                    parts.append(item["response"])
+                if item.get("done"):
+                    return "".join(parts), item.get("prompt_eval_count", 0), item.get("eval_count", 0)
+            raise TimeoutError("Stream ended early")
+    except requests.ConnectTimeout as exc:
+        raise ProviderRejected("Provider unavailable", reason="unreachable") from exc
+    except requests.ConnectionError as exc:
+        # Only a refused connection proves that the request never arrived.
+        refused = "NewConnectionError" in repr(exc)
+        raise (ProviderRejected("Provider unavailable", reason="unreachable") if refused
+               else TimeoutError("Connection lost")) from exc
+    except requests.RequestException as exc:
+        raise TimeoutError("Provider failed") from exc
 
 
 def ollama_provider(route):
     """Local models share the existing inference slot; cloud models need an explicit address."""
-    from core.ai_resources import local_call
+    from core.ai_resources import ResourceError, local_call
     from .workflow_gateway import ollama
+
+    def send(url, prompt, limit):
+        call = current_call()
+        return _stream(url, route.model, prompt, limit, call) if call else ollama(url, route.model, context=8192)(prompt, limit)
 
     def call(prompt, limit):
         if route.endpoint == "cloud":
             url = os.getenv("RAG_CLOUD_OLLAMA_URL", "").strip()
             if not url:
-                raise TimeoutError("Cloud endpoint is not configured")
-            return ollama(url, route.model, context=8192)(prompt, limit)
-        with local_call():
-            url = os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434")
-            return ollama(url, route.model, context=8192)(prompt, limit)
+                raise ProviderRejected("Cloud endpoint is not configured", reason="unconfigured")
+            return send(url, prompt, limit)
+        try:
+            with local_call():
+                return send(os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434"), prompt, limit)
+        except ResourceError as exc:
+            raise ProviderRejected("Local model is busy", reason="busy") from exc
     return call
 
 
@@ -192,4 +380,4 @@ def default_router():
     if tokens < 0 or not dollars.is_finite() or dollars < 0:
         raise ValueError("Invalid daily model budget")
     return ModelRouter(load_routes(), ollama_provider, daily_tokens=tokens,
-                       daily_cost_micros=int(dollars * 1_000_000))
+                       daily_cost_micros=int(dollars * 1_000_000), health=default_health())

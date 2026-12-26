@@ -1,6 +1,8 @@
 import json
 import logging
 import os
+import random
+import time
 import requests
 from .prompt_security import native_messages, exact_route
 from core.ai_resources import enabled as resources_enabled, local_call, local_post
@@ -12,6 +14,13 @@ SYSTEM_PROMPT = """You are a document-grounded knowledge assistant. Answer the u
 
 class ChatProviderError(Exception):
     pass
+
+
+class ChatBusyError(ChatProviderError):
+    """The provider refused before doing any work, so one more try is safe."""
+    def __init__(self, message, retry_after=0):
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class ChatCompletionError(ChatProviderError):
@@ -89,8 +98,46 @@ def build_messages(question, passages, history, *, system_override=None, memory_
     return native_messages(question, passages, history, SYSTEM_PROMPT,
                            system_override, memory_context)
 
+def _retry_after(response):
+    value = str(response.headers.get('Retry-After') or '').strip()
+    return int(value) if value.isascii() and value.isdecimal() and len(value) <= 6 else 0
+
+
 def stream_generate(question, passages, history, provider_override=None, system_override=None, memory_context="", *, output_tokens=None, require_complete=False):
-    """Yield text fragments from the selected model provider."""
+    """Yield text fragments from the selected provider.
+
+    Only a refusal before the first text is retried, once and briefly. The
+    selected provider is never swapped for another one. Hosted providers that
+    keep refusing cool down for every worker.
+    """
+    arguments = (question, passages, history, provider_override, system_override, memory_context)
+    options = dict(output_tokens=output_tokens, require_complete=require_complete)
+    provider, model = chat_settings(provider_override)
+    if provider == 'ollama':  # Local calls have their own admission and breaker.
+        yield from _stream_once(*arguments, **options)
+        return
+    from knowledge.route_health import default_health, route_key, token
+    health = default_health()
+    key = route_key('chat', f'{provider}/{model}', 'hosted', os.getenv('RAG_ROUTE_CREDENTIAL_LABEL', 'default'))
+    for last in (False, True):
+        probe = token()
+        if not health.acquire(key, probe):
+            raise ChatBusyError('This provider is resting after repeated refusals. Try again shortly or choose another provider.')
+        outcome, wait = 'release', 0
+        try:
+            yield from _stream_once(*arguments, **options)
+            outcome = 'ok'
+            return
+        except ChatBusyError as exc:
+            outcome, wait = 'failed', min(exc.retry_after, 300)
+            if last or wait > 5 or require_complete:  # Document writers do their own retrying.
+                raise
+        finally:
+            health.report(key, outcome, probe, wait)
+        time.sleep((wait or 0.5) + random.random() / 4)
+
+
+def _stream_once(question, passages, history, provider_override=None, system_override=None, memory_context="", *, output_tokens=None, require_complete=False):
     if output_tokens is not None and (type(output_tokens) is not int or not 1 <= output_tokens <= 2048):
         raise ChatProviderError('Invalid bounded artifact output budget')
     provider, model = chat_settings(provider_override)
@@ -175,11 +222,14 @@ def stream_generate(question, passages, history, provider_override=None, system_
                         message += f' Retry in {int(retry_after)} seconds.'
                     else:
                         message += ' Check your OpenRouter account limits or try again later.'
-                    raise ChatProviderError(message)
+                    raise ChatBusyError(message, _retry_after(response))
                 if not 200 <= response.status_code < 300:
                     # Avoid exposing secrets or entire upstream payloads to the UI.
                     log.error('%s returned HTTP %s', label, response.status_code)
-                    raise ChatProviderError(f'{label} request failed (HTTP {response.status_code}); check API access, quota, and model configuration')
+                    message = f'{label} request failed (HTTP {response.status_code}); check API access, quota, and model configuration'
+                    if response.status_code in (429, 503):
+                        raise ChatBusyError(message, _retry_after(response))
+                    raise ChatProviderError(message)
                 if not stream_completion:
                     yield _openrouter_completion(response)
                     return

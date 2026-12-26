@@ -93,3 +93,8 @@ main.rag-shell > section.dash .dash-rows button:hover:not(.selected):not(.chat-l
   main.rag-shell > section.dash .dash-rows button:not(.selected):not(.chat-link):not(.delete-small) { flex-direction:column; align-items:stretch; gap:2px; }
 }
 @media(forced-colors:active) { .dash :is(.dash-ok,.dash-bad,.dash-wait,.dash-key::before) { forced-color-adjust:none; } }
+
+.dash-errors ul { display:grid; gap:1px; margin:0; padding:0; list-style:none; background:var(--line); }
+.dash-errors li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 14px; padding:9px 0; background:var(--surface); font-size:13px; }
+.dash-errors :is(time,small) { color:var(--ink-2); }
+@media (max-width:640px) { .dash-errors li { grid-template-columns:minmax(0,1fr); } }

@@ -1,6 +1,6 @@
 import type Keycloak from 'keycloak-js';
 import { apiOrigin } from '../workspace';
-import { agentHttpError, quotaHttpError } from './integration';
+import { agentHttpError, quotaHttpError, toolHttpError } from './integration';
 import { safeApiError, retryDelay } from './requestPolling';
 import { freshToken, sendRequest } from './connection';
 
@@ -55,6 +55,7 @@ export function createApi(keycloak: Keycloak) {
                 const body = await response.json().catch(() => ({}));
                 throw new Error(agentHttpError(response.status, body));
             }
+            if (path.startsWith('/api/workflows/tools/')) throw new Error(toolHttpError(response.status, await response.json().catch(() => ({}))));
             throw new Error(safeApiError(response.status));
         }
 

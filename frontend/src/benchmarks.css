@@ -265,3 +265,74 @@
     color: var(--ink-2);
     font-size: 11px;
 }
+.reliability caption {
+    padding: 14px 0 8px;
+    text-align: left;
+    font-weight: 600;
+}
+
+/* Wide tables scroll sideways instead of breaking words. */
+.reliability .benchmark-table :is(th, td, button) {
+    overflow-wrap: normal;
+    word-break: keep-all;
+}
+
+.reliability .benchmark-table :is(td, tbody th) {
+    white-space: nowrap;
+}
+
+.reliability tbody th button {
+    padding: 2px 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.reliability tbody th button[aria-pressed='true'] {
+    border-color: var(--accent);
+    text-decoration: none;
+}
+
+.reliability-checks {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.reliability-checks li {
+    display: flex;
+    gap: 8px;
+}
+
+.reliability-breakdown dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 6px 20px;
+    margin: 8px 0 14px;
+}
+
+.reliability-breakdown dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+}
+
+.reliability-breakdown dd {
+    margin: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.reliability h4,
+.reliability-settings {
+    margin: 14px 0 6px;
+}

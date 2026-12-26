@@ -8,7 +8,7 @@ class AgentRun(models.Model):
     owner_sub = models.CharField(max_length=120, db_index=True)
     request_id = models.UUIDField()
     objective = models.CharField(max_length=1500)
-    mode = models.CharField(max_length=16, default="single", choices=[("single", "Single"), ("multi", "Multi")])
+    mode = models.CharField(max_length=16, default="single", choices=[("single", "Single"), ("multi", "Multi"), ("research", "Research")])
     status = models.CharField(max_length=24, default='queued', db_index=True)
     approval_policy = models.CharField(max_length=16, default='automatic', choices=[('automatic','Automatic'),('manual','Manual')])
     cancel_requested = models.BooleanField(default=False)

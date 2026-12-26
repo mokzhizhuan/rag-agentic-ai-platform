@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from .bm25 import tokenize
+from .evidence_text import codes, sibling
 
 FEATURES = ("semantic_relative", "rank_fusion", "lexical_relative", "coverage",
             "rare_coverage", "longest_match", "passage_focus")
@@ -159,11 +160,16 @@ def cross_encoder():
     return _load_cross_encoder(folder) if folder else None
 
 
+SIBLING = .05  # Another item's facts are close to worthless, however similar the sentence.
+
+
 def rerank(question, rows, model):
     """Order rows by relevance probability. Evidence fields are copied unchanged."""
     if not rows:
         return []
     scores = (model.score(question, [r["text"] for r in rows]) if isinstance(model, CrossEncoder)
               else model.predict(features(question, rows)).tolist())
+    if asked := codes(question):
+        scores = [score * SIBLING if sibling(asked, r["text"]) else score for score, r in zip(scores, rows, strict=True)]
     ranked = [dict(row, relevance=score) for row, score in zip(rows, scores, strict=True)]
     return sorted(ranked, key=lambda r: (-r["relevance"], -(r.get("rrf_score") or 0), r["chunk_id"]))

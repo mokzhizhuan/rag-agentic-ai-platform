@@ -5,6 +5,7 @@ import type {Workspace} from '../../hooks/useWorkspace'
 
 const labels = {
     en: {
+        research:'Research (split, compare, verify)', conflict:'Your documents disagree. Both statements are shown.', unanswered:'Not found in your documents', withdrawn:'Access to a source changed, so the answer was withheld', years:'These years may explain it', value:'different values', unit:'different units', date:'different dates', negation:'one says the opposite', entailed:'Paraphrase checked by a calibrated local model',
         title:'AI search', docs:'Select 1–20 ready documents', question:'Question', run:'Search', running:'Searching…', stop:'Stop',
         ml:'Neural search', graph:'Connected evidence', agent:'Research agent', answer:'Write a cited answer',
         error:'Search failed. Check the documents and local model.', none:'No evidence found.', confidence:'Confidence', path:'Reached through',
@@ -14,6 +15,7 @@ const labels = {
         no_evidence:'No relevant evidence', evidence:'Evidence only', timeout:'Time limit reached', cancelled:'Cancelled',
     },
     'zh-CN': {
+        research:'研究（拆分、比较、核实）', conflict:'您的文档内容相互矛盾，以下同时列出双方的说法。', unanswered:'文档中未找到', withdrawn:'来源的访问权限已变化，因此未显示回答', years:'可能与以下年份有关', value:'数值不同', unit:'单位不同', date:'日期不同', negation:'说法相反', entailed:'改写内容已由校准的本地模型核对',
         title:'AI 搜索', docs:'选择 1–20 份已就绪文档', question:'问题', run:'搜索', running:'搜索中…', stop:'停止',
         ml:'神经搜索', graph:'关联证据', agent:'研究代理', answer:'撰写带引用的回答',
         error:'搜索失败。请检查文档和本地模型。', none:'未找到证据。', confidence:'置信度', path:'关联路径',
@@ -23,6 +25,7 @@ const labels = {
         no_evidence:'没有相关证据', evidence:'仅显示证据', timeout:'已超时', cancelled:'已取消',
     },
     ja: {
+        research:'リサーチ（分割・比較・検証）', conflict:'文書の記載が食い違っています。両方を示します。', unanswered:'文書内に見つかりませんでした', withdrawn:'出典へのアクセスが変わったため、回答を表示しません', years:'次の年が関係している可能性があります', value:'値が異なります', unit:'単位が異なります', date:'日付が異なります', negation:'内容が反対です', entailed:'言い換えは調整済みのローカルモデルで確認済み',
         title:'AI 検索', docs:'準備済みの文書を1～20件選択', question:'質問', run:'検索', running:'検索中…', stop:'停止',
         ml:'ニューラル検索', graph:'関連する根拠', agent:'調査エージェント', answer:'引用付きの回答を作成',
         error:'検索に失敗しました。文書とローカルモデルを確認してください。', none:'根拠が見つかりません。', confidence:'信頼度', path:'経路',
@@ -32,6 +35,7 @@ const labels = {
         no_evidence:'関連する根拠なし', evidence:'根拠のみ', timeout:'時間切れ', cancelled:'キャンセル済み',
     },
     ko: {
+        research:'리서치(분할·비교·검증)', conflict:'문서의 내용이 서로 다릅니다. 두 내용을 모두 표시합니다.', unanswered:'문서에서 찾지 못함', withdrawn:'출처 접근 권한이 바뀌어 답변을 표시하지 않습니다', years:'다음 연도와 관련이 있을 수 있습니다', value:'값이 다름', unit:'단위가 다름', date:'날짜가 다름', negation:'내용이 반대임', entailed:'바꿔 쓴 내용은 보정된 로컬 모델로 확인함',
         title:'AI 검색', docs:'준비된 문서 1~20개 선택', question:'질문', run:'검색', running:'검색 중…', stop:'중지',
         ml:'신경망 검색', graph:'연결된 근거', agent:'연구 에이전트', answer:'인용이 있는 답변 작성',
         error:'검색에 실패했습니다. 문서와 로컬 모델을 확인하세요.', none:'근거를 찾지 못했습니다.', confidence:'신뢰도', path:'연결 경로',
@@ -41,11 +45,13 @@ const labels = {
         no_evidence:'관련 근거 없음', evidence:'근거만 표시', timeout:'시간 초과', cancelled:'취소됨',
     },
 }
-const modes = ['ml','graph','agent'] as const
+const modes = ['ml','graph','agent','research'] as const
 type Mode = typeof modes[number]
-type Status = 'answered'|'excerpt'|'abstained'|'no_evidence'|'evidence'|'timeout'|'cancelled'
+type Status = 'answered'|'conflict'|'withdrawn'|'excerpt'|'abstained'|'no_evidence'|'evidence'|'timeout'|'cancelled'
 type Result = {
     mode:Mode; confidence:number; status?:Status; answer?:string|null; withheld?:number
+    unanswered?:string[]; verification?:string
+    conflicts?:{kind:'value'|'unit'|'date'|'negation';years:string[];statements:{chunk_id:number;filename:string;text:string}[]}[]
     evidence:{chunk_id:number;filename:string;page:number|null;excerpt:string;score:number;path?:{chunk_id:number;entity:string}[]}[]
     citations?:{citation_id:number;chunk_id:number;filename:string}[]
     trace?:{step:string;elapsed_ms:number}[]; timings?:Record<string,number>
@@ -65,6 +71,7 @@ export function AiSearchPanel({workspace}:{workspace:Workspace}) {
     const [metrics,setMetrics]=useState<Metrics>()
     const active=useRef<AbortController|null>(null)
     useEffect(()=>()=>active.current?.abort(),[])
+    const answering=mode==='agent'||mode==='research'
     const ready=workspace.docs.filter(d=>d.status==='ready')
     const valid=ids.length>0 && ids.length<=20 && ids.every(id=>ready.some(d=>d.id===id)) && question.trim().length>1
 
@@ -82,7 +89,7 @@ export function AiSearchPanel({workspace}:{workspace:Workspace}) {
     function search() {
         setResult(undefined)
         void request<Result>('/api/knowledge/ai-search/',setResult,
-            {question:question.trim(),ids,mode,...(mode==='agent'&&answer?{answer:true}:{})})
+            {question:question.trim(),ids,mode,...(answering&&answer?{answer:true}:{})})
     }
     const steps=result?.trace?.map(s=>`${s.step} ${Math.round(s.elapsed_ms)} ms`)
         ?? Object.entries(result?.timings??{}).map(([name,ms])=>`${name} ${Math.round(ms)} ms`)
@@ -92,7 +99,7 @@ export function AiSearchPanel({workspace}:{workspace:Workspace}) {
             <select aria-label={t.mode} value={mode} onChange={e=>{setMode(e.target.value as Mode);setResult(undefined)}}>
                 {modes.map(m=><option key={m} value={m}>{t[m]}</option>)}
             </select>
-            {mode==='agent'&&<label><input type="checkbox" checked={answer} onChange={e=>setAnswer(e.target.checked)}/> {t.answer}</label>}
+            {answering&&<label><input type="checkbox" checked={answer} onChange={e=>setAnswer(e.target.checked)}/> {t.answer}</label>}
             <div role="group" aria-label={t.docs} style={{maxHeight:160,overflow:'auto'}}>{t.docs}
                 {ready.map(d=><label key={d.id} style={{display:'block'}}>
                     <input type="checkbox" checked={ids.includes(d.id)}
@@ -107,7 +114,13 @@ export function AiSearchPanel({workspace}:{workspace:Workspace}) {
         {error&&<p role="alert">{t.error}</p>}
         {result&&<div data-testid="ai-search-result" aria-live="polite" style={{overflowWrap:'anywhere'}}>
             {result.status&&<p><strong>{t[result.status]}</strong></p>}
-            {result.answer&&(result.status==='answered'||result.status==='excerpt')&&<p style={{whiteSpace:'pre-wrap'}}>{result.answer}</p>}
+            {result.answer&&['answered','excerpt','conflict'].includes(result.status??'')&&<p style={{whiteSpace:'pre-wrap'}}>{result.answer}</p>}
+            {result.verification==='entailed'&&<p>{t.entailed}</p>}
+            {result.conflicts?.map((c,i)=><section key={i} style={{borderInlineStart:'3px solid var(--warn-ink, var(--line-strong))',paddingInlineStart:12,marginBlock:12}}>
+                <strong>{t.conflict} ({t[c.kind]})</strong>
+                {c.statements.map(s=><p key={s.chunk_id}>{s.filename}: {s.text}</p>)}
+                {c.years.length>0&&<p>{t.years}: {c.years.join(', ')}</p>}</section>)}
+            {!!result.unanswered?.length&&<p>{t.unanswered}: {result.unanswered.join('; ')}</p>}
             {result.citations?.map(c=><p key={c.citation_id}>[{c.citation_id}] {c.filename} · #{c.chunk_id}</p>)}
             {result.model?.budget_reached&&<p role="alert">{t.budget}</p>}
             {!!result.withheld&&<p>{t.withheld}: {result.withheld}</p>}

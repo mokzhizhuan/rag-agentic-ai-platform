@@ -20,7 +20,7 @@ class AuditTests(TestCase):
 
     def test_intact_chain_verifies_per_owner(self):
         self.add(); self.add("b", 1)
-        self.assertEqual(governance.verify("a"), dict(events=3, valid=True, broken_at=None))
+        self.assertEqual({k: governance.verify("a")[k] for k in ("events", "valid", "broken_at")}, dict(events=3, valid=True, broken_at=None))
 
     def test_edited_event_is_detected(self):
         rows = self.add()
@@ -36,6 +36,18 @@ class AuditTests(TestCase):
         rows = self.add()
         AiAuditEvent.objects.filter(pk=rows[1].pk).delete()
         self.assertEqual(governance.verify("a")["broken_at"], rows[2].pk)
+
+    def test_removed_newest_events_need_an_outside_anchor(self):
+        rows = self.add()
+        anchor = governance.verify("a")["newest"]
+        self.assertEqual(anchor, rows[2].digest)
+        self.add(n=1)
+        self.assertTrue(governance.verify("a", anchor)["valid"])
+        AiAuditEvent.objects.filter(pk__gte=rows[2].pk).delete()
+        self.assertTrue(governance.verify("a")["valid"])
+        self.assertFalse(governance.verify("a", anchor)["valid"])
+        with self.assertRaisesRegex(CommandError, "anchored event is gone"):
+            call_command("ai_governance", "verify", owner="a", anchor=anchor)
 
     def test_chain_cannot_be_rebuilt_without_the_server_key(self):
         rows = self.add()
@@ -68,7 +80,7 @@ class ConcurrentAuditTests(TransactionTestCase):
             governance.audit("a", "answer", {}); connection.close()
         threads = [threading.Thread(target=work) for _ in range(8)]
         [t.start() for t in threads]; [t.join(20) for t in threads]
-        self.assertEqual(governance.verify("a"), dict(events=8, valid=True, broken_at=None))
+        self.assertEqual({k: governance.verify("a")[k] for k in ("events", "valid", "broken_at")}, dict(events=8, valid=True, broken_at=None))
 
 
 class PolicyTests(TestCase):

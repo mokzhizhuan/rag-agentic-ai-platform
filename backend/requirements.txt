@@ -41,3 +41,5 @@ kombu==5.7.0
 haystack-ai==3.4.1
 posthog==8.20.1
 ollama-haystack==7.2.5
+# Official MCP SDK for the local tool server
+mcp==2.4.1

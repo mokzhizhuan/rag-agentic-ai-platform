@@ -52,9 +52,13 @@ export function useWorkspaceState() {
         message: string;
     } | null>(null);
     const [chatFiles, setChatFiles] = useState<File[]>([]);
+    const [docsLoaded, setDocsLoaded] = useState(false);
     const [memories, setMemories] = useState<Memory[]>([]);
     const [memoryMode, setMemoryMode] = useState<'manual' | 'auto'>('manual');
     const [memoryDraft, setMemoryDraft] = useState('');
+    // Lasts until the page is closed: nothing is read from or added to saved memories.
+    const [memoryOff, setMemoryOff] = useState(false);
+    const [memoriesUsed, setMemoriesUsed] = useState<Memory[]>([]);
     const [memoryFeedback, setMemoryFeedback] = useState('');
     const [query, setQuery] = useState('');
     const [question, setQuestion] = useState('');
@@ -84,14 +88,14 @@ export function useWorkspaceState() {
 
     const [langflowResult, setLangflowResult] =
         useState<LangflowChatResult | null>(null);
-    const [retrievalProfile, setRetrievalProfile] = useState<'standard' | 'advanced' | 'deep'>('standard');
+    const [retrievalProfile, setRetrievalProfile] = useState<'standard' | 'advanced' | 'deep' | 'research'>('standard');
     const [mode, setMode] = useState<'auto' | 'rag' | 'agent' | 'advanced'>('auto');
     const [graphExecution, setGraphExecution] = useState<GraphExecution>({ route: null, nodes: [], error: '' });
     const [toolStatus, setToolStatus] = useState('');
     const [tab, setTab] = useState<WorkspaceTab>('chat');
     const {error, notice} = messagesForTab(workspaceMessages, tab);
     const {setError, setNotice} = messageSetters[tab];
-    return { artifactProvider, setArtifactProvider, graphExecution, setGraphExecution, docs, setDocs, artifacts, setArtifacts, zipReports, setZipReports, zipValidating, setZipValidating, zipValidationErrors, setZipValidationErrors, artifactPrompt, setArtifactPrompt, artifactFilename, setArtifactFilename, artifactFormat, setArtifactFormat, videoDuration, setVideoDuration, artifactBusy, setArtifactBusy, generationJobs, setGenerationJobs, artifactStatus, setArtifactStatus, artifactFiles, setArtifactFiles, characters, setCharacters, referencePreset, setReferencePreset, referenceWeights, setReferenceWeights, referenceHandling, setReferenceHandling, presetWeights, roles, characterLock, setCharacterLock, selectedCharacter, setSelectedCharacter, newCharacterName, setNewCharacterName, newCharacterDescription, setNewCharacterDescription, newCharacterImage, setNewCharacterImage, characterBusy, setCharacterBusy, previewArtifactId, setPreviewArtifactId, previewType, setPreviewType, previewSrc, setPreviewSrc, previewText, setPreviewText, previewLoading, setPreviewLoading, previewNote, setPreviewNote, file, setFile, uploadFeedback, setUploadFeedback, chatFiles, setChatFiles, memories, setMemories, memoryMode, setMemoryMode, memoryDraft, setMemoryDraft, memoryFeedback, setMemoryFeedback, query, setQuery, question, setQuestion, results, setResults, conversations, setConversations, activeId, setActiveId, messages, setMessages, busy, setBusy, streamText, setStreamText, streamStatus, setStreamStatus, streamSources, setStreamSources, pendingQuestion, setPendingQuestion, error, setError, notice, setNotice, messageSetters, provider, setProvider, engine, setEngine,
+    return { memoryOff, setMemoryOff, memoriesUsed, setMemoriesUsed, docsLoaded, setDocsLoaded, artifactProvider, setArtifactProvider, graphExecution, setGraphExecution, docs, setDocs, artifacts, setArtifacts, zipReports, setZipReports, zipValidating, setZipValidating, zipValidationErrors, setZipValidationErrors, artifactPrompt, setArtifactPrompt, artifactFilename, setArtifactFilename, artifactFormat, setArtifactFormat, videoDuration, setVideoDuration, artifactBusy, setArtifactBusy, generationJobs, setGenerationJobs, artifactStatus, setArtifactStatus, artifactFiles, setArtifactFiles, characters, setCharacters, referencePreset, setReferencePreset, referenceWeights, setReferenceWeights, referenceHandling, setReferenceHandling, presetWeights, roles, characterLock, setCharacterLock, selectedCharacter, setSelectedCharacter, newCharacterName, setNewCharacterName, newCharacterDescription, setNewCharacterDescription, newCharacterImage, setNewCharacterImage, characterBusy, setCharacterBusy, previewArtifactId, setPreviewArtifactId, previewType, setPreviewType, previewSrc, setPreviewSrc, previewText, setPreviewText, previewLoading, setPreviewLoading, previewNote, setPreviewNote, file, setFile, uploadFeedback, setUploadFeedback, chatFiles, setChatFiles, memories, setMemories, memoryMode, setMemoryMode, memoryDraft, setMemoryDraft, memoryFeedback, setMemoryFeedback, query, setQuery, question, setQuestion, results, setResults, conversations, setConversations, activeId, setActiveId, messages, setMessages, busy, setBusy, streamText, setStreamText, streamStatus, setStreamStatus, streamSources, setStreamSources, pendingQuestion, setPendingQuestion, error, setError, notice, setNotice, messageSetters, provider, setProvider, engine, setEngine,
 langflowResult, setLangflowResult,
 mode, setMode, retrievalProfile, setRetrievalProfile, toolStatus, setToolStatus, tab, setTab, ingestionEngine,setIngestionEngine,chunkingStrategy,setChunkingStrategy };
 }

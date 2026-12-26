@@ -23,6 +23,12 @@ API: `POST /api/knowledge/ai-search/` with `question`, `ids` (1–20) and `mode`
 | `RAG_CLOUD_OLLAMA_URL` | empty | Address for `cloud` routes, which must declare a cost |
 | `RAG_RERANKER_WEIGHTS` | shipped weights | File written by `train_reranker --save` |
 | `RAG_CROSS_ENCODER_DIR` | empty | Folder with `model.onnx` and `tokenizer.json`; needs `requirements-ml.txt` |
+| `RAG_RESEARCH_MODE` | `1` | `0` removes the research answer mode everywhere |
+| `RAG_RESEARCH_EXPANSION`, `_EVIDENCE`, `_CHARACTERS`, `_SECONDS` | `3`, `8`, `12000`, `90` | Extra searches, passages, text and time per research answer |
+| `RAG_ENTAILMENT_MODEL` | empty | Local model that may confirm paraphrases. It stays off until `calibrate_entailment` passes for that exact model |
+| `RAG_SHARED_ROUTE_HEALTH` | off, on in the network stack | Shares provider cooldowns between processes through Redis |
+| `RAG_ROUTE_CREDENTIAL_LABEL` | `default` | Any label, never a key. Change it after replacing a key so an old cooldown does not apply |
+| `RAG_MCP_TOOLS`, `RAG_MCP_APPROVERS` | empty | See [Governed tools](GOVERNED-TOOLS.md#local-tools-over-mcp) |
 
 ## Operator commands
 
@@ -31,9 +37,12 @@ Run inside the backend container, for example `docker compose exec backend pytho
 | Command | Purpose |
 |---|---|
 | `train_reranker --live --save /app/reranker.json` | Measure real embeddings on held-out topics and train weights for them |
-| `index_graph --owner X` | Index documents ahead of time; required once when more than 20 are unindexed |
+| `index_graph --owner X` | Index documents ahead of time. Optional: each graph question also indexes up to 20 waiting documents |
 | `benchmark_production --owner X --documents 1 2 --question "..."` | P50/P95, throughput and errors; exits non-zero when P95 exceeds `--max-p95-ms` (3000) |
-| `ai_governance verify --owner X` | Check the audit chain |
+| `ai_governance verify --owner X [--anchor CODE]` | Check the audit chain. Keep the printed code outside the server; passing it later also reveals removed newest events |
+| `measure_reliability` | Compare every search method, and answers on request. See [Measured reliability](MEASURED-RELIABILITY.md) |
+| `calibrate_entailment` | Decide from labelled pairs whether a model may confirm paraphrases |
+| `check_restore` | Read-only check of owners, files, audit history and unfinished work after a restore |
 | `ai_governance purge --run-days 90 --audit-days 365` | Apply retention |
 
 `python -m knowledge.evaluation_stats --save run.json` stores a benchmark run; `--previous run.json` exits with code 2 on a regression.

@@ -3,7 +3,7 @@ import re
 from .grounding import ABSTENTION, validate_grounded_answer
 from .keyword_query import content_terms
 
-PROFILES = ('standard', 'advanced', 'deep')
+PROFILES = ('standard', 'advanced', 'deep', 'research')
 ENGINES = ('custom', 'langchain', 'llamaindex')
 
 
@@ -12,6 +12,10 @@ def validate_chat_profile(profile, mode, engine, provider, has_files, question):
         raise ValueError('Unsupported retrieval profile.')
     if profile == 'standard':
         return
+    if profile == 'research':
+        from .research_chat import enabled
+        if not enabled():
+            raise ValueError('Research answers are switched off on this server.')
     if mode != 'rag' or engine not in ENGINES or provider != 'ollama' or has_files:
         raise ValueError('Advanced retrieval requires RAG mode, local Ollama, a supported generation framework and no attachments.')
     if not 2 <= len(question.strip()) <= 1000:

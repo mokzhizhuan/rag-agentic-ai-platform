@@ -90,8 +90,12 @@ class GraphStoreTests(TestCase):
         self.assertTrue(extra)
 
     def test_too_many_unindexed_documents_is_explicit(self):
-        with patch.object(graph_store, "MAX_INDEX_ON_READ", 1), self.assertRaises(RetrievalError):
-            graph_store.retrieve(QUESTION, "a")
+        with patch.object(graph_store, "MAX_INDEX_ON_READ", 1):  # bounded work per question, never a refusal
+            waiting = graph_store._pending("a", None).count()
+            self.assertGreater(waiting, 1)
+            for left in range(waiting - 1, -1, -1):
+                self.assertTrue(graph_store.retrieve(QUESTION, "a")["evidence"])
+                self.assertEqual(graph_store._pending("a", None).count(), left)
 
     def test_clauses_share_one_embedding_call(self):
         graph_store.retrieve("Who makes the pump? What does delivery take?", "a")
