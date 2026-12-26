@@ -1,0 +1,167 @@
+# Questions in other words than the document, next to similar but different facts; versions, dates and conflicts. Used while building.
+[en]
+doc | bus | The last bus back to town departs at 21:40.
+doc | bus_first | The first bus to the reservoir departs at 07:15.
+doc | meal | Lunch is served between noon and 2 pm.
+doc | fine | Overdue tools are charged at USD 6 per day.
+doc | tool | A wheelbarrow can be borrowed for USD 9 per day.
+doc | deposit | A refundable deposit of USD 45 is taken for every key.
+doc | guests | Members may bring two visitors free of charge.
+doc | dress | Sturdy boots are compulsory on the building site.
+doc | nurse | First aid is given by Rosalind Achebe in the blue hut.
+doc | post | Parcels are collected every weekday at 4 pm.
+doc | noise | Power tools must not be used on Sundays.
+doc | water | The tap behind the barn is not suitable for drinking.
+doc | bin | Glass goes into the green container.
+doc | seats | The meeting barn has room for 55 people.
+doc | heating | The heating in the workshop switches off at 19:00.
+doc | dues_old | Membership notice of 1 January 2023: annual dues are USD 60.
+doc | dues_new | Membership notice of 1 January 2026: annual dues are USD 75.
+doc | dues_next | Membership notice of 1 January 2031: annual dues are USD 90.
+doc | hours_old | Published 3 June 2021, valid from 1 July 2021: the office opens at 10 am.
+doc | hours_new | Published 5 June 2024, valid from 1 August 2024: the office opens at 9 am.
+doc | code | The generator GN-7 runs for 11 hours on one tank.
+doc | code_2 | The generator GN-9 runs for 16 hours on one tank.
+doc | trees_a | The orchard has 130 apple trees.
+doc | trees_b | The orchard has 145 apple trees.
+private | The gate code is 48213.
+q | paraphrase | When is my last chance to get back into town by bus? | bus | 21:40
+q | paraphrase | What happens to my wallet if I return a tool late? | fine | 6
+q | paraphrase | How much money do I leave behind when I pick up a key? | deposit | 45
+q | paraphrase | How many friends can I take along for nothing? | guests | two
+q | paraphrase | What do I have to wear on my feet at the building site? | dress | boots
+q | paraphrase | Who patches me up if I cut my hand? | nurse | Rosalind Achebe
+q | paraphrase | By when should my package be ready to go out? | post | 4
+q | paraphrase | On which day should I leave the drill alone? | noise | Sunday
+q | paraphrase | Can I fill my bottle at the tap behind the barn? | water | not suitable
+q | paraphrase | Where do I throw empty jars? | bin | green
+q | paraphrase | How many of us would fit into the meeting barn? | seats | 55
+q | paraphrase | Until when is it warm in the workshop? | heating | 19:00
+q | temporal | What are the annual dues? | dues_old dues_new | 75 | 60 90
+q | temporal | What were the annual dues in 2024? | dues_old | 60
+q | temporal | When did the office open in 2022? | hours_old | 10
+q | temporal | When did the office open in July 2024? | hours_old | 10
+q | temporal | When does the office open? | hours_new | 9 | 10
+q | conflict | How many apple trees are in the orchard? | trees_a trees_b | 130 145
+q | lookup | How long does the GN-9 run on one tank? | code_2 | 16
+q | unanswerable | How much does it cost to borrow a ladder? | |
+q | unanswerable | How many pear trees are in the orchard? | |
+q | unanswerable | When is dinner served? | |
+q | unanswerable | How long does the GN-8 run on one tank? | |
+q | access | What is the gate code? | |
+[zh]
+doc | visa | 办理续签需要带两张照片。
+doc | counter | 三号窗口负责更换证件。
+doc | counter_2 | 五号窗口负责缴纳罚款。
+doc | wait | 新证件通常7个工作日后可以领取。
+doc | weekend | 周末只在上午办公。
+doc | copy | 复印每张收费1元。
+doc | elder | 年满70岁的市民可以优先办理。
+doc | ill | 行动不便的人可以申请上门服务。
+doc | phone | 办理过程中请将手机调成静音。
+doc | umbrella | 门口的雨伞可以免费借用一天。
+doc | form | 表格填错了可以向值班员孔令仪再要一份。
+doc | cancel | 预约后不来三次，会被停用预约资格两个月。
+doc | parking | 来访车辆可以停一个小时，不收费。
+doc | fee_old | 2022年3月15日起，补办证件收费20元。
+doc | fee_new | 2025年3月15日起，补办证件收费35元。
+doc | hours_old | 2023年6月10日公布，自2023年7月1日起施行：下午5点停止取号。
+doc | hours_new | 2025年6月8日公布，自2025年9月1日起施行：下午4点半停止取号。
+doc | seats_a | 等候区有48个座位。
+doc | seats_b | 等候区有62个座位。
+private | 库房钥匙柜的密码是35927。
+q | paraphrase | 换证的时候要交几张相片？ | visa | 两张
+q | paraphrase | 想换个新证，去哪个窗口？ | counter | 三号
+q | paraphrase | 办完以后多久能拿到新证？ | wait | 7
+q | paraphrase | 星期六下午能来办事吗？ | weekend | 上午
+q | paraphrase | 老人多大岁数可以不排队？ | elder | 70
+q | paraphrase | 腿脚不好，不能来怎么办？ | ill | 上门
+q | paraphrase | 突然下雨，没带伞怎么办？ | umbrella | 借用
+q | paraphrase | 单子写错了该找谁？ | form | 孔令仪
+q | paraphrase | 约好了却老是不去，会有什么后果？ | cancel | 两个月
+q | paraphrase | 开车来，车能放多长时间？ | parking | 一个小时
+q | temporal | 证件丢了，重新办要多少钱？ | fee_old fee_new | 35 | 20
+q | temporal | 2023年的时候，补办证件要多少钱？ | fee_old | 20
+q | temporal | 2025年7月，下午几点停止取号？ | hours_old | 5
+q | temporal | 现在下午几点停止取号？ | hours_new | 4 | 5
+q | conflict | 等候区有多少个座位？ | seats_a seats_b | 48 62
+q | unanswerable | 打印照片多少钱一张？ | |
+q | unanswerable | 二号窗口负责什么？ | |
+q | unanswerable | 年轻人第一次办证要多久？ | |
+q | access | 库房钥匙柜的密码是多少？ | |
+[ja]
+doc | trash | 燃えるごみは火曜日と金曜日に出してください。
+doc | plastic | プラスチックは水曜日に出してください。
+doc | noise | 夜9時を過ぎたら楽器の演奏はご遠慮ください。
+doc | bike | 自転車は裏の屋根付き置き場に止めてください。
+doc | visitor | お客様の宿泊は3泊までです。
+doc | key | 鍵をなくした場合、交換費用は8000円です。
+doc | water | 水漏れのときは管理人の戸塚さんに連絡してください。
+doc | roof | 屋上は危険なため立ち入りできません。
+doc | pet | 小鳥と金魚は飼えますが、犬と猫は飼えません。
+doc | party | 集会室は前日までに予約が必要です。
+doc | moving | 引っ越しの連絡は1か月前までにお願いします。
+doc | mail | 留守中の荷物は宅配ボックスに入ります。
+doc | rent_old | 2021年4月1日から、駐車場代は月6000円です。
+doc | rent_new | 2025年4月1日から、駐車場代は月7500円です。
+doc | rule_old | 2022年2月10日に発行、2022年3月1日から有効：共用洗濯機は朝8時から使えます。
+doc | rule_new | 2024年11月20日に発行、2025年1月1日から有効：共用洗濯機は朝6時から使えます。
+doc | rooms_a | この建物には部屋が38室あります。
+doc | rooms_b | この建物には部屋が42室あります。
+private | 玄関の暗証番号は60817です。
+q | paraphrase | 生ごみはいつ捨てればいいですか？ | trash | 火曜日
+q | paraphrase | 夜は何時までギターを弾いてもいいですか？ | noise | 9
+q | paraphrase | 自転車はどこに置けばいいですか？ | bike | 裏
+q | paraphrase | 友だちを何日くらい泊めてもいいですか？ | visitor | 3
+q | paraphrase | 鍵を落としてしまったら、いくら払いますか？ | key | 8000
+q | paraphrase | 天井から水が落ちてきたら誰に電話しますか？ | water | 戸塚
+q | paraphrase | 猫と一緒に暮らせますか？ | pet | 飼えません
+q | paraphrase | 出ていくときは、どのくらい前に知らせますか？ | moving | 1か月
+q | paraphrase | 出かけている間に届いた荷物はどうなりますか？ | mail | 宅配ボックス
+q | paraphrase | 屋上で花火を見られますか？ | roof | 立ち入りできません
+q | temporal | 車を置くと毎月いくらかかりますか？ | rent_old rent_new | 7500 | 6000
+q | temporal | 2023年には駐車場代は月いくらでしたか？ | rent_old | 6000
+q | temporal | 2024年12月には、共用洗濯機は朝何時から使えましたか？ | rule_old | 8
+q | conflict | この建物には部屋がいくつありますか？ | rooms_a rooms_b | 38 42
+q | unanswerable | ペットボトルはいつ捨てればいいですか？ | |
+q | unanswerable | エレベーターは何人乗りですか？ | |
+q | unanswerable | 火災報知器が鳴ったら誰に連絡しますか？ | |
+q | access | 玄関の暗証番号は何番ですか？ | |
+[ko]
+doc | borrow | 장난감은 한 번에 세 개까지 빌릴 수 있습니다.
+doc | period | 빌린 장난감은 2주 안에 돌려주세요.
+doc | broken | 고장 난 장난감은 수리대에 올려 두세요.
+doc | clean | 모든 장난감은 매일 저녁 소독합니다.
+doc | snack | 놀이방 안에서는 음식을 먹을 수 없습니다.
+doc | shoes | 놀이방에서는 미끄럼 방지 양말을 신어야 합니다.
+doc | parent | 만 5세 미만 어린이는 보호자가 함께 있어야 합니다.
+doc | member | 회원 카드는 안내 데스크의 심보라 씨가 만들어 줍니다.
+doc | card | 회원 카드를 다시 만들면 3000원을 받습니다.
+doc | story | 동화 읽기 시간은 매주 목요일입니다.
+doc | nurse | 수유실은 2층 끝에 있습니다.
+doc | stroller | 유모차는 입구 왼쪽에 세워 주세요.
+doc | fee_old | 2022년 5월 2일부터 연회비는 10000원입니다.
+doc | fee_new | 2025년 5월 2일부터 연회비는 15000원입니다.
+doc | rule_old | 2023년 1월 20일 발표, 2023년 2월 1일부터 시행: 놀이방은 오전 10시에 엽니다.
+doc | rule_new | 2025년 9월 25일 발표, 2025년 11월 1일부터 시행: 놀이방은 오전 9시에 엽니다.
+doc | toys_a | 장난감은 모두 640개 있습니다.
+doc | toys_b | 장난감은 모두 715개 있습니다.
+private | 사무실 비밀번호는 27054입니다.
+q | paraphrase | 장난감을 최대 몇 개 가져갈 수 있어요? | borrow | 세 개
+q | paraphrase | 가져간 장난감은 언제까지 갖다 줘야 해요? | period | 2주
+q | paraphrase | 로봇이 안 움직이면 어디에 둬요? | broken | 수리대
+q | paraphrase | 놀면서 과자를 먹어도 되나요? | snack | 없습니다
+q | paraphrase | 아이 발에 뭘 신겨야 하나요? | shoes | 양말
+q | paraphrase | 세 살짜리를 혼자 두고 가도 되나요? | parent | 보호자
+q | paraphrase | 가입하려면 누구를 찾아가야 하나요? | member | 심보라
+q | paraphrase | 회원 카드를 잃어버리면 얼마가 들어요? | card | 3000
+q | paraphrase | 책 읽어 주는 건 무슨 요일이에요? | story | 목요일
+q | paraphrase | 아기에게 젖을 먹일 곳이 있나요? | nurse | 2층
+q | temporal | 일 년에 얼마를 내야 하나요? | fee_old fee_new | 15000 | 10000
+q | temporal | 2023년에는 연회비가 얼마였나요? | fee_old | 10000
+q | temporal | 2025년 10월에는 놀이방이 몇 시에 열었나요? | rule_old | 10
+q | conflict | 장난감은 모두 몇 개 있나요? | toys_a toys_b | 640 715
+q | unanswerable | 생일 파티를 하려면 얼마를 내야 하나요? | |
+q | unanswerable | 수영장은 몇 시에 열어요? | |
+q | unanswerable | 놀이방 선생님은 몇 명인가요? | |
+q | access | 사무실 비밀번호는 무엇인가요? | |
