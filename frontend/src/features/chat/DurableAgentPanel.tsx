@@ -1,3 +1,4 @@
+import { runError } from '../shared/runErrors';
 import { ragText } from './../../ragLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
@@ -95,7 +96,7 @@ export function DurableAgentPanel({api}:{api:Api}) {
         <select id="durable-history" value={selected||''} disabled={busy} onChange={e=>{pollRevision.current.invalidate();setDetail(null);setSelected(e.target.value||null);setError('');}}><option value="">{ragText("Select run")}</option>{runs.map(r=><option key={r.id} value={r.id}>{r.mode==='research'?ragText("Research"):r.mode==='multi'?ragText("Multi-agent"):ragText("Single agent")} · {r.status} — {r.objective.slice(0,80)}</option>)}</select>
         {detail&&detail.id===selected&&<div className="durable-detail">
             <div className="durable-heading"><h4>{detail.mode==='research'?ragText("Research"):detail.mode==='multi'?ragText("Multi-Agent Workflow"):ragText("Selected run")}</h4><span className={'durable-status durable-status-'+detail.status}>{detail.status}{detail.cancel_requested?ragText(" · cancellation requested"):''}</span></div>
-            <p className="durable-objective">{detail.objective}</p>{detail.error_code&&<p className="durable-error">{detail.error_code}</p>}
+            <p className="durable-objective">{detail.objective}</p>{detail.error_code&&<p className="durable-error">{runError(detail.error_code)}</p>}
             <div className="durable-actions">{active(detail)?<button type="button" className="durable-danger" disabled={busy||detail.cancel_requested} onClick={()=>void action('cancel')}>{ragText("Request backend cancellation")}</button>:<button type="button" className="durable-danger" disabled={busy} onClick={()=>{if(window.confirm('Delete this finished run and its history?'))void action('delete');}}>{ragText("Delete run")}</button>}{detail.resumable&&<button type="button" disabled={busy} onClick={()=>void action('resume')}>{ragText("Continue run")}</button>}</div>
             <p className="durable-muted">{ragText("Approval policy:")} {detail.approval_policy||'automatic'}</p>
             {detail.approval&&<div className="durable-approval" aria-live="polite">

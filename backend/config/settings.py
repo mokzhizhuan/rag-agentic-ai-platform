@@ -5,6 +5,10 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 # Explicit local debugging opt-in; never expose debug pages by default.
 DEBUG = os.getenv('DJANGO_DEBUG', '0') == '1'
 ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost').split(',')
+from core.access import read_mode
+# Roles are enforced. A server that can be reached under another name never starts without them.
+RAG_ACCESS_MODE = read_mode(os.environ, public=os.getenv('DJANGO_TRUST_HTTPS_PROXY') == '1'
+                            or bool({h.strip() for h in ALLOWED_HOSTS} - {'localhost', '127.0.0.1', '[::1]', 'backend', 'testserver', ''}))
 if os.getenv('DJANGO_TRUST_HTTPS_PROXY') == '1':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True

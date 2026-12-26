@@ -16,6 +16,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
+from core import access as core_access
 from knowledge.ingest import ingest_document
 from knowledge.models import KnowledgeDocument, KnowledgeGraphIndex, KnowledgeMention
 
@@ -139,6 +140,9 @@ def perform(run):
     if source is None or not sources.permitted(source, connection.owner_sub, connection.owner_roles):
         access.withdraw(connection)
         return finish(run, "failed", "not_allowed")
+    if core_access.problem(connection.owner_sub, "knowledge.write"):
+        access.withdraw(connection)
+        return finish(run, "failed", "access_revoked")
     provider = connect(source)
     items = {i.external_id: i for i in connection.items.select_related("document")}
     settled = all(i.state in ("current", "duplicate", "excluded", "deleted", "removed") for i in items.values())

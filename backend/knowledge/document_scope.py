@@ -21,6 +21,9 @@ def validate_document_scope(
 
     from connectors.access import enforce
     enforce(owner_sub)
+    from core.access import may_read_documents
+    if not may_read_documents(owner_sub):
+        raise DocumentScopeError("Your account does not have the role to read documents.")
 
     if document_ids is None:
         return None

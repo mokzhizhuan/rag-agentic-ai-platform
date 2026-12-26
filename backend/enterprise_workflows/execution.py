@@ -8,6 +8,8 @@ from hmac import compare_digest
 from django.db import transaction
 from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
+from core import access
+from core.rbac_policy import workflow_requirements
 from .models import WorkflowRun, WorkflowArtifact
 from .validation import digest
 from .execution_contracts import (
@@ -31,7 +33,18 @@ def event(run, status, **data):
     run.events = [*run.events, dict(status=status, at=timezone.now().isoformat(), **data)][-32:]
 
 
+def access_problem(run):
+    """The roles every step of this run needs, checked again before work starts and before a result is kept."""
+    try:
+        needed = workflow_requirements(operations(definition(run.definition)))
+    except ValueError:
+        needed = {'workflow'}  # The step itself refuses an invalid definition and says why.
+    return access.problem(run.owner_sub, *needed)
+
+
 def finish(run, status, code=''):
+    if status == 'completed' and access_problem(run):
+        status, code = 'failed', 'access_revoked'
     run.status = status
     run.error_code = code
     run.finished_at = timezone.now()
@@ -147,6 +160,7 @@ def claim():
     run = WorkflowRun.objects.select_for_update().filter(status='queued').exclude(pk__in=waiting).order_by('created_at', 'pk').first()
     if run is None: return None
     if run.cancel_requested: finish(run, 'cancelled'); return None
+    if access_problem(run): finish(run, 'failed', 'access_revoked'); return None
     run.status = 'running'; run.save(update_fields=['status','updated_at']); return run.pk
 
 

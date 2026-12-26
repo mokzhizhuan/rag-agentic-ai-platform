@@ -35,6 +35,7 @@ ADVANCED_AI_TESTS = [
     'chat.research_execution_test',
     'connectors.connectors_test',
     'core.owner_isolation_test',
+    'core.access_enforcement_test',
     'core.check_restore_test',
     'knowledge.reliability_integration_test',
     'knowledge.reliability_review_test',

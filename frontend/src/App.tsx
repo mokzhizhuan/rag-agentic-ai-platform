@@ -22,7 +22,7 @@ import { WorkflowPage } from './features/workflows/WorkflowPage';
 
 import { useEffect, useMemo, useState } from 'react';
 import { createApi } from './services/api';
-import { parseRbac, permitsPage, type RbacProfile } from './services/rbacCandidate';
+import { parseRbac, permits, permitsPage, type RbacProfile } from './services/rbacCandidate';
 import { useAuthenticators } from './features/account/useAuthenticators';
 import { AccountPage } from './features/account/AccountPage';
 import { AuthenticatorPrompt } from './features/account/AuthenticatorPrompt';
@@ -111,11 +111,12 @@ function AuthorizedWorkspace({keycloak,profile}: {keycloak: Keycloak; profile:Rb
   return <AppShell keycloak={keycloak} profile={profile} page={page} navigate={navigate} commands={commands} onRecovered={() => void workspace.refresh()}>
     {scope === tab && error && <div className="app-callout app-callout-error" role="alert"><p>{error}</p><button type="button" onClick={() => setError('')}>{ragText("Dismiss error")}</button></div>}
     {scope === tab && notice && <div className="app-callout" role="status"><p>{notice}</p><button type="button" onClick={() => setNotice('')}>{ragText("Dismiss notice")}</button></div>}
+    {profile.mode === 'enforced' && !profile.permissions.length && <div className="app-callout" role="status"><p>{ragText('Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.')}</p></div>}
     {page === 'overview' ? <OverviewPage workspace={workspace} navigate={navigate} profile={profile} onAsk={ask} onOpenChat={openChat} />
     : page === 'models' ? <ModelsPage api={api} />
     : page === 'chat' ? <ChatPage workspace={workspace} />
     : page === 'create' ? <ArtifactsPage workspace={workspace} />
-    : page === 'benchmarks' ? <BenchmarkPage keycloak={keycloak} />
+    : page === 'benchmarks' ? <BenchmarkPage keycloak={keycloak} mayCompare={permits(profile, 'engineering')} />
     : page === 'retrieval' ? <RetrievalLab workspace={workspace} />
     : page === 'observability' ? <ObservabilityPage keycloak={keycloak} />
     : page === 'evaluation' ? <EvaluationPage keycloak={keycloak} />

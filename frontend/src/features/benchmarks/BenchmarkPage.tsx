@@ -15,9 +15,11 @@ import '../../benchmarks.css';
 
 
 export function BenchmarkPage({
-    keycloak
+    keycloak,
+    mayCompare
 }: {
     keycloak: Keycloak;
+    mayCompare: boolean;
 }) {
 
     const api = useMemo(
@@ -44,6 +46,7 @@ export function BenchmarkPage({
 
             <h2>{ragText("AI Framework Benchmarks")}</h2>
 
+            {mayCompare && <>
             <article className="benchmark-card">
 
                 <h3>{ragText("Benchmark configuration")}</h3>
@@ -136,6 +139,7 @@ export function BenchmarkPage({
                     </p>
                 </article>
             )}
+            </>}
 
             <ReliabilityReport api={api} />
 

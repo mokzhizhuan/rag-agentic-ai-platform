@@ -114,6 +114,10 @@ def trusted_generation_execution():
         _INTERNAL_GENERATION.reset(token)
 
 
+def is_trusted_generation():
+    return _INTERNAL_GENERATION.get()
+
+
 def identity(request):
     sub = getattr(request.user, 'sub', None)
     if not isinstance(sub, str) or not 1 <= len(sub) <= 120 or sub != sub.strip() or any(ord(c) < 32 or ord(c) == 127 for c in sub):

@@ -1536,5 +1536,11 @@
   "Hidden from answers until access to its source is confirmed again.": "Hidden from answers until access to its source is confirmed again.",
   "withdrawn": "withdrawn",
   "First sealed set, opened and then used": "First sealed set, opened and then used",
-  "Complete answers": "Complete answers"
+  "Complete answers": "Complete answers",
+  "Stopped because your access or role changed. Sign in again, or ask an administrator.": "Stopped because your access or role changed. Sign in again, or ask an administrator.",
+  "Stopped after an interruption. The last step may already have run, so it was not repeated.": "Stopped after an interruption. The last step may already have run, so it was not repeated.",
+  "Stopped at the time limit.": "Stopped at the time limit.",
+  "The time to finish or approve this ran out.": "The time to finish or approve this ran out.",
+  "A source changed or is no longer available, so the result was not kept.": "A source changed or is no longer available, so the result was not kept.",
+  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again."
 }

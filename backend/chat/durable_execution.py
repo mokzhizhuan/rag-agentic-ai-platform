@@ -17,6 +17,7 @@ from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
 from ai_frameworks.langgraph_agent.advanced.api_adapter import progress_payload, result_metadata
 from ai_frameworks.observability.models import Execution
 from ai_frameworks.observability.privacy import sanitize_metadata, sanitize_nodes
+from core import access
 from .durable_models import AgentRun, AgentEvent
 from . import approvals
 
@@ -32,6 +33,8 @@ def append_event(run, payload):
 
 
 def finish(run, status, code='', state=None):
+    if status=='completed' and access.problem(run.owner_sub,'agent','knowledge.read'):
+        status='failed'; code='access_revoked'; state=None
     if status=='completed':
         try:
             if state is None: raise ValueError('Missing result.')
@@ -50,7 +53,7 @@ def finish(run, status, code='', state=None):
         # No raw document passages are kept in completed run records.
         run.sources=state['sources'] if run.mode=='research' else [{k:p[k] for k in ('document_id','chunk_index','page','filename','similarity')} for p in (state['evidence'] if run.mode=='multi' else state['retrieved_evidence'])]
     run.save()
-    if code in ('approval_state_changed','approval_evidence_changed','retrieval_evidence_changed','invalid_state'):
+    if code in ('approval_state_changed','approval_evidence_changed','retrieval_evidence_changed','invalid_state','access_revoked'):
         append_event(run, {'status':'security_denied','error_code':code})
     append_event(run, {'status':status,'error_code':code})
     meta={'engine':'langgraph','provider':'ollama','route':{'multi':'multi','research':'knowledge_search'}.get(run.mode,'advanced'),'status':{'completed':'success','cancelled':'cancelled','interrupted':'interrupted'}.get(status,'error')}
@@ -188,7 +191,11 @@ def process_one():
         run_id=claim_next()
         if run_id is None: return False
         try:
-            mode=AgentRun.objects.get(pk=run_id).mode
+            run=AgentRun.objects.get(pk=run_id); mode=run.mode
+            if access.problem(run.owner_sub,'agent','knowledge.read'):
+                with transaction.atomic():
+                    finish(AgentRun.objects.select_for_update().get(pk=run_id),'failed','access_revoked')
+                return True
             if mode=='research':
                 from .research_execution import drive_research
                 drive_research(run_id)

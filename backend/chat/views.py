@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from time import perf_counter
 from ai_frameworks.observability.recorder import record
 from ai_frameworks.observability.stream_outcome import observe_stream
+from core.access import still_allowed
 from django.db import transaction
 from django.utils.timezone import now
 from rest_framework.renderers import BaseRenderer, JSONRenderer
@@ -240,6 +241,9 @@ def _contextual_document_question(question, conversation, *, before_message_id=N
         return None
     return previous, recent[grounded_idx].content
 
+ACCESS_ENDED = {'code': 'access_revoked', 'detail': 'Your access was ended. Sign in again.'}
+
+
 def _sse(event, payload):
     return f'event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n'
 
@@ -412,6 +416,9 @@ def ask_stream(request):
                                 yield _sse('status', {'stage': 'research', 'message': value})
                 except (RetrievalError, ValueError):
                     yield _sse('error', {'code': 'provider_unavailable', 'detail': 'Research failed. Check local embedding configuration and service availability.'})
+                    return
+                if not still_allowed(request.user, 'chat', 'knowledge.read'):
+                    yield _sse('error', ACCESS_ENDED)
                     return
                 telemetry['retrieved_chunks'] = value['retrieved']
                 answer, sources = value['answer'], value['sources']
@@ -732,7 +739,10 @@ def ask_stream(request):
                     footer='\n\nWeb sources:\n'+'\n'.join(f'- {r["title"]}: {r["url"]}' for r in web_results)
                     answer += footer
                     yield _sse('token', {'text':footer})
-            # Save only after complete generation.
+            # Save only after complete generation, and only while the person still has access.
+            if not still_allowed(request.user, 'chat'):
+                yield _sse('error', ACCESS_ENDED)
+                return
             user_content = question + (('\n\n[Attachments: ' + ', '.join(f['filename'] for f in chat_files) + ']') if chat_files else '')
             with transaction.atomic():
                 if edited_turn:

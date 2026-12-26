@@ -1536,5 +1536,11 @@
   "Hidden from answers until access to its source is confirmed again.": "원본 접근 권한이 다시 확인될 때까지 답변에 사용되지 않습니다.",
   "withdrawn": "숨김",
   "First sealed set, opened and then used": "첫 번째 봉인 질문(개봉 후 개선에 사용)",
-  "Complete answers": "전체 답변 결과"
+  "Complete answers": "전체 답변 결과",
+  "Stopped because your access or role changed. Sign in again, or ask an administrator.": "접근 권한이나 역할이 바뀌어 중지되었습니다. 다시 로그인하거나 관리자에게 문의하세요.",
+  "Stopped after an interruption. The last step may already have run, so it was not repeated.": "중단되어 멈췄습니다. 마지막 단계가 이미 실행되었을 수 있어 반복하지 않았습니다.",
+  "Stopped at the time limit.": "시간 제한에 도달해 중지되었습니다.",
+  "The time to finish or approve this ran out.": "완료하거나 승인할 시간이 지났습니다.",
+  "A source changed or is no longer available, so the result was not kept.": "출처가 바뀌었거나 더 이상 사용할 수 없어 결과를 저장하지 않았습니다.",
+  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "계정에 아직 역할이 없습니다. 관리자에게 rag-user 역할을 요청한 뒤 다시 로그인하세요."
 }
