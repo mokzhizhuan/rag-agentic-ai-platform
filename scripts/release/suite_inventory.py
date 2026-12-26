@@ -20,6 +20,7 @@ ADVANCED_AI_TESTS = [
     'knowledge.answer_planner_test',
     'knowledge.ai_search_api_test',
     'knowledge.document_layout_test',
+    'knowledge.embedding_cache_test',
     'knowledge.governance_integration_test',
     'knowledge.graph_store_integration_test',
     'knowledge.ml_search_integration_test',

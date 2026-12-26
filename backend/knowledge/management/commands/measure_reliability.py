@@ -2,6 +2,7 @@
 import json
 import os
 import platform
+import time
 from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -9,13 +10,14 @@ from uuid import uuid4
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.conf import settings
+from django.db import connection
 from django.db.models import Sum
 from django.utils import timezone
 
 from ... import reliability
 from ...embeddings import config
 from ...ingest import ingest_document
-from ...models import KnowledgeDocument, ModelUsage, ReliabilityRun
+from ...models import AiRun, KnowledgeDocument, ModelUsage, ReliabilityRun
 from ...reliability_sets import NAMES, load
 from .benchmark_production import peak_memory_mb
 
@@ -31,12 +33,13 @@ class Command(BaseCommand):
         parser.add_argument("--questions", choices=NAMES, default="regression", help="Question set (default: the original 48)")
         parser.add_argument("--release-candidate", action="store_true",
                             help="Required for the holdout. Each use is counted; repeated use makes it worthless")
+        parser.add_argument("--users", nargs="+", type=int, default=[], help="Also ask the research profile this many questions at the same time, such as 1 2 4")
         parser.add_argument("--save", type=Path, help="Write the full report, with answers, to this JSON file")
         parser.add_argument("--compare", type=Path, help="Earlier report with the same settings, for the regression gates")
         parser.add_argument("--labels-template", type=Path, help="Write the answers to a CSV for a person to review")
         parser.add_argument("--import-labels", type=Path, help="Store a reviewed CSV. Measures nothing")
 
-    def handle(self, systems, answers, save, compare, labels_template, import_labels, questions, release_candidate, **options):
+    def handle(self, systems, answers, save, compare, labels_template, import_labels, questions, release_candidate, users, **options):
         if import_labels:
             try:
                 report = reliability.human_report(reliability.read_labels(import_labels.read_text("utf-8-sig")))
@@ -51,6 +54,8 @@ class Command(BaseCommand):
             raise CommandError("--labels-template needs --answers.")
         if (questions == "holdout") != release_candidate:
             raise CommandError("Use --release-candidate together with --questions holdout, and only for a release candidate.")
+        if any(not 1 <= n <= 8 for n in users):
+            raise CommandError("--users takes numbers from 1 to 8.")
         self.questions = load(questions)
         earlier = ReliabilityRun.objects.filter(kind="live", report__settings__question_set="holdout").count()
         previous = json.loads(compare.read_text("utf-8")) if compare else None
@@ -68,6 +73,7 @@ class Command(BaseCommand):
             for profile in answers:
                 measured[profile], rows = self.ask(profile, people[0], documents)
                 details += [dict(profile=profile, **row) for row in rows]
+            load_report = {str(n): self.load(n, people[0]) for n in users}
         finally:
             self.clean(people)
         report = reliability.build("live", retrieval, measured, dict(
@@ -75,6 +81,8 @@ class Command(BaseCommand):
             processors=os.cpu_count(), machine=platform.machine(), peak_memory_mb=peak_memory_mb(),
             memory_scope="this command only, without the model server",
             **(dict(earlier_holdout_runs=earlier) if release_candidate else {})), previous, details, self.questions)
+        if load_report:
+            report["load"] = load_report
         if save:
             save.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", "utf-8")
         if labels_template:
@@ -110,12 +118,42 @@ class Command(BaseCommand):
                 reply = reliability.read_stream(response.streaming_content)
             rows.append(reliability.judge(case, reply, documents, self.questions))
             self.stderr.write(f"{profile} {number}/{len(self.questions.cases)}")
+        runs = list(AiRun.objects.filter(owner_sub=owner, mode="assistant"))
+        stages = {name: reliability.latency([r.stages[name] for r in runs if name in r.stages]) for name in sorted({n for r in runs for n in r.stages})}
+        calls = ModelUsage.objects.filter(owner_sub=owner).aggregate(total=Sum("calls"))["total"] or 0
+        AiRun.objects.filter(owner_sub=owner).delete()
         cost = ModelUsage.objects.filter(owner_sub=owner).aggregate(total=Sum("cost_micros"))["total"] or 0
-        return reliability.summarize_answers(rows, cost, self.questions), rows
+        return dict(reliability.summarize_answers(rows, cost, self.questions), stages=stages, model_calls=calls), rows
+
+    def load(self, users, owner):
+        """The same questions from several simultaneous requests of one person."""
+        from concurrent.futures import ThreadPoolExecutor
+        from ... import research_chat
+        ids = [c.question for c in self.questions.cases]
+
+        def one(question):
+            start = time.perf_counter()
+            try:
+                for _ in research_chat.stream(question, owner):
+                    pass
+                return (time.perf_counter() - start) * 1000, None
+            except Exception as error:
+                return (time.perf_counter() - start) * 1000, type(error).__name__
+            finally:
+                connection.close()
+        processor, start = time.process_time(), time.perf_counter()
+        with ThreadPoolExecutor(users) as pool:
+            rows = list(pool.map(one, ids))
+        elapsed = time.perf_counter() - start
+        failed = [e for _, e in rows if e]
+        return dict(latency=reliability.latency([t for t, e in rows if not e]), questions_per_second=round(len(rows) / elapsed, 2),
+                    errors={name: failed.count(name) for name in set(failed)}, processor_share=round((time.process_time() - processor) / elapsed, 2),
+                    peak_memory_mb=peak_memory_mb())
 
     def clean(self, people):
         from chat.models import Conversation
         Conversation.objects.filter(owner_sub__in=people).delete()
+        AiRun.objects.filter(owner_sub__in=people).delete()
         for doc in KnowledgeDocument.objects.filter(owner_sub__in=people):
             doc.file.delete(save=False)
             doc.delete()

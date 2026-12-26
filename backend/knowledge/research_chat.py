@@ -1,7 +1,8 @@
 """Research answers for the assistant. Progress is streamed; draft text never is."""
 import os
+from time import perf_counter
 
-from . import adaptive_agent, ai_search, governance
+from . import adaptive_agent, ai_observability, ai_search, governance
 from .embeddings import config
 from .grounding import ABSTENTION
 from .models import KnowledgeDocument
@@ -90,17 +91,29 @@ def nothing_found(question):
 
 def stream(question, owner):
     """Yield ("status", message) while working, then ("result", outcome)."""
+    began, first = perf_counter(), None
+    elapsed = lambda: (perf_counter() - began) * 1000
     ids = documents(owner)
     if not ids:
         yield "result", dict(answer=nothing_found(question), sources=[], status="no_evidence", usage=None, retrieved=0)
         return
     generate, usage = ai_search.generator(question, owner, ids)
-    for kind, value in adaptive_agent.iterate(question, owner, document_ids=ids, generate=generate, research=True,
-                                              verifier=ai_search.verifier(owner)):
-        if kind == "step":
-            yield "status", STAGES[value["step"].split(":")[0]]
+    try:
+        for kind, value in adaptive_agent.iterate(question, owner, document_ids=ids, generate=generate, research=True,
+                                                  verifier=ai_search.verifier(owner)):
+            if kind == "step":
+                first = first or elapsed()
+                yield "status", STAGES[value["step"].split(":")[0]]
+    except GeneratorExit:  # The browser went away; nothing more is computed.
+        ai_observability.record_stopped(owner, "assistant", question, "cancelled", elapsed())
+        raise
+    except Exception:
+        ai_observability.record_stopped(owner, "assistant", question, "error", elapsed())
+        raise
     # Fail closed: an answer that cannot be audited is not shown.
     governance.audit(owner, "answer", dict(status=value["status"], documents=len(ids), route=usage["route"],
                                            cited=[c["chunk_id"] for c in value["citations"]], withheld=value["withheld"]))
+    times = dict(value["timings"], first_progress=round(first or 0, 2), first_answer=round(elapsed(), 2))
+    ai_observability.record(owner, question, dict(value, mode="assistant", timings=times, model=usage), elapsed())
     yield "result", dict(answer=compose(question, value), sources=sources(value), status=value["status"],
                          usage=usage, retrieved=len(value["evidence"]))

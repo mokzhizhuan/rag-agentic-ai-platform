@@ -12,6 +12,8 @@ from hashlib import sha256
 from time import monotonic
 from typing import TypedDict
 
+from core.ai_resources import queued
+
 from . import conflicts, query_planner
 from .chat_grounding import fallback_excerpts
 from .evidence_text import SENTENCE, attributes, codes, coverage, supports
@@ -205,6 +207,24 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     if not isinstance(owner_sub, str) or not owner_sub.strip():
         raise ValueError("Owner required")
     ids, deadline = list(document_ids), monotonic() + timeout
+    spent, began, waited = {}, monotonic(), queued.get()
+
+    def spend(name, milliseconds):
+        spent[name] = spent.get(name, 0.0) + milliseconds
+
+    def timed(name, action, *args):
+        start = monotonic()
+        try:
+            return action(*args)
+        finally:
+            spend(name, (monotonic() - start) * 1000)
+
+    def note(result):
+        """Add up what the searches report about themselves."""
+        for name, stage in (("embedding", "embedding"), ("lexical", "retrieval"), ("database", "retrieval"), ("rerank", "reranking"), ("expansion", "graph"), ("indexing", "graph")):
+            if result.get("timings", {}).get(name):
+                spend(stage, result["timings"][name])
+        return result
     direct = research and reads_directly()
 
     def step(name, action):
@@ -239,17 +259,17 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
         strategy = state["strategies"][state["rounds"]]
         query = _rewrite(question) if strategy == "rewrite" else question
         if research and state["rounds"] == 0 and len(state["queries"]) > 1:
-            prime(state["queries"], owner_sub)  # One embedding call for all parts.
+            timed("embedding", prime, state["queries"], owner_sub)  # One embedding call for all parts.
         try:
-            result = (_graph if strategy == "graph" else _ml)(query, owner_sub, ids)
+            result = note((_graph if strategy == "graph" else _ml)(query, owner_sub, ids))
         except RetrievalError:
             if strategy != "graph" or not research:
                 raise
-            result = _ml(query, owner_sub, ids)  # Same scope; only connected evidence is lost.
+            result = note(_ml(query, owner_sub, ids))  # Same scope; only connected evidence is lost.
         evidence, found = dict(state["evidence"]), list(result["evidence"])
         if research and state["rounds"] == 0:
             for part in state["queries"][1:]:
-                found += _ml(part, owner_sub, ids)["evidence"]
+                found += note(_ml(part, owner_sub, ids))["evidence"]
         for row in found:
             row = dict(row, score=row.get("score", row.get("relevance", 0.0)))
             if row["chunk_id"] not in evidence or evidence[row["chunk_id"]]["score"] < row["score"]:
@@ -266,7 +286,7 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     def read(state):
         """Settle what the sources state outright. Text here is copied from them, never written by a model."""
         from . import evidence_reader
-        outcomes, rows = evidence_reader.read(question, state["targets"], owner_sub, ids, state["evidence"].values())
+        outcomes, rows = timed("reading", evidence_reader.read, question, state["targets"], owner_sub, ids, state["evidence"].values())
         solved = [o for o in outcomes if o["status"] in evidence_reader.SOLVED]
         reasons = [dict(question=o["target"], reason=o["status"]) for o in outcomes if o["status"] not in evidence_reader.SOLVED]
         # A model is asked only when the question names nothing that could be looked up exactly.
@@ -364,7 +384,7 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
         if state["attempts"]:
             prompt += "\nYour previous reply was rejected. Copy complete source sentences exactly."
         try:
-            text = generate(prompt).strip()
+            text = timed("generation", generate, prompt).strip()
             failed = False
         except (RuntimeError, ValueError, TimeoutError):
             text, failed = "", True
@@ -421,7 +441,7 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     from langgraph.graph import END, START, StateGraph
     graph = StateGraph(State)
     for name, action in (("plan", plan), ("retrieve", retrieve), ("grade_evidence", grade),
-                         ("generate", answer), ("verify", verify)):
+                         ("generate", answer), ("verify", lambda state: timed("validation", verify, state))):
         graph.add_node(name, step("grade" if name == "grade_evidence" else name, action))
     after_grade = lambda s: END if s.get("status") else (
         "generate" if s["grade"]["sufficient"] or s["rounds"] >= len(s["strategies"]) else "retrieve")
@@ -445,7 +465,7 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     if state["evidence"]:
         # Access can end while a model is writing, so check again before anything is shown.
         try:
-            _reauthorize(list(state["evidence"].values()), owner_sub, ids)
+            timed("validation", _reauthorize, list(state["evidence"].values()), owner_sub, ids)
         except ValueError:
             state = dict(state, status="withdrawn", answer="", evidence={}, links=[], registry=[], conflicts=[], confidence=0.0)
     text = state["answer"] if state["status"] in FINISHED else None
@@ -460,5 +480,6 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     if research:
         result.update(questions=state["queries"], conflicts=state["conflicts"], unanswered=state["unanswered"],
                       verification=state["verification"], reasons=state["reasons"] if state["status"] != "answered" or state["unanswered"] else [],
-                      older=state["older"])
+                      older=state["older"], timings={k: round(v, 2) for k, v in dict(
+                          spent, queue=queued.get() - waited, total=(monotonic() - began) * 1000).items()})
     yield "result", result
