@@ -246,7 +246,8 @@ def _kind_fits(need, s):
             return bool(re.search(_COLUMN_UNITS[kind], s.header, re.I))
         return kind != "person" or not _NUMBER.search(s.text.rsplit(": ", 1)[-1])
     if kind == "place":
-        return bool(need.target & s.attributes) or bool(re.search(r"\b(?:in|at|on|from|near|to)\b|位于|在|号|楼|にあり|室|階|で|에\s?있|에서|호|층", text))
+        # In Japanese "where" also asks which company.
+        return bool("どこ" in need.text and need.target & s.attributes) or bool(re.search(r"\b(?:in|at|on|from|near|to)\b|位于|在|号|楼|にあり|室|階|で|에\s?있|에서|호|층", text))
     if kind == "speed":
         return bool(_SPEED.search(text))
     if kind in ("money", "mass", "length"):
@@ -338,11 +339,12 @@ def _join(need, first, second):
         while name and name not in first.folded:
             name = name.rpartition(" ")[0]    # "X products" is about X when X is what the first statement names.
         return name if len(name) >= 2 and name.casefold() not in asked and name != first.subject else ""
-    if second.names:  # Only what the statement starts with is what it is about.
-        name = second.names[0]
-        return name if name.casefold() in first.folded.casefold() and name.casefold() not in asked else ""
-    fresh = second.codes & first.codes - need.codes
-    return "-".join(sorted(fresh)[0]) if fresh else ""
+    # Only what the statement starts with is what it is about.
+    named = [*second.names[:1], *("-".join(c) for c in second.codes)]
+    if not named:
+        return ""
+    name = min(named, key=lambda n: second.folded.casefold().find(n.casefold()) % 10_000)
+    return name if name.casefold() in first.folded.casefold() and name.casefold() not in asked else ""
 
 
 def _stems(values):
