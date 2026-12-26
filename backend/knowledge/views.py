@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from .models import KnowledgeDocument, KnowledgeChunk
 from .embeddings import embed, config
+from connectors.access import enforce
 from .ingest import ingest_document
 from django.db import transaction
 from core.quotas import check_ingestion, enabled as quotas_enabled, limit_inflight
@@ -147,6 +148,7 @@ def documents(request):
 
     # SECTION 1 - Retrieve existing documents
     if request.method == 'GET':
+        enforce(sub)
 
         qs = KnowledgeDocument.objects.filter(
             owner_sub=sub
@@ -305,6 +307,7 @@ def document_detail(request,pk):
 @permission_classes([IsAuthenticated])
 def passage(request, pk, chunk_id):
     """Where a cited passage comes from: page, table row and how it was read."""
+    enforce(request.user.sub)
     chunk = KnowledgeChunk.objects.select_related('document').filter(
         pk=chunk_id, document_id=pk, document__owner_sub=request.user.sub, document__status='ready').first()
     if chunk is None:
@@ -323,6 +326,7 @@ def _pictured(chunk):
 @permission_classes([IsAuthenticated])
 def passage_picture(request, pk, chunk_id):
     """The cited page as a picture, with the cited area outlined."""
+    enforce(request.user.sub)
     from django.http import HttpResponse
     from . import document_layout
     chunk = KnowledgeChunk.objects.select_related('document').filter(
@@ -361,6 +365,7 @@ def semantic_search(request):
     if not isinstance(query,str) or not (2<=len(query.strip())<=1000):
         return Response({'detail':'Query must have 2-1000 characters'},status=400)
     provider,model=config()
+    enforce(request.user.sub)
     base=KnowledgeChunk.objects.filter(document__owner_sub=request.user.sub,
         document__status='ready',document__embedding_provider=provider,
         document__embedding_model=model)

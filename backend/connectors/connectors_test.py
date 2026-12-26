@@ -65,7 +65,7 @@ class SourceCase(TestCase):
         self.use(dict(id="handbook", name="Staff handbook", kind="folder", path=str(self.folder), allow=["rag-user"]))
         fake = lambda texts: [vector(t) for t in texts]
         patches = [override_settings(MEDIA_ROOT=str(media)), patch("knowledge.ingest.embed", side_effect=fake), patch("knowledge.ml_search.embed", side_effect=fake)]
-        patches += [patch(f"knowledge.{m}.config", return_value=("ollama", "test")) for m in ("ingest", "ml_search", "graph_store", "hybrid")]
+        patches += [patch(f"knowledge.{m}.config", return_value=("ollama", "test")) for m in ("ingest", "ml_search", "graph_store", "hybrid", "views")] + [patch("knowledge.views.embed", side_effect=fake)]
         for p in patches:
             p.enable() if hasattr(p, "enable") else p.start()
             self.addCleanup(p.disable if hasattr(p, "enable") else p.stop)
@@ -222,6 +222,15 @@ class AccessTests(SourceCase):
         self.assertEqual(self.sync(self.link).error_code, "not_allowed")
         access.enforce("a", ["rag-user"]); self.assertEqual(self.search(), [])   # A sync has to confirm it first.
         self.assertEqual(self.sync(self.link).status, "completed"); self.assertTrue(self.search())
+
+    def test_the_roles_of_the_current_request_count_at_once(self):
+        from core.authentication import current_roles
+        for asking, visible in ((("someone-else", ()), 1), (("a", ("rag-user",)), 1), (("a", ()), 0)):
+            token = current_roles.set(asking)
+            try:
+                self.assertEqual(len(self.client.post("/api/knowledge/search/", {"query": "SKU-42"}, format="json").data["results"]), visible, asking)
+            finally:
+                current_roles.reset(token)
 
     def test_unclear_permission_means_no(self):
         for change in (dict(RAG_SOURCES="[]"), dict(RAG_SOURCES="not json"), dict(RAG_SOURCE_MAX_AGE_HOURS="0")):

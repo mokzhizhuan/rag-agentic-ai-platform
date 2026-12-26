@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from core.authentication import current_roles
 from knowledge.models import KnowledgeDocument
 
 from . import sources
@@ -24,6 +25,8 @@ def withdraw(connection):
 
 def enforce(owner, roles=None):
     """Withdraw documents whose source is no longer allowed or was not confirmed recently. Unclear means no."""
+    if roles is None and (asking := current_roles.get()) and asking[0] == owner:
+        roles = asking[1]
     connections = list(Connection.objects.filter(owner_sub=owner))
     if not connections:
         return
