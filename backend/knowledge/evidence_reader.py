@@ -218,15 +218,18 @@ class Reader:
 
     def route(self, target, need, options, found):
         """Check as much as this question needs, within a fixed number of model calls."""
-        options, question = options[:CONSIDERED], evidence_time.timeless(target)
-        shown = described(need, target, options)
+        question, shown = evidence_time.timeless(target), described(need, target, options[:CONSIDERED])
         for one, close in zip(shown, self.closest(question, [" ".join(o["facts"]) for o in shown]) if shown else ()):
             one["close"] = close
         put = lambda n, strict: self.ask(prompt(target, options[n][1], strict=strict))
         best, route, asked = evidence_routing.choose(shown, lambda n: put(n, True), lambda n: put(n, False))
         emit("ai.route", reason=route, count=asked, model=evidence_routing.policy()["judge_model"])
         if best is not None:
-            return dict(answer_planner.newest(need, options[best][1], [c for _, c in options]), judged=True, route=route)
+            # Two versions differ in their dates, also when a month is written as a word.
+            undated = lambda s: evidence_time.plain(s.own)
+            chain = options[best][1]  # A version nobody was asked about still counts.
+            versions = [[*chain[:-1], s] for s in answer_planner.statements(self.rows.values(), loose=True) if s.text != chain[-1].text]
+            return dict(answer_planner.newest(need, chain, versions, undated), judged=True, route=route)
         if route == "unchecked":
             return dict(use=[], older=[], status="unchecked", judged=True, route=route)
         return dict(self.unsettled(found), route=route)

@@ -103,6 +103,12 @@ class RoutedAnswerTests(RoutedCase):
         self.assertEqual((result["status"], result["citations"]), ("abstained", []))
         self.assertNotIn("41", text)
 
+    def test_a_version_nobody_was_asked_about_still_counts(self):
+        self.add("Published 3 June 2021, valid from 1 July 2021: the chef starts at 10 am."); self.add("Published 5 June 2024, valid from 1 August 2024: the chef starts at 9 am.")
+        for question, shown in (("When does the chef start?", "9 am"), ("When did the chef start in 2022?", "10 am")):
+            _, text, _ = self.ask_all(question, lambda prompt: .95)
+            self.assertIn(shown, text.split("Replaced")[0], question)
+
     def test_a_model_that_is_away_is_not_a_refusal(self):
         self.add("The lantern cafe is led by chef Mira Solano.")
         result, text, _ = self.ask_all("Who runs the kitchen of the lantern cafe?", lambda prompt: RuntimeError("No healthy route"))

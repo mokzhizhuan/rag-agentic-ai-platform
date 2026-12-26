@@ -865,12 +865,12 @@ def _allowed(need, path):
     return not any(m in question and m not in text for m in ("副", "次席", "前任", "候补", "부회장", "부사장", "deputy", "vice", "assistant", "former"))
 
 
-def newest(need, chosen, options):
+def newest(need, chosen, options, said=lambda s: s.own):
     """The chosen chain with its last statement settled against other versions of the same statement."""
     last = chosen[-1]
     for s in (last, *(o[-1] for o in options)):
         s.date = s.date or s.period.published or _day(s.folded)  # The same sentence with another day is another version, whatever it calls itself.
-    shape = lambda s: re.sub(r"\d[\d,.:]*", "#", s.own).replace("#点半", "#点").replace("#時半", "#時")
+    shape = lambda s: re.sub(r"\d[\d,.:]*", "#", said(s)).replace("#点半", "#点").replace("#時半", "#時")
     versions = [(0.0, o[-1]) for o in options if len(o) == len(chosen) and o[-1] is not last and shape(o[-1]) == shape(last) and o[-1].codes == last.codes and not last.header]
     settled = _settle(need, [(0.0, last), *versions])
     through = chosen[:-1]
