@@ -174,6 +174,14 @@ class WorkerTests(TestCase):
         AccessGrant.objects.update(confirmed_at="2020-01-01T00:00:00Z")
         self.assertEqual(access.problem("person-a", "artifact.write"), "access_revoked")
 
+    def test_roles_from_a_backup_start_no_work(self):
+        self.grant("rag-user")
+        out, err = StringIO(), StringIO()
+        call_command("check_restore", stdout=out, stderr=err)
+        self.assertIn("--forget-all", err.getvalue())
+        call_command("access", forget_all=True, stdout=out)
+        self.assertEqual(self.run_research(), ("failed", "access_revoked", ""))
+
     def test_a_stored_file_job(self):
         from artifacts.management.commands import generation_worker
         made = []

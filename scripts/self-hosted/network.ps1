@@ -3,7 +3,7 @@ Runs RAG Workspace for other people on your own network, without a cloud service
 Guide: docs/operations/SELF-HOSTED-NETWORK.md
 #>
 param(
-    [ValidateSet('Setup','Start','Stop','Status','AddUser','Backup','Restore')][string]$Mode = 'Status',
+    [ValidateSet('Setup','Start','Stop','Status','AddUser','AddRole','RemoveRole','Backup','Restore')][string]$Mode = 'Status',
     [string]$Address,
     [switch]$UseHostOllama,
     [ValidateSet('On','Off')][string]$OnlineProviders,
@@ -144,6 +144,18 @@ switch ($Mode) {
         if ($LASTEXITCODE -ne 0) { throw 'The account was not fully created. Check the message above and the Keycloak admin page.' }
         Write-Host "Created $User. Temporary password: $password"
         Write-Host "They choose their own password the first time they sign in at https://$($settings.RAG_HOST)"
+    }
+    { $_ -in 'AddRole','RemoveRole' } {
+        Get-Settings | Out-Null
+        if ($User -notmatch '^[A-Za-z0-9][A-Za-z0-9._@-]{1,63}$') { throw 'Pass -User with an existing user name.' }
+        $action = @{ AddRole = 'add-role'; RemoveRole = 'remove-role' }[$Mode]
+        Invoke-Compose exec -T keycloak bash /opt/rag/keycloak-admin.sh $action $User $Role
+        if ($Mode -eq 'RemoveRole') {
+            $id = ((& docker @compose exec -T keycloak bash /opt/rag/keycloak-admin.sh id $User) -join '').Trim()
+            if ($id -notmatch '^[0-9a-f-]{36}$') { throw 'The role was removed, but the current sign-in could not be ended. It ends by itself within five minutes.' }
+            Invoke-Compose exec -T backend python manage.py access --revoke $id
+        }
+        Write-Host "Done. $User needs to sign in again."
     }
     'Backup' {
         Get-Settings | Out-Null

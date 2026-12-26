@@ -14,7 +14,11 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--revoke", metavar="SUBJECT", help="The person's ID from the identity server. Remove the roles or the account there too")
 
+        parser.add_argument("--forget-all", action="store_true", help="After restoring a backup: forget all stored roles. Everyone's next sign-in stores them again")
+
     def handle(self, **options):
+        if options["forget_all"]:
+            return self.stdout.write(f"Forgot the stored roles of {AccessGrant.objects.all().delete()[0]} people. Background work waits for their next sign-in.")
         if options["revoke"]:
             if not options["revoke"].strip() or len(options["revoke"]) > 120:
                 raise CommandError("Give the subject ID from the identity server.")

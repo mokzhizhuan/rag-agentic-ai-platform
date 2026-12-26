@@ -10,6 +10,7 @@ x-application: &application
     DJANGO_DEBUG: "0"
     DJANGO_ALLOWED_HOSTS: "${CEDAR_HOST:?Set CEDAR_HOST in .env.cloud},127.0.0.1"
     DJANGO_TRUST_HTTPS_PROXY: "1"
+    RAG_ACCESS_MODE: enforce
     CORS_ALLOWED_ORIGINS: https://${CEDAR_HOST}
     KEYCLOAK_ISSUER: https://${CEDAR_HOST}/auth/realms/rag-app
     KEYCLOAK_JWKS_URL: http://keycloak:8080/auth/realms/rag-app/protocol/openid-connect/certs
