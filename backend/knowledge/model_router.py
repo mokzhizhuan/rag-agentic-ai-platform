@@ -7,6 +7,7 @@ return tokens that may have been used. Prompts and answers are never stored.
 Costs are integers in millionths of a dollar; local models cost nothing.
 """
 import json
+import math
 import os
 import random
 import re
@@ -20,6 +21,8 @@ from uuid import UUID, uuid4
 
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
+
+from core.operational_log import emit
 
 from .governance import personal_data
 from .query_profile import profile
@@ -52,8 +55,9 @@ class ProviderRejected(TimeoutError):
 
 class Call:
     """Limits and timing for the call in progress. Providers read it with current_call()."""
-    def __init__(self, deadline, cancelled):
+    def __init__(self, deadline, cancelled, scored=False):
         self.deadline, self.cancelled, self.first_token_ms, self._start = deadline, cancelled, None, monotonic()
+        self.scored, self.probability = scored, None  # For yes/no questions: how likely the model found "yes".
 
     def remaining(self):
         return self.deadline - monotonic()
@@ -164,6 +168,7 @@ def _close(row, status, *, reason="", usage=None, call=None):
         row.elapsed_ms = round((monotonic() - call._start) * 1000, 2)
     row.save()
     total.save()
+    emit("ai.model", result=status, duration_ms=row.elapsed_ms, tokens=sum(usage[:2]) if usage else None, cost_micros=usage[2] if usage else None)
     return True
 
 
@@ -218,7 +223,7 @@ class ModelRouter:
                 expires_at=timezone.now() + timedelta(seconds=seconds + GRACE))
 
     def generate(self, prompt, owner_sub, *, difficulty, limit=512, request_id=None, timeout=DEADLINE,
-                 cancelled=lambda: False):
+                 cancelled=lambda: False, scored=False):
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 48000:
             raise ValueError("Invalid prompt")
         if type(limit) is not int or not 1 <= limit <= 2048 or difficulty not in (1, 2, 3):
@@ -259,7 +264,7 @@ class ModelRouter:
                     self.health.report(key, "release", probe)
                     refused = True
                     break
-                result, wait = self._attempt(route, row, prompt, limit, deadline, cancelled, key, probe)
+                result, wait = self._attempt(route, row, prompt, limit, deadline, cancelled, key, probe, scored)
                 if result:
                     return dict(result, trace=request_id.hex, attempts=attempt, fallback_reason=reason)
                 reason = reason or row.reason
@@ -270,9 +275,9 @@ class ModelRouter:
                     sleep(wait)
         raise BudgetExceeded("Daily model budget reached") if refused else RuntimeError("No healthy route")
 
-    def _attempt(self, route, row, prompt, limit, deadline, cancelled, key, probe):
+    def _attempt(self, route, row, prompt, limit, deadline, cancelled, key, probe, scored=False):
         """Run one reserved call. Returns (result, seconds to wait before a retry)."""
-        call, wait = Call(deadline, cancelled), 0
+        call, wait = Call(deadline, cancelled, scored), 0
         status, reason, usage, health = "uncertain", "error", None, "release"
         previous = _call.set(call)
         try:
@@ -286,7 +291,7 @@ class ModelRouter:
                 raise ValueError("Invalid provider result")
             health = "ok"
             return dict(answer=text, route=route.name, tier=route.tier, input_tokens=incoming, output_tokens=outgoing,
-                        cost_micros=usage[2], first_token_ms=call.first_token_ms,
+                        cost_micros=usage[2], probability=call.probability, first_token_ms=call.first_token_ms,
                         elapsed_ms=round((monotonic() - call._start) * 1000, 2)), 0
         except ProviderRejected as exc:
             status, reason, health, wait = "released", exc.reason, "failed", exc.retry_after
@@ -310,11 +315,26 @@ def _retry_after(response):
     return int(value) if value.isascii() and value.isdecimal() and len(value) <= 6 else 0
 
 
+def _yes(entry):
+    """How likely "yes" was against "no" for one generated token, in any capitalisation."""
+    share = dict(yes=0.0, no=0.0)
+    for option in entry.get("top_logprobs") or [entry]:
+        word = str(option.get("token", "")).strip().casefold()
+        if word in share:
+            share[word] += math.exp(min(0.0, float(option["logprob"])))
+    total = sum(share.values())
+    return share["yes"] / total if total else None
+
+
 def _stream(url, model, prompt, limit, call):
     """Read an Ollama stream so that a deadline or cancellation also stops the server's work."""
     import requests
     remaining = max(0.1, call.remaining())
-    body = dict(model=model, prompt=prompt, stream=True, options=dict(num_predict=limit, num_ctx=8192))
+    # The size the assistant uses, so the model is not loaded twice. A larger one needs twice the memory for it.
+    context = 4096 if len(prompt.encode()) // 2 + limit <= 4096 else 8192
+    body = dict(model=model, prompt=prompt, stream=True, options=dict(num_predict=limit, num_ctx=context))
+    if call.scored:
+        body.update(logprobs=True, top_logprobs=8, options=dict(body["options"], temperature=0))
     try:
         with requests.post(url.rstrip("/") + "/api/generate", json=body, stream=True, allow_redirects=False,
                            timeout=(min(4, remaining), min(60, remaining))) as response:
@@ -332,6 +352,8 @@ def _stream(url, model, prompt, limit, call):
                 item = json.loads(line)
                 if item.get("error"):
                     raise TimeoutError("Provider stopped")
+                if call.scored and call.probability is None and item.get("logprobs"):
+                    call.probability = _yes(item["logprobs"][0])
                 if item.get("response"):
                     call.first_token()
                     parts.append(item["response"])

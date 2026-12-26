@@ -21,5 +21,9 @@ case "$1" in
     kc set-password -r rag-app --username "$2" --new-password "$password" --temporary
     kc add-roles -r rag-app --uusername "$2" --rolename "$3"
     ;;
+  add-role) kc add-roles -r rag-app --uusername "$2" --rolename "$3" ;;
+  remove-role) kc remove-roles -r rag-app --uusername "$2" --rolename "$3" ;;
+  # The ID that "manage.py access --revoke" needs.
+  id) kc get users -r rag-app -q "username=$2" -q exact=true --fields id --format csv --noquotes ;;
   *) echo "Unknown action: $1" >&2; exit 2 ;;
 esac

@@ -1,29 +1,23 @@
 # Three-minute demo
 
-Shows a reworded question, an answer built from two documents, a value read from a scanned table, a refusal, a permission that is taken away, and measured results. Everything runs on one computer with local models. The documents are invented.
+Shows an answer linked across two documents and two languages, a value read from a scanned table, a refusal, a denied access, a background run that survives a killed worker, and measured results. Everything runs on one computer with local models. The documents are invented.
 
-## Before the interview (about 5 minutes)
+## Before the interview (about 10 minutes)
 
-1. In `.env.network` (Windows) or `.env.staging` (Ubuntu), allow the demo folder. Use your own path:
-
-```
-RAG_SOURCE_FOLDER=D:/Github/rag-agentic-ai-platform/docs/demo/handbook
-RAG_SOURCES='[{"id":"handbook","name":"Staff handbook","kind":"folder","path":"/srv/source","allow":["rag-user"]}]'
-```
-
-2. Start the workspace: [network setup](operations/SELF-HOSTED-NETWORK.md) on Windows, or the [staging server](operations/STAGING-SERVER.md) on Ubuntu.
-3. Sign in as a test person with the role `rag-user`. Under **Knowledge Library**, upload the five text files and `boiler-readings.png` from [`docs/demo`](demo), and wait until all are ready.
-4. In **Connected sources**, choose **Connect: Staff handbook**, then **Choose files**, `travel.txt`, **Save and sync**.
-5. Store the measurement that the last step shows. Windows PowerShell (about 3 minutes):
+1. Start the workspace: [network setup](operations/SELF-HOSTED-NETWORK.md) on Windows, or the [staging server](operations/STAGING-SERVER.md) on Ubuntu.
+2. Create two people, `alice` and `bob`, with the role `rag-user`.
+3. Sign in as `alice`. Under **Knowledge Library**, upload the text files and `boiler-readings.png` from [`docs/demo`](demo), and wait until all are ready.
+4. Ask any question once, so the models are loaded.
+5. Store the measurement that the last step shows. It takes about 5 minutes. Windows PowerShell:
 
 ```powershell
-docker compose --env-file .env.network -f compose.self-hosted.yml exec backend python manage.py measure_reliability --answers research --users 1 2 4
+docker compose --env-file .env.network -f compose.self-hosted.yml exec backend python manage.py measure_reliability --answers research --users 1 2
 ```
 
 Ubuntu staging server:
 
 ```bash
-docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec backend python manage.py measure_reliability --answers research --users 1 2 4
+docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec backend python manage.py measure_reliability --answers research --users 1 2
 ```
 
 ## The demo
@@ -32,20 +26,31 @@ In **AI Assistant**, choose **Standard RAG** as the mode, **Ollama** as the prov
 
 | Time | Do this | What the reviewer should see |
 |---|---|---|
-| 0:00 | Ask `How much would I have to pay for the Harbour pump HP-200?` | Both prices, SGD 1,250 and SGD 1,400, with a note that the documents disagree. The question never says "price" |
-| 0:30 | Ask `How quickly does the maker of the HP-200 answer service requests?` | Two sentences from two files: Tanaka Industrial makes the pump, and Tanaka Industrial answers within 6 hours. Open **Sources**: **Found through** names the link |
-| 1:00 | Ask `What is the pressure of the boiler BX-46?`, open **Sources**, then **Show in document** | 13 bar, the table row with its column names, and the scanned page with the row outlined in red |
-| 1:20 | Ask `What is the pressure of the boiler BX-45?` | A refusal: the scanned digit could not be read reliably. This is deliberate |
-| 1:35 | Ask `What is the delivery time of the HP-200?` | "Your documents mention it, but do not state this." |
-| 1:50 | Ask `What is the travel allowance?`. Then remove the role `rag-user` from the person in Keycloak, sign in again, and ask once more | First SGD 95 per day. Afterwards nothing: the copy is hidden from search, answers and previews |
-| 2:30 | Open **Benchmarks**, then **Measured reliability** | Results by language and kind of question, time per step, one to four people at once, and which question sets were used while building |
+| 0:00 | Ask in Japanese: `HP-200のメーカーは何時間以内に修理依頼に対応しますか？` ("Within how many hours does the maker of the HP-200 answer repair requests?") | Two sentences from two English files: Tanaka Industrial makes the pump, and Tanaka Industrial answers within 6 hours. Open **Sources**: **Found through** names the link |
+| 0:35 | Ask `What is the pressure of the boiler BX-46?`, open **Sources**, then **Show in document** | 13 bar, the table row with its column names, and the scanned page with the row outlined in red |
+| 0:55 | Ask `How many people work for the maker of the HP-200?` | A refusal: "One step is documented, but the document that completes it is missing." Nothing is guessed |
+| 1:10 | Open `/evaluation` in the address bar | The dashboard opens instead, and the page is not in the menu. Hiding it is only a convenience: the server answers 403 as well, which `core.access_enforcement_test` checks for every route |
+| 1:25 | Set the framework to **LangGraph** and the mode to **Advanced Agent · Experimental**. Below, choose the execution mode **Research**, start `How long is the warranty on products from the maker of the HP-200?`, and stop the worker at once (below). Start it again | The run stays **running**, then **Continued after an interruption** appears and it completes. Finished steps are not repeated |
+| 2:15 | End the person's access (below), then ask anything | "Your account does not have the role …" or a request to sign in again. An administrator cannot open the documents either |
+| 2:35 | Sign in as `bob`, open **Benchmarks**, then **Measured reliability** | Results by language and kind of question, wrong answers, time per step, several people at once, and which question sets were used while building |
 
-If changing the role takes too long in the room, set `"allow":[]` beforehand on a second computer, or show the test instead: `python manage.py test connectors.connectors_test.AccessTests --noinput`.
+Stop the worker, then start it again. If the run finished first, start another one.
+
+```bash
+docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml kill -s SIGKILL celery-worker
+```
+
+```bash
+docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml up -d celery-worker
+```
+
+On Windows, use `--env-file .env.network -f compose.self-hosted.yml` instead. End access with `network.ps1 -Mode RemoveRole -User alice`, or the two commands for Ubuntu in [Roles and access](operations/ACCESS-ROLES.md#end-someones-access).
 
 ## Say these limits before being asked
 
 - The questions are synthetic and written by the same AI agent as the code. No person has reviewed the answers.
-- The first sealed test gave 60%. The faults it showed were fixed, and a second sealed set was measured once. Both numbers are in [Measured reliability](MEASURED-RELIABILITY.md).
+- On 120 sealed questions, Research answered 75% correctly and the goal was 80%. It gave no wrong answer but refused 24 questions it could have answered. Reworded questions are weakest. Details: [Measured reliability](MEASURED-RELIABILITY.md).
+- One local model judges the evidence for everyone, so four people at once can wait up to 20 seconds.
 - Research answers facts by quoting. It does not summarise well with a small local model.
 - Charts and photos are not interpreted, only text and ruled tables.
 

@@ -65,7 +65,7 @@ powershell -ExecutionPolicy Bypass -File scripts/self-hosted/network.ps1 -Mode A
 
 Give the person the temporary password. They choose their own at first sign-in. Accounts can be disabled or reset at `https://<address>/auth/admin/`, user `admin`, with the password in `secrets/network/keycloak_admin_password.txt`.
 
-**Roles are labels for now.** `-Role` records a role, but the application does not enforce role permissions yet: every signed-in person can use every feature. Documents and conversations are still private to each account.
+**Roles are enforced.** `rag-user` covers everything with a person's own content; AI search, evaluation and diagnostics need `rag-ai-engineer`. Change them with `-Mode AddRole` and `-Mode RemoveRole`. Documents and conversations are private to each account, also from administrators. See [Roles and access](ACCESS-ROLES.md).
 
 ## Everyday commands
 

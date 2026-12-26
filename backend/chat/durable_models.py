@@ -1,12 +1,14 @@
 """Private durable agent runs; never exported as tracing metadata."""
 from uuid import uuid4
 from django.db import models
+from core.operational_log import trace_id
 
 
 class AgentRun(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     owner_sub = models.CharField(max_length=120, db_index=True)
     request_id = models.UUIDField()
+    trace = models.CharField(max_length=32, default=trace_id, blank=True, editable=False)  # Correlation ID of the request that started it.
     objective = models.CharField(max_length=1500)
     mode = models.CharField(max_length=16, default="single", choices=[("single", "Single"), ("multi", "Multi"), ("research", "Research")])
     status = models.CharField(max_length=24, default='queued', db_index=True)
@@ -15,6 +17,8 @@ class AgentRun(models.Model):
     checkpoint = models.JSONField(default=dict)
     next_node = models.CharField(max_length=32, default='initialize')
     in_flight = models.BooleanField(default=False)
+    lease = models.UUIDField(null=True)          # The worker allowed to write. A new claim replaces it, so a lost worker that comes back cannot.
+    retry_at = models.DateTimeField(null=True)   # A queued run waits until then after a service was away.
     answer = models.TextField(blank=True)
     sources = models.JSONField(default=list)
     error_code = models.CharField(max_length=40, blank=True)

@@ -17,6 +17,7 @@ def owner(request):
 
 def serialize(run, detail=False):
     result={'id':str(run.pk),'objective':run.objective,'mode':run.mode,'approval_policy':run.approval_policy,'status':run.status,'cancel_requested':run.cancel_requested,'created_at':run.created_at.isoformat(),'error_code':run.error_code,
+            'retry_at':run.retry_at.isoformat() if run.retry_at and run.status=='queued' else None,
             'resumable':run.mode=='research' and run.status in ('cancelled','interrupted')}
     if detail:
         result.update(answer=run.answer,sources=run.sources,events=list(run.events.values_list('payload',flat=True)[:100]))

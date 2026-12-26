@@ -1,0 +1,13 @@
+{
+ "embedding_model": "granite-embedding:278m",
+ "chat_model": "llama3.2",
+ "weights": [
+  0.844,
+  16.51,
+  1.761,
+  -0.384
+ ],
+ "threshold": 0.6,
+ "enough": 0.85,
+ "measured": "regression, development, development2, development3, development4, holdout"
+}

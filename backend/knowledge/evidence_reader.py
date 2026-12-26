@@ -3,7 +3,11 @@
 Everything here stays inside the caller's owner and document scope. The result names a
 reason for every part of the question it could not settle; it never holds other text.
 """
+import json
 import math
+import os
+from functools import lru_cache
+from pathlib import Path
 
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
@@ -15,6 +19,40 @@ from .models import KnowledgeChunk
 MAX_EXACT = 40       # Passages looked up by an exact product code or name.
 MAX_COMPARED = 48    # Phrase pairs compared by meaning for one part of a question.
 SOLVED = ("direct", "linked", "contradiction")
+ASKED = 4            # Chains a model is asked about for one part of a question.
+STARTS = 8
+PROMPT = "Facts:\n{facts}\n\nQuestion: {question}\n\nDo these facts state the answer to exactly this question, about the same thing? Reply yes or no."
+
+
+@lru_cache
+def calibration():
+    return json.loads(Path(__file__).with_name("judge_calibration.json").read_text("utf-8"))
+
+
+def chat_model():
+    return os.getenv("OLLAMA_CHAT_MODEL", "llama3.2")
+
+
+def calibrated():
+    """The weights are only valid for the two models they were measured with."""
+    same = lambda a, b: a.removesuffix(":latest") == b.removesuffix(":latest")
+    return (os.getenv("RAG_EVIDENCE_JUDGE", "1") == "1" and same(ml_search.config()[1], calibration()["embedding_model"])
+            and same(chat_model(), calibration()["chat_model"]) and not os.getenv("RAG_MODEL_ROUTES", "").strip())
+
+
+def score(probability, similarity, best):
+    """How likely a chain answers the question, from what the model said and how close the meaning is."""
+    p = min(max(probability, .001), .999)
+    w = calibration()["weights"]
+    return 1 / (1 + math.exp(-(w[0] * math.log(p / (1 - p)) + w[1] * (similarity - .8) + w[2] * (similarity - best) + w[3])))
+
+
+def prompt(question, chain):
+    return PROMPT.format(facts="\n".join("- " + f for f in facts(chain)), question=question)
+
+
+def facts(chain):
+    return list(dict.fromkeys(part for s in chain for part in s.parts))
 
 
 def _row(chunk, score):
@@ -23,8 +61,9 @@ def _row(chunk, score):
 
 
 class Reader:
-    def __init__(self, owner, ids):
-        self.owner, self.ids = owner, list(ids)
+    def __init__(self, owner, ids, ask=None):
+        """ask(prompt) -> how likely a local model says "yes", or None. Without it only the rules answer."""
+        self.owner, self.ids, self.ask = owner, list(ids), ask
         self.base = apply_document_scope(KnowledgeChunk.objects.all(), owner, self.ids, *ml_search.config()).select_related("document")
         self.rows = {}
 
@@ -58,14 +97,50 @@ class Reader:
         unit = {text: [x / (math.hypot(*v) or 1) for x in v] for text, v in zip(phrases, vectors)}
         return [sum(a * b for a, b in zip(unit[x], unit[y])) for x, y in pairs]
 
+    def candidates(self, target):
+        """Chains of statements that could answer this, closest in meaning first: [(similarity, chain)]."""
+        need = answer_planner.understand(target)
+        self.exact(need)
+        read = lambda rows: answer_planner.statements(rows, loose=True)
+        pool = read(self.rows.values())
+        words = lambda chain: "\n".join(facts(chain))
+        near = dict(zip(map(id, pool), self.similar([(target, words([s])) for s in pool[:MAX_COMPARED]])))
+        starts = sorted((s for s in pool if id(s) in near), key=lambda s: (-answer_planner.is_about(need, s), -near[id(s)]))[:STARTS]
+        found = answer_planner.chains(need, pool, starts, lambda text: read(self.related(text)))
+        return need, sorted(zip(self.similar([(target, words(c)) for c in found]), found), key=lambda pair: -pair[0])
+
     def related(self, text):
         return self.add(ml_search.search(text[:1000], self.owner, document_ids=self.ids)["evidence"])
 
     def settle(self, target):
         need = answer_planner.understand(target)
         self.exact(need)
-        return dict(answer_planner.resolve(need, answer_planner.statements(self.rows.values()), self.similar, self.related),
-                    open=answer_planner.is_open(target))
+        found = answer_planner.resolve(need, answer_planner.statements(self.rows.values()), self.similar, self.related)
+        is_open = answer_planner.is_open(target)
+        if self.ask and not found.get("sure") and not is_open and found["status"] != "uncertain":
+            found = self.judge(target, found)
+        return dict(found, open=is_open)
+
+    def judge(self, target, found):
+        """Let the model say which chain of source statements answers the question. It writes nothing itself."""
+        need, options = self.candidates(target)
+        best, threshold, judged = options[0][0] if options else 0.0, calibration()["threshold"], []
+        for similarity, chain in options[:ASKED]:
+            if score(.97, similarity, best) < threshold:
+                break  # Too far from the question for any reply to change the outcome.
+            said = self.ask(prompt(target, chain))
+            if said is None:
+                return found  # No judge right now: keep what the rules found.
+            judged.append((score(said, similarity, best), chain))
+            if judged[-1][0] >= calibration()["enough"]:
+                break
+        value, chain = max(judged, key=lambda j: j[0], default=(0.0, None))
+        # A longer chain that is hardly better only adds what was not asked.
+        value, chain = next(((v, c) for v, c in sorted(judged, key=lambda j: len(j[1])) if v >= max(threshold, value - .1)), (value, chain))
+        if value >= threshold:
+            return dict(answer_planner.newest(need, chain, [c for _, c in options]), judged=True)
+        status = found["status"] if found["status"] not in SOLVED else "broken_link" if found["status"] == "linked" else "attribute_missing"
+        return dict(use=[], older=[], status=status, judged=True, choices=found.get("choices", []))
 
     def settle_each(self, question):
         """One answer per thing when a question asks the same about several."""
@@ -76,10 +151,13 @@ class Reader:
         return [dict(self.settle(p), target=p) for p in parts]
 
 
-def read(question, targets, owner, ids, rows):
+def read(question, targets, owner, ids, rows, ask=None):
     """Settle every part of a question. Returns the outcome per part and the passages used."""
-    reader = Reader(owner, ids)
+    reader = Reader(owner, ids, ask)
     reader.add(rows)
+    names = answer_planner.subjects(question, answer_planner.statements(reader.rows.values()))
+    if len(names) > 1 and answer_planner.listed(question, names):
+        targets = [query_planner.only(question, name, names) for name in names]  # The same asked about several things.
     outcomes = [dict(reader.settle(t), target=t) for t in targets]
     if len(targets) > 1 and any(o["status"] not in SOLVED for o in outcomes):
         # Splitting can break a question that is really one chain.
@@ -92,18 +170,18 @@ def read(question, targets, owner, ids, rows):
     return outcomes, reader.rows
 
 
-def answer(question, owner, ids):
+def answer(question, owner, ids, ask=None):
     """Search and read without a language model. Used to inspect the planner on its own."""
     targets = query_planner.plan(question)["queries"]
     rows = [r for t in targets for r in ml_search.search(t, owner, document_ids=ids)["evidence"]]
-    outcomes, _ = read(question, targets[1:] or targets, owner, ids, rows)
+    outcomes, _ = read(question, targets[1:] or targets, owner, ids, rows, ask)
     numbers, lines = {}, []
     for outcome in outcomes:
         for s in [*outcome.get("through", ()), *outcome["use"], *outcome["older"]]:
             n = numbers.setdefault(s.row["chunk_id"], len(numbers) + 1)
-            line = f"{s.text} [{n}]"
-            if line not in lines:
-                lines.append(line)
+            for part in s.parts:
+                if (line := f"{part} [{n}]") not in lines:
+                    lines.append(line)
     disputed = {s.row["chunk_id"] for o in outcomes if o["status"] == "contradiction" for s in o["use"]}
     return dict(answer="\n".join(lines), reasons=[o["status"] for o in outcomes],
                 sources=[dict(document_id=s.row["document_id"], citation_id=numbers[s.row["chunk_id"]], conflict=s.row["chunk_id"] in disputed)

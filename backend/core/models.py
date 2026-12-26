@@ -12,3 +12,12 @@ class QuotaCounter(models.Model):
     class Meta:
         db_table = 'core_quota_counter'
         constraints = [models.UniqueConstraint(fields=['owner_key', 'scope'], name='quota_owner_scope_unique')]
+
+
+class AccessGrant(models.Model):
+    """The roles a person proved with their latest sign-in, for work that runs without them. No name or email."""
+    subject = models.CharField(max_length=120, primary_key=True)
+    roles = models.JSONField(default=list)
+    token_issued_at = models.BigIntegerField(default=0)
+    confirmed_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True)

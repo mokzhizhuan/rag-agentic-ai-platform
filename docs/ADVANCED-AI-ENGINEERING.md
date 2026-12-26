@@ -25,6 +25,7 @@ API: `POST /api/knowledge/ai-search/` with `question`, `ids` (1–20) and `mode`
 | `RAG_CROSS_ENCODER_DIR` | empty | Folder with `model.onnx` and `tokenizer.json`; needs `requirements-ml.txt` |
 | `RAG_RESEARCH_MODE` | `1` | `0` removes the research answer mode everywhere |
 | `RAG_RESEARCH_READER` | `1` | Answer from a matching source statement before asking a model. `0` always asks the model |
+| `RAG_EVIDENCE_JUDGE` | `1` | Let the calibrated local model judge which linked statements answer. `0` leaves only the rules |
 | `RAG_RESEARCH_EXPANSION`, `_EVIDENCE`, `_CHARACTERS`, `_SECONDS` | `3`, `8`, `12000`, `90` | Extra searches, passages, text and time per research answer |
 | `RAG_ENTAILMENT_MODEL` | empty | Local model that may confirm paraphrases. It stays off until `calibrate_entailment` passes for that exact model |
 | `RAG_SHARED_ROUTE_HEALTH` | off, on in the network stack | Shares provider cooldowns between processes through Redis |
@@ -33,6 +34,7 @@ API: `POST /api/knowledge/ai-search/` with `question`, `ids` (1–20) and `mode`
 | `RAG_OCR_LANGUAGES`, `RAG_OCR_PAGES`, `RAG_LAYOUT_SECONDS` | `eng,chi_sim,jpn,kor`, `20`, `120` | Languages and limits for text recognition |
 | `RAG_SOURCES` | empty | Folders and repositories people may copy files from. See [Connected sources](CONNECTORS.md) |
 | `RAG_SOURCE_SYNC_MINUTES`, `RAG_SOURCE_MAX_AGE_HOURS` | `60`, `72` | Time between syncs (`0` stops regular syncs), and how long access counts without being confirmed |
+| `RAG_ACCESS_MODE`, `RAG_ACCESS_MAX_AGE_HOURS` | `enforce`, `72` | See [Roles and access](operations/ACCESS-ROLES.md) |
 | `RAG_MCP_TOOLS`, `RAG_MCP_APPROVERS` | empty | See [Governed tools](GOVERNED-TOOLS.md#local-tools-over-mcp) |
 
 ## Operator commands
@@ -47,6 +49,8 @@ Run inside the backend container, for example `docker compose exec backend pytho
 | `ai_governance verify --owner X [--anchor CODE]` | Check the audit chain. Keep the printed code outside the server; passing it later also reveals removed newest events |
 | `measure_reliability` | Compare every search method, and answers on request. See [Measured reliability](MEASURED-RELIABILITY.md) |
 | `calibrate_entailment` | Decide from labelled pairs whether a model may confirm paraphrases |
+| `calibrate_judge` | Measure and refit the evidence judge for the current models |
+| `access` | Check roles before relying on them, or end one person's access. See [Roles and access](operations/ACCESS-ROLES.md) |
 | `check_restore` | Read-only check of owners, files, audit history and unfinished work after a restore |
 | `ai_governance purge --run-days 90 --audit-days 365` | Apply retention |
 
@@ -55,12 +59,30 @@ Run inside the backend container, for example `docker compose exec backend pytho
 ## How a research answer is made
 
 1. The question is split into parts, and each part becomes a need: the thing, the property, and the kind of value (money, time, person, place and so on).
-2. The reader looks for a sentence or table cell where all three fit. Codes and names must match exactly. Words the source does not repeat must mean the same; that is measured on those words alone.
-3. If no statement fits, it follows a link: "made by Tanaka Industrial", then a statement *about* Tanaka Industrial. At most three statements, each shown as a source.
-4. Dated rules: the version in force answers, and older ones are marked as replaced. Different values without dates are shown side by side.
-5. Everything shown is copied from a source and checked for access once more. Otherwise the answer is a refusal with its reason.
+2. **Rules** look for a sentence or table cell where all three fit, or follow a link: "made by Tanaka Industrial", then a statement *about* Tanaka Industrial. Links can start or end in a table row, continue a sentence ("Its battery comes from …") or go through a second name. At most three statements.
+3. The rules answer alone only when every word of the question is accounted for.
+4. Otherwise the code builds every possible chain and **a small local model judges up to four of them**: "do these facts state the answer to exactly this question?" It replies yes or no, and never writes. Its probability and the closeness in meaning give one score; below 0.6 there is no answer.
+5. What the model cannot override: a product code or name that differs, another thing of the same kind, another stated property, a doubtful scanned digit, a source the person may not read.
+6. Dated rules: the version in force answers, and older ones are marked as replaced. Different values without dates are shown side by side.
+7. Everything shown is copied from a source and checked for access once more. Otherwise the answer is a refusal with its reason, and the possible matches when more than one fits.
 
-A language model is asked only for explanations ("how do I…", "summarise…"). Its text must still match the sources.
+Explanations ("how do I…", "summarise…") are the only text a model writes. It must still match the sources.
+
+**The score belongs to two models**, `granite-embedding:278m` and `llama3.2`. With other models, or with `RAG_MODEL_ROUTES`, only the rules answer. `python manage.py calibrate_judge --save new.json` measures another pair in about 10 minutes, on questions that are not sealed. It needs Ollama 0.12.11 or newer.
+
+## Background research
+
+- The run saves its state after each search and each judgement. After a crash another worker continues; judgements are kept, and text that a model may already have written is not asked for again.
+- Every claim has a new lease, so a worker that was thought lost cannot write over its successor.
+- When search or the model is away, the run waits 30 seconds, 2 minutes, then 10 minutes. After that it finishes with what the rules find.
+- Parts of a question are searched at the same time, three at most, within one time limit, and merged in a fixed order.
+- Access is checked when a worker takes the run and before its result is kept.
+
+## Following one request
+
+Each request gets an ID, returned as `X-Request-ID`. Background work keeps it, and so do the log lines, the model ledger and the run history of everything it causes. The log holds no questions, names or text, and a failing log or history never stops an answer.
+
+**AI search → Load metrics** shows typical and slowest times per step, the wait for the model, why there was no answer, and after which step a run stopped.
 
 ## Tables, scans and pictures
 

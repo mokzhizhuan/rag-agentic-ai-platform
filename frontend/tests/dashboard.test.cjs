@@ -60,7 +60,7 @@ test('one failed source leaves the others, and only permitted sources are read',
   const all = await readDashboard(api, new AbortController().signal);
   assert.deepEqual([all.runs, all.jobs, all.workflows.count, all.model], [null, null, 1, 'llama3.2']);
   paths.length = 0;
-  await readDashboard(api, new AbortController().signal, { mode: 'isolated-test', live_enforcement: false, roles: [], permissions: ['workflow'] });
+  await readDashboard(api, new AbortController().signal, { mode: 'enforced', live_enforcement: true, roles: [], permissions: ['workflow'] });
   assert.deepEqual(paths, ['/api/workflows/runs/', '/api/ai/provider/']);
 });
 test('leaving the page stops the remaining reads', async () => {

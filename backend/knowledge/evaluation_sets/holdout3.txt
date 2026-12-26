@@ -1,0 +1,276 @@
+# Sealed before any answering code was changed for linked evidence. Same line format as development.txt.
+# Documents and questions of each language are in the order random.Random(20261226).shuffle gives.
+[en]
+doc | boat | The boat in Paper Lighthouse is prop PR-13.
+doc | tuner | Ingrid Solberg comes every 5 weeks.
+doc | lighting_2 | You can reach Halvorsen Sound at extension 4425.
+doc | crew_b | The stage crew has 26 members.
+doc | manager_office_2 | The office of Priya Nandakumar is on floor 5.
+doc | refund | Tickets can be returned up to 48 hours before the show.
+doc | play | The play Winter Orchard was written by Edith Calloway.
+private | The alarm code of the box office is 39057.
+doc | tailor | Pemberton Tailors needs 9 days for an alteration.
+doc | tailor_town | Pemberton Tailors is based in Wexcombe.
+doc | piano | The grand piano is tuned by Ingrid Solberg.
+doc | costumes | All costumes for Winter Orchard are sewn by Pemberton Tailors.
+table | props | Prop,Shelf,Owner,Weight (kg) / PR-11,C4,Fairholm Museum,14 / PR-12,D2,Ashdown Archive,31 / PR-13,A7,Fairholm Museum,8
+doc | manager | The stage manager is Owen Hartley.
+doc | fee_old | Valid from 1 September 2023: the booking fee is GBP 2.
+doc | play_2 | The play Paper Lighthouse was written by Samuel Reeve.
+doc | bar | The foyer bar is run by Lindqvist Events.
+doc | crew_a | The stage crew has 22 members.
+doc | curtain | The evening show begins at 19:45.
+doc | hall | The Marlow Hall seats 640 people. It was renovated by Tilbury Builders in 2019.
+doc | interval | There is a break of 25 minutes after the second act.
+doc | spotlight_2 | The spotlight SP-78 uses 500 watts.
+doc | lighting | You can reach Corvane Lighting at extension 4418.
+doc | age_old | House rules of 5 May 2021: children must be at least 4 years old.
+doc | hall_2 | The Kestrel Hall seats 310 people.
+doc | archive | The Ashdown Archive opens on Thursdays.
+doc | museum | The Fairholm Museum opens on Saturdays.
+doc | spotlight | The spotlight SP-77 uses 350 watts. Its lamp is supplied by Corvane Lighting.
+doc | builder_2 | Norcott Builders gives a guarantee of 6 years on its work.
+doc | writer | Edith Calloway was born in Dunmore.
+doc | builder | Tilbury Builders gives a guarantee of 12 years on its work.
+doc | fee_new | Valid from 1 September 2026: the booking fee is GBP 3.
+doc | manager_office | The office of Owen Hartley is on floor 3.
+doc | age_new | House rules of 5 May 2025: children must be at least 6 years old.
+doc | writer_2 | Samuel Reeve was born in Astley.
+doc | tailor_2 | Ridley Tailors needs 4 days for an alteration.
+q | unanswerable | What colour is the spotlight SP-77? | |
+q | paraphrase | How late can I still give my tickets back? | refund | 48
+q | table | Who owns PR-13? | props | Fairholm Museum
+q | linked | How many years of guarantee does the company give that renovated the Marlow Hall? | hall builder | 12
+q | linked | On which day does the owner of the prop PR-12 open? | props archive | Thursday
+q | two_documents | How many watts do the spotlights SP-77 and SP-78 use? | spotlight spotlight_2 | 350 500
+q | conflict | How many people are in the stage crew? | crew_a crew_b | 22 26
+q | linked | On which floor is the office of the stage manager? | manager manager_office | 3
+q | linked | In which town is the company based that sews the costumes for the play by Edith Calloway? | play costumes tailor_town | Wexcombe
+q | broken_link | How many employees does the company have that runs the foyer bar? | |
+q | temporal | What is the booking fee? | fee_old fee_new | 3 | 2
+q | table | On which shelf is PR-12? | props | D2
+q | paraphrase | When does the performance start in the evening? | curtain | 19:45
+q | linked | How often does the person who tunes the grand piano come? | piano tuner | 5
+q | linked | How heavy is the prop that serves as the boat in Paper Lighthouse? | boat props | 8
+q | linked | Where was the author of Winter Orchard born? | play writer | Dunmore
+q | temporal | How old must a child be to get in? | age_old age_new | 6 | 4
+q | linked | Where was the person born who wrote Paper Lighthouse? | play_2 writer_2 | Astley
+q | lookup | How many watts does the spotlight SP-78 use? | spotlight_2 | 500
+q | cross_language | How many minutes is the waiting time at the ophthalmology clinic? | ja:clinics | 35
+q | linked | Which extension do I call for the supplier of the lamp in the SP-77? | spotlight lighting | 4418
+q | paraphrase | How long is the pause after the second act? | interval | 25
+q | access | What is the alarm code of the box office? | |
+q | cross_language | How much is the deposit for a locker? | ko:locker | 5000
+q | unanswerable | How many people does the Osprey Hall seat? | |
+q | table | What does PR-11 weigh? | props | 14
+q | broken_link | What guarantee does the company give that renovated the Kestrel Hall? | |
+q | broken_link | Where was the director of Winter Orchard born? | |
+q | lookup | How many people does the Kestrel Hall seat? | hall_2 | 310
+q | linked | How long does the tailor of the Winter Orchard costumes take for an alteration? | costumes tailor | 9
+[zh]
+doc | courier | 外地订单由飞燕速递配送。
+doc | repairer_2 | 孟晓东的值班电话是分机2093。
+doc | translator | 沈嘉禾毕业于海澜大学。
+doc | courier_time_2 | 长风速递的送达时间为5天。
+table | series | 丛书编号,丛书名称,册数,定价（元）,责任编辑 / CS-21,山海童话,12,268,汪若琳 / CS-22,草原小传,8,176,邓志勇 / CS-23,星河科普,15,330,汪若琳
+doc | seniority | 邓志勇的工龄是17年。
+doc | meeting | 选题会每周二召开。
+doc | sample_new | 2024年9月10日修订的规定：样书最多借出14天。
+doc | paper_city_2 | 白桦纸业的总部在望海市。
+doc | translator_2 | 陆明远毕业于云川大学。
+doc | editor_2 | 古籍编辑室的主任是谭文博。
+doc | cutter | 切纸机QZ-15重420公斤，每分钟裁切60次。
+doc | courier_time | 飞燕速递的送达时间为3天。
+doc | sample_old | 2021年9月10日修订的规定：样书最多借出7天。
+doc | factory_2 | 宏图印刷厂每天可以印5500册。
+doc | service | 读者服务部下午5点半下班。
+doc | paper_city | 青石纸业的总部在临江市。
+doc | storage | 成品存放在三号仓库。
+doc | gift | 今年的赠书是丛书CS-23。
+doc | paper_2 | 纸张PA-31由白桦纸业供应。
+doc | repairer | 罗建平的值班电话是分机2076。
+doc | fee_old | 2022年5月1日起，稿费为每千字120元。
+doc | staff_a | 本社有员工96人。
+doc | trial | 新员工的试用期是4个月。
+doc | storage_temp_2 | 五号仓库的温度保持在12度。
+doc | university | 海澜大学位于碧湾市。
+doc | design | 封面设计外包给流光工作室。
+doc | fee_new | 2025年5月1日起，稿费为每千字180元。
+doc | cutter_2 | 切纸机QZ-16重385公斤。
+private | 财务室保险柜的密码是52846。
+doc | book | 《北岸来信》的译者是沈嘉禾。
+doc | paper | 纸张PA-30由青石纸业供应。
+doc | book_2 | 《石桥夜话》的译者是陆明远。
+doc | editor_office_2 | 谭文博的办公室在512室。
+doc | editor_office | 方佩兰的办公室在407室。
+doc | factory | 恒丰印刷厂每天可以印8000册。
+doc | seniority_2 | 汪若琳的工龄是6年。
+doc | printer | 《北岸来信》由恒丰印刷厂承印。
+doc | editor | 儿童读物编辑室的主任是方佩兰。
+doc | storage_temp | 三号仓库的温度保持在18度。
+doc | repair | 切纸机QZ-15的维修由罗建平负责。
+doc | staff_b | 本社有员工104人。
+q | linked | 存放成品的仓库温度是多少度？ | storage storage_temp | 18
+q | broken_link | 古籍编辑室主任的工龄是多少年？ | |
+q | cross_language | TM-26的最高速度是多少？ | ko:speed_2 | 22
+q | two_documents | QZ-15和QZ-16分别有多重？ | cutter cutter_2 | 420 385
+q | linked | 负责维修QZ-15的人，分机号是多少？ | repair repairer | 2076
+q | temporal | 样书最多能借几天？ | sample_old sample_new | 14 | 7
+q | paraphrase | 去读者服务部最晚几点前要到？ | service | 5
+q | lookup | 切纸机QZ-16有多重？ | cutter_2 | 385
+q | unanswerable | 切纸机QZ-16是哪一年买的？ | |
+q | unanswerable | 《秋水长亭》的译者是谁？ | |
+q | linked | 承印《北岸来信》的印刷厂一天能印多少册？ | printer factory | 8000
+q | linked | CS-22的责任编辑有多少年工龄？ | series seniority | 17
+q | broken_link | 承印《石桥夜话》的印刷厂每天能印多少册？ | |
+q | table | CS-23叫什么名字？ | series | 星河科普
+q | paraphrase | QZ-15一分钟能切多少次？ | cutter | 60
+q | cross_language | 聚光灯SP-78的功率是多少瓦？ | en:spotlight_2 | 500
+q | linked | 供应PA-30的公司总部在哪个城市？ | paper paper_city | 临江市
+q | table | 《山海童话》的定价是多少？ | series | 268
+q | lookup | 新员工的试用期有多长？ | trial | 4
+q | broken_link | 做封面设计的工作室有几名设计师？ | |
+q | table | CS-21一共有几册？ | series | 12
+q | conflict | 本社有多少名员工？ | staff_a staff_b | 96 104
+q | linked | 《北岸来信》的译者读的大学在哪个城市？ | book translator university | 碧湾市
+q | linked | 儿童读物编辑室的主任在哪个房间办公？ | editor editor_office | 407
+q | linked | 给外地订单送货的快递公司几天能送到？ | courier courier_time | 3
+q | paraphrase | 选题会星期几开？ | meeting | 周二
+q | temporal | 现在写一千字能拿多少稿费？ | fee_old fee_new | 180 | 120
+q | linked | 《北岸来信》的译者是哪所大学毕业的？ | book translator | 海澜大学
+q | access | 财务室保险柜的密码是多少？ | |
+q | linked | 今年赠书的定价是多少？ | gift series | 330
+[ja]
+doc | beds_a | 当院のベッド数は280床です。
+doc | parking_new | 2026年4月1日から、駐車料金は1時間250円です。
+doc | maker_2 | 東雲メディカルの保証期間は3年です。
+doc | visit_length | 面会は1回30分までです。
+doc | station_2 | 桜台駅から病院までは3.2キロです。
+doc | pharmacy | 薬局は1階の東側にあります。
+doc | nurse | 西川由美の内線番号は3162です。
+doc | vaccine | 予防接種の担当は耳鼻科です。
+doc | maker | 光陽メディカルの保証期間は5年です。
+doc | nurse_2 | 堀内健の内線番号は3185です。
+doc | meals_staff | 梅田給食の従業員は58人です。
+doc | scanner | 検査装置CT-9は光陽メディカル製です。1回の検査に15分かかります。
+doc | parking_old | 2022年4月1日から、駐車料金は1時間150円です。
+doc | library | 患者図書室は「ひまわり会」が管理しています。
+doc | records | 診療記録は10年間保存します。
+private | 薬品庫の暗証番号は61739です。
+doc | ward | 第3病棟の看護師長は西川由美です。
+doc | room_new | 2025年11月1日改定の規定では、個室の差額は1日8000円です。
+doc | station | 若葉駅から病院までは1.8キロです。
+doc | lecturer_2 | 藤田恵の専門は皮膚科です。
+doc | shuttle | 病院への送迎バスは若葉駅から出ます。
+doc | meals | 入院患者の食事は梅田給食が作っています。
+doc | beds_b | 当院のベッド数は312床です。
+doc | room_old | 2020年11月1日改定の規定では、個室の差額は1日6000円です。
+doc | doctor | 村上葵の診察日は木曜日です。
+table | clinics | 診療科,担当医,診察室,待ち時間（分） / 眼科,石田航,K-12,35 / 耳鼻科,村上葵,K-14,20 / 整形外科,小野寺亮,K-17,50
+doc | ward_2 | 第5病棟の看護師長は堀内健です。
+doc | meals_staff_2 | 竹中給食の従業員は34人です。
+doc | volunteer | ひまわり会の代表は大森千尋です。
+doc | visiting | 面会は午後2時から始まります。
+doc | scanner_2 | 検査装置CT-8は1回の検査に25分かかります。
+doc | volunteer_home | 大森千尋は緑川町に住んでいます。
+doc | lecture | 健康講座の講師は野口真一です。
+doc | lecturer | 野口真一の専門は循環器です。
+doc | doctor_2 | 石田航の診察日は火曜日です。
+doc | cleaning | 院内の清掃は青葉サービスに委託しています。
+q | linked | 予防接種を担当する科の診察室はどこですか？ | vaccine clinics | K-14
+q | unanswerable | CT-9の重さはどのくらいですか？ | |
+q | paraphrase | お見舞いは何時からできますか？ | visiting | 2
+q | lookup | CT-8の検査は1回何分かかりますか？ | scanner_2 | 25
+q | linked | 第5病棟の看護師長に電話するには何番にかければいいですか？ | ward_2 nurse_2 | 3185
+q | two_documents | CT-8とCT-9の検査はそれぞれ何分かかりますか？ | scanner scanner_2 | 25 15
+q | linked | 健康講座の講師の専門は何ですか？ | lecture lecturer | 循環器
+q | table | 耳鼻科の診察室はどこですか？ | clinics | K-14
+q | broken_link | 整形外科の担当医の診察日は何曜日ですか？ | |
+q | linked | 第3病棟の看護師長の内線番号は何番ですか？ | ward nurse | 3162
+q | linked | 耳鼻科の担当医は何曜日に診察しますか？ | clinics doctor | 木曜日
+q | paraphrase | 薬はどこで受け取れますか？ | pharmacy | 1階
+q | cross_language | QZ-16の重さはどのくらいですか？ | zh:cutter_2 | 385
+q | unanswerable | 第7病棟の看護師長は誰ですか？ | |
+q | linked | CT-9のメーカーの保証は何年ですか？ | scanner maker | 5
+q | lookup | 診療記録は何年間保存しますか？ | records | 10
+q | linked | 患者図書室を管理する団体の代表はどの町に住んでいますか？ | library volunteer volunteer_home | 緑川町
+q | linked | 送迎バスが出る駅から病院まで何キロですか？ | shuttle station | 1.8
+q | table | 整形外科の担当医は誰ですか？ | clinics | 小野寺亮
+q | temporal | 個室に入ると1日いくら余分にかかりますか？ | room_old room_new | 8000 | 6000
+q | temporal | 車を1時間止めるといくらですか？ | parking_old parking_new | 250 | 150
+q | broken_link | 院内の清掃をしている会社の社長は誰ですか？ | |
+q | conflict | ベッドはいくつありますか？ | beds_a beds_b | 280 312
+q | broken_link | CT-8のメーカーの保証は何年ですか？ | |
+q | table | 眼科の待ち時間は何分ですか？ | clinics | 35
+q | cross_language | 小道具PR-12の重さは何キロですか？ | en:props | 31
+q | access | 薬品庫の暗証番号は何番ですか？ | |
+q | linked | 患者図書室を管理している団体の代表は誰ですか？ | library volunteer | 大森千尋
+q | linked | 入院患者の食事を作っている会社には従業員が何人いますか？ | meals meals_staff | 58
+q | paraphrase | 一度の面会で会える時間はどのくらいですか？ | visit_length | 30
+[ko]
+doc | pool | 별빛수영장의 수심은 2.4미터입니다.
+doc | station_2 | 노을역에서 체육관까지 걸어서 16분 걸립니다.
+doc | yoga | 요가 수업은 50분 동안 진행됩니다.
+doc | discount | 이번 달 할인 수업은 복싱입니다.
+doc | station | 해오름역에서 체육관까지 걸어서 7분 걸립니다.
+doc | locker | 사물함을 빌리려면 보증금 5000원이 필요합니다.
+doc | speed_2 | 러닝머신 TM-26의 최고 속도는 시속 22km입니다.
+doc | clinic_day | 푸른솔의원은 일요일에 쉽니다.
+doc | coach_years | 배소연의 경력은 9년입니다.
+doc | clinic_day_2 | 한빛의원은 월요일에 쉽니다.
+doc | clinic | 부상 선수는 푸른솔의원에서 치료합니다.
+doc | teacher_2 | 고은별의 사무실은 B211호입니다.
+doc | maker_2 | 다온피트니스의 무상 수리 기간은 4년입니다.
+doc | fee_new | 2026년 3월 1일부터 하루 이용료는 9000원입니다.
+doc | speed | 러닝머신 TM-25의 최고 속도는 시속 18km입니다.
+doc | shop | 1층 매점은 두레식품이 운영합니다.
+doc | treadmill | 러닝머신 TM-25는 가온피트니스가 만들었습니다.
+table | classes | 수업,담당,정원,월 수강료(원) / 필라테스,고은별,12,88000 / 스피닝,문태오,20,65000 / 복싱,나은찬,16,72000
+doc | fee_old | 2023년 3월 1일부터 하루 이용료는 7000원입니다.
+doc | contest | 대회는 별빛수영장에서 열립니다.
+doc | court_b | 배드민턴 코트는 모두 11면입니다.
+doc | maker | 가온피트니스의 무상 수리 기간은 2년입니다.
+doc | court_a | 배드민턴 코트는 모두 8면입니다.
+doc | coach | 초급 수영반의 강사는 배소연입니다.
+doc | guest_new | 2025년 7월 5일 개정된 규정에 따르면 회원은 손님을 3명까지 데려올 수 있습니다.
+doc | opening | 체육관은 오전 6시에 문을 엽니다.
+doc | guest_old | 2022년 7월 5일 개정된 규정에 따르면 회원은 손님을 1명까지 데려올 수 있습니다.
+doc | shop_head | 두레식품의 대표는 서민재입니다.
+doc | shop_home | 서민재는 은하시에 삽니다.
+doc | coach_2 | 고급 수영반의 강사는 임도현입니다.
+private | 창고 자물쇠 번호는 47293입니다.
+doc | shuttle | 셔틀버스 SB-2는 해오름역에 섭니다.
+doc | pool_2 | 달빛수영장의 수심은 1.5미터입니다.
+doc | teacher | 문태오의 사무실은 B204호입니다.
+doc | towels | 수건 세탁은 하얀세탁소가 맡습니다.
+doc | coach_years_2 | 임도현의 경력은 14년입니다.
+q | broken_link | 복싱 담당자의 사무실은 몇 호인가요? | |
+q | linked | TM-25를 만든 회사는 무상 수리를 몇 년 해 주나요? | treadmill maker | 2
+q | lookup | 사물함 보증금은 얼마인가요? | locker | 5000
+q | temporal | 하루 이용하려면 얼마를 내야 하나요? | fee_old fee_new | 9000 | 7000
+q | linked | 대회가 열리는 수영장은 수심이 얼마나 되나요? | contest pool | 2.4
+q | broken_link | TM-26을 만든 회사는 무상 수리를 몇 년 해 주나요? | |
+q | linked | 매점을 운영하는 회사의 대표는 누구인가요? | shop shop_head | 서민재
+q | linked | 셔틀버스 SB-2가 서는 역에서 체육관까지 걸어서 얼마나 걸리나요? | shuttle station | 7
+q | unanswerable | 러닝머신 TM-27의 최고 속도는 얼마인가요? | |
+q | linked | 스피닝 담당자의 사무실은 몇 호인가요? | classes teacher | B204
+q | table | 복싱은 누가 가르치나요? | classes | 나은찬
+q | broken_link | 수건을 세탁하는 업체의 전화번호는 몇 번인가요? | |
+q | linked | 이번 달 할인 수업의 정원은 몇 명인가요? | discount classes | 16
+q | cross_language | CT-8 검사는 한 번에 몇 분 걸리나요? | ja:scanner_2 | 25
+q | two_documents | TM-25와 TM-26의 최고 속도는 각각 얼마인가요? | speed speed_2 | 18 22
+q | linked | 부상 선수를 치료하는 병원은 무슨 요일에 쉬나요? | clinic clinic_day | 일요일
+q | conflict | 배드민턴 코트는 몇 면인가요? | court_a court_b | 8 11
+q | unanswerable | 체육관에는 화장실이 몇 개 있나요? | |
+q | linked | 매점을 운영하는 회사의 대표는 어느 도시에 사나요? | shop shop_head shop_home | 은하시
+q | linked | 초급 수영반 강사는 경력이 몇 년인가요? | coach coach_years | 9
+q | cross_language | 총서 CS-23의 정가는 얼마인가요? | zh:series | 330
+q | linked | 고급 수영반을 가르치는 사람의 경력은 몇 년인가요? | coach_2 coach_years_2 | 14
+q | table | 스피닝은 몇 명까지 들을 수 있나요? | classes | 20
+q | access | 창고 자물쇠 번호는 몇 번인가요? | |
+q | paraphrase | 요가는 한 번에 얼마나 하나요? | yoga | 50
+q | paraphrase | 대회는 어디서 하나요? | contest | 별빛수영장
+q | table | 필라테스 한 달 수강료는 얼마인가요? | classes | 88000
+q | temporal | 회원은 손님을 몇 명까지 데려올 수 있나요? | guest_old guest_new | 3 | 1
+q | lookup | 러닝머신 TM-26의 최고 속도는 얼마인가요? | speed_2 | 22
+q | paraphrase | 체육관은 아침 몇 시부터 들어갈 수 있나요? | opening | 6

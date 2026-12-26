@@ -7,6 +7,8 @@ from rest_framework.response import Response
 from ai_frameworks.langgraph_agent.security import safe_text
 from ai_frameworks.langgraph_agent.advanced.owner_context import resolve_owner_context, OwnerAccessDenied
 from chat.durable_models import AgentRun
+from core.access import still_allowed
+from core.rbac_policy import workflow_requirements
 from .models import Workflow, WorkflowVersion, WorkflowRun
 from .validation import inputs, TEMPLATES
 from .execution_contracts import (
@@ -252,6 +254,8 @@ def runs(request, sub):
         except (ValueError, TypeError):
             return error()
 
+        if not still_allowed(request.user, *workflow_requirements(operations(definition(v.definition)))):
+            return error('Your account does not have the role for every step of this workflow.',403)
         existing = WorkflowRun.objects.select_for_update().filter(owner_sub=sub, request_id=key).first()
         if existing:
             if existing.version_id != v.pk or existing.inputs != data: return error('Idempotency conflict.',409)

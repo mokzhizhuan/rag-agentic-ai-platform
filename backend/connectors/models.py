@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from django.db import models
 from django.db.models import Q
+from core.operational_log import trace_id
 
 
 class Connection(models.Model):
@@ -24,6 +25,7 @@ class SyncRun(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4)
     connection = models.ForeignKey(Connection, related_name="runs", on_delete=models.CASCADE)
     status = models.CharField(max_length=10, default="queued")
+    trace = models.CharField(max_length=32, default=trace_id, blank=True, editable=False)  # Correlation ID of the request that started it.
     attempts = models.PositiveSmallIntegerField(default=0)
     next_attempt_at = models.DateTimeField()
     lease = models.UUIDField(null=True)

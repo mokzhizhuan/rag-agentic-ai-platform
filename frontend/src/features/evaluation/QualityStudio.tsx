@@ -1,3 +1,4 @@
+import { runError } from '../shared/runErrors';
 import { ragText } from './../../ragLanguage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Api } from '../../services/api';
@@ -145,7 +146,7 @@ export function QualityStudio({api}:{api:Api}) {
         {detail&&detail.id===jobId&&<section className="quality-result">
             <h4>{ragText("Job detail")}</h4><p>{ragText(String(detail.status ?? ""))} · {detail.cursor}/{detail.total} {ragText("items · Quality gate:")} <strong>{detail.gate_status??'pending'}</strong></p>
             <progress max={Math.max(1,detail.total)} value={detail.cursor}/>
-            {detail.error_code&&<p role="status">{detail.error_code}{detail.next_item?` · ${detail.next_item.case_id} · ${detail.next_item.engine}`:""}</p>}
+            {detail.error_code&&<p role="status">{runError(detail.error_code)}{detail.next_item?` · ${detail.next_item.case_id} · ${detail.next_item.engine}`:""}</p>}
             {active(detail)?<button disabled={busy||detail.cancel_requested} onClick={()=>mutate(async()=>{await api(root+'jobs/'+jobId+'/cancel/',post({}));await refresh(jobId);})}>{detail.cancel_requested?ragText("Cancellation requested"):ragText("Cancel evaluation")}</button>:
                 <button disabled={busy} onClick={()=>{if(window.confirm('Delete this finished evaluation job? Baselines in use cannot be deleted.'))void mutate(async()=>{await api(root+'jobs/'+jobId+'/',{method:'DELETE'});selectJob('');await refresh('');});}}>{ragText("Delete finished job")}</button>}
             <div className="evaluation-table-wrapper"><table className="evaluation-table"><thead><tr><th>{ragText("Case")}</th><th>{ragText("Framework")}</th><th>{ragText("Checks")}</th><th>{ragText("Sources")}</th><th>{ragText("Capture ms")}</th>{detail.configuration.semantic&&metricNames.map(m=><th key={m}>{m}</th>)}</tr></thead><tbody>

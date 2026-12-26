@@ -61,6 +61,10 @@ class TokenUser:
             'realm_access', {}
         ).get('roles', [])
 
+        self.issued_at = int(payload.get('iat') or 0)
+        # A program signed in as itself is no person, so it owns nothing here and may use nothing.
+        self.is_service = self.username.startswith('service-account-') or 'client_id' in payload
+
     def __str__(self):
         return self.username
 

@@ -1,3 +1,4 @@
+import { runError } from '../shared/runErrors';
 import { ragDisplay } from '../../ragLanguage';
 import { ragText } from './../../ragLanguage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -162,7 +163,7 @@ export function WorkflowPage({keycloak}: {keycloak: Keycloak}) {
         </div>
         {detail&&detail.id===runId&&<article className="workflow-detail"><h3>{ragText("Run detail")}</h3><p>{ragDisplay(detail.status)} · {detail.cursor}/{detail.steps.length} {ragText("steps · v")}{detail.version}</p>{detail.steps.length > 0 && <progress className="rag-workflow-progress" aria-label={ragText("Recorded workflow step progress")} value={Math.max(0,Math.min(detail.cursor,detail.steps.length))} max={detail.steps.length}/>}<p>{detail.question}</p>
             <ol>{(detail.configurable_steps??detail.steps).map((s,i)=><li key={i}>{i<detail.cursor?ragText("Done: "):i===detail.cursor?ragText("Current: "):''}{ragDisplay(describe(s))}</li>)}</ol>
-            {detail.error_code&&<p role="status">{detail.error_code}</p>}
+            {detail.error_code&&<p role="status">{runError(detail.error_code)}</p>}
             {detail.approval&&<div><p>{ragText("Review the local synthesis, tools and export target shown below when applicable. No external actions are authorized. Expires")} {detail.approval.expires_at}.</p>{detail.approval.target!==undefined&&<pre>{JSON.stringify(detail.approval.target,null,2)}</pre>}<button disabled={busy||((detail.schema??1)>=4&&!detail.approval.target)} onClick={()=>action('approvals/'+detail.approval!.id+'/',{decision:'approve'})}>{ragText("Approve")}</button> <button disabled={busy} onClick={()=>action('approvals/'+detail.approval!.id+'/',{decision:'reject'})}>{ragText("Reject")}</button></div>}
             {active(detail)&&<button disabled={busy||detail.cancel_requested} onClick={()=>action('cancel/',{})}>{detail.cancel_requested?ragText("Cancellation requested"):ragText("Cancel run")}</button>}
             {!active(detail)&&<button disabled={busy} onClick={()=>mutate(async()=>{await api(root+'runs/'+runId+'/',{method:'DELETE'});setRunId('');setDetail(null);await refresh('');})}>{ragText("Delete run")}</button>}

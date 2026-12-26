@@ -75,6 +75,8 @@ From another computer, only 80 and 443 should answer. Check both `curl -4` and `
 3. The research and tools release adds one database migration to `chat` (0011), one to `enterprise_workflows` (0005) and three to `knowledge` (0012–0014), and one Python package, `mcp`.
 4. The evidence and sources release adds the `connectors` app (0001), the Python package `pdfplumber` and the system package `tesseract-ocr` with three languages, so the image is about 200 MB larger. Existing documents keep working; upload a PDF again to read its tables or scans.
 
+5. The linked evidence and roles release adds `core` 0002, `chat` 0012–0013, `connectors` 0002, `enterprise_workflows` 0006, `knowledge` 0015 and `artifacts` 0007. No new packages. **Give everyone a role first**, and let waiting work finish: [Before you update](ACCESS-ROLES.md#before-you-update-an-existing-installation).
+
 `python3 deploy/staging/prepare.py manifest` lists every migration, setting name, secret name, image, port and memory limit of the current code, without values.
 
 To roll back, undo those migrations with the **new** code still running, then check out the old commit and start again. This deletes tool requests, drafts, call reservations and stored measurements, and the expiry date and source of saved memories. Documents and conversations stay.
@@ -84,6 +86,8 @@ docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.sta
 ```
 
 Repeat with `chat 0010` and `enterprise_workflows 0004`. If in doubt, restore the backup instead.
+
+To undo only the linked evidence and roles release, use `chat 0011`, `core 0001`, `connectors 0001`, `enterprise_workflows 0005`, `knowledge 0014` and `artifacts 0006`. This forgets stored roles, trace IDs and retry times. Do it only on a server nobody else can reach, because the version before does not enforce roles. `RAG_EVIDENCE_JUDGE=0` switches the evidence judge off without a rollback.
 
 To undo only the evidence and sources release, use `migrate connectors zero`. This forgets the connections; the copied documents stay as ordinary documents, and those that were hidden stay hidden. `RAG_RESEARCH_READER=0` and `RAG_DOCUMENT_LAYOUT=0` switch its other parts off without a rollback.
 
@@ -141,7 +145,13 @@ Check it before starting anything else:
 docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml run --rm migrate python manage.py check_restore
 ```
 
-It changes nothing. It reports missing migrations, records linked to another person's records, missing files, broken audit history and unfinished work, without names or text. Then sign in as two different people and confirm each sees only their own documents.
+Then forget the roles stored in the backup, so that a role removed since cannot start work:
+
+```bash
+docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml run --rm migrate python manage.py access --forget-all
+```
+
+`check_restore` changes nothing. It reports missing migrations, records linked to another person's records, missing files, broken audit history and unfinished work, without names or text. Then sign in as two different people and confirm each sees only their own documents.
 
 The rehearsal of this uses synthetic people, documents, embeddings, workflows and files, with real `pg_dump`, `gpg` and `pg_restore`. It checks file hashes, owners, deleted records and refused access. It is `python manage.py test core.restore_rehearsal_test`, run where the PostgreSQL client tools and `gpg` are installed. CI runs only its damage check, because the application image does not contain those tools.
 
@@ -149,18 +159,16 @@ The rehearsal of this uses synthetic people, documents, embeddings, workflows an
 
 ## What was tested
 
-All nine services ran together in containers with their limits, on a 4-processor, 16 GB machine without a graphics card: sign-in, a scanned table, answers from the local model, a connected folder, privacy between two people, and a role removed in Keycloak, which hid the copied document at the next sign-in. Published ports, accounts, blocked internet access and a complete backup, wipe and restore were checked with the release before.
+All nine services ran together in containers with their limits, on a 4-processor, 16 GB machine without a graphics card: sign-in with four accounts, roles, a scanned table, linked answers across languages, privacy between two people and from an administrator, a role removed and a sign-in ended. The worker was killed during a research run and another finished it; the queue was stopped, and waiting work finished afterwards. Published ports, accounts, blocked internet access and a complete backup, wipe and restore were checked with a release before.
 
-Memory in use after these steps was about 5 GB. **Ollama used 3.3 of its 3.5 GB**, so a larger language model does not fit, and the server needs swap.
-
-The worker's health check in the release before could never succeed; it now follows the worker's own activity notes and was tried with the queue stopped.
+Memory in use after these steps was about 4.8 GB. **Ollama used 3.3 of its 3.5 GB**, so a larger language model does not fit, and the server needs swap. The first questions after a start took 7 to 15 seconds while the models loaded.
 
 **Not tested:** IPv6, a real domain and certificate, a real server with 8 GB, and a full day of use.
 
 ## Who can see what
 
 - Each record belongs to one person. The API and every database query filter on that person, and administrators get no exception: `core.owner_isolation_test` tries every registered route as another person and as an administrator.
-- **Roles are recorded, not enforced.** The role checks in `core/rbac.py` only log what they would decide. Any signed-in person can use every feature on their own data. The exception is local tools, which check their own list.
+- **Roles are enforced** on every route and in every worker: [Roles and access](ACCESS-ROLES.md). `prepare.py check` fails if a service would start without them.
 - A server operator with the database password can read everything. Application roles do not change that.
-- A removed role or account keeps working until the sign-in token expires, five minutes with Keycloak's default. Background work continues with the owner it started with and can only reach that owner's data.
+- `manage.py access --revoke` ends a sign-in at once. Without it, a removed role or account works until the token expires, five minutes with Keycloak's default. Background work is checked again before it starts and before its result is kept.
 - The audit chain is signed with the Django key and is ordered per person. It reveals edited events and gaps. Someone who has both the database and the key can rewrite it, and removed newest events show only when you kept a code outside the server (`ai_governance verify --anchor`). The application does not send that code anywhere; storing it elsewhere is up to you.

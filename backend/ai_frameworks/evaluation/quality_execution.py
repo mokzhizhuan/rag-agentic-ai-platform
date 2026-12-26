@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
+from core import access
 from .models import QualityJob
 from .quality_contract import cases, digest, summarize
 from . import quality_capture as adapter
@@ -12,6 +13,8 @@ TTL = timedelta(hours=6)
 
 
 def finish(job,status,code=''):
+    if status == 'completed' and access.problem(job.owner_sub,'evaluation.write'):
+        status,code = 'failed','access_revoked'
     job.status = status
     job.error_code = code
     job.finished_at = timezone.now()
@@ -39,6 +42,8 @@ def claim():
     if job is None: return None
     if job.cancel_requested:
         finish(job,'cancelled'); return None
+    if access.problem(job.owner_sub,'evaluation.write'):
+        finish(job,'failed','access_revoked'); return None
     job.status='running'; job.save(update_fields=['status','updated_at']); return job.pk
 
 

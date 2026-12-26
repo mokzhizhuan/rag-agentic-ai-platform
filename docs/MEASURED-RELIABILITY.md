@@ -6,56 +6,75 @@ Compares every search method, and complete answers, on the same labelled questio
 
 ## Results on sealed questions, 26 December 2026
 
-88 questions (22 each in English, Chinese, Japanese and Korean) over 99 documents that were not used while building. 72 have an answer and 16 must be refused. `granite-embedding:278m`, `llama3.2`, 5 passages, 4 shared processors, no graphics card, one question at a time. **Measured once, after the code was frozen.** All three columns answered the same questions.
+120 questions (30 each in English, Chinese, Japanese and Korean) over 146 documents. They were written and sealed before the work on linked evidence began. 96 have an answer, 40 of those need two or three linked statements, and 24 must be refused. `granite-embedding:278m`, `llama3.2`, 5 passages, 4 shared processors, no graphics card. **Measured once, after the code was frozen.** All columns answered the same questions.
 
 | | Standard | Research before | Research now |
 |---|---:|---:|---:|
-| Correct | 36 of 72 (50%) | 23 of 72 (32%) | **46 of 72 (64%)** |
-| Refused although the answer exists | 29 of 72 | 35 of 72 | 22 of 72 |
-| Refused correctly | 16 of 16 | 13 of 16 | 16 of 16 |
-| Both sides of a conflict shown | 1 of 4 | 0 of 4 | 4 of 4 |
-| Conflicts claimed that do not exist | 0 of 76 | 4 of 76 | 0 of 76 |
-| Citations that support the answer | 17 of 23 | 45 of 52 | 67 of 67 |
+| Correct | 34 of 96 (35%) | 43 of 96 (45%) | **72 of 96 (75%)** |
+| Linked facts | 6 of 40 | 9 of 40 | **33 of 40 (83%)** |
+| Wrong or incomplete among the answers given | 21 of 55 | 4 of 47 | **0 of 72** |
+| Refused although the answer exists | 41 of 96 | 49 of 96 | 24 of 96 |
+| Refused correctly | 19 of 24 | 23 of 24 | 23 of 24 |
+| Both sides of a conflict shown | 1 of 4 | 2 of 4 | 3 of 4 |
+| Citations that support the answer | 30 of 37 | 61 of 65 | 123 of 124 |
 | Invented citations, private text shown | 0 | 0 | 0 |
-| Typical time | 2.4 s | 3.9 s | 0.04 s |
-| Slowest 5% | 6.1 s | 11.3 s | 0.08 s |
+| Typical time | 3.6 s | 0.05 s | 1.0 s |
+| Slowest 5% | 7.3 s | 0.08 s | 3.1 s |
 
-"Research before" is `main` at `57e5376`, run from its own files with the same measuring code.
+"Research before" is `main` at `be30c62`, run from its own files and database.
 
-- **The goal of 80% was not reached.**
-- Research now against before: 32 questions gained, 6 lost. That is not chance (p < 0.001).
-- Research now against Standard: 21 against 11. That **may be chance** (p = 0.11), so Standard stays the default.
-- Most misses are refusals. Three answers were incomplete: they gave the first half of a link and stopped. One showed two dated prices as a disagreement instead of naming the current one.
+- **The goal of 80% correct was missed** (75%, likely range 67–83%). The goal of 70% for linked facts was reached.
+- Research now against before: 33 gained, 4 lost. Against Standard: 51 against 9. Neither is chance (p < 0.001).
+- Every miss among the answerable questions was a refusal. One question that had to be refused got an answer about another doctor.
+- **Standard stays the default.** The questions are synthetic, and no person has reviewed the answers.
 
-| Kind of question | Research now | | Kind of question | Research now |
-|---|---:|---|---|---:|
-| Table cell | 12 of 12 | | Newer and older version | 5 of 8 |
-| Conflicting documents | 4 of 4 | | Two documents | 2 of 4 |
-| Reworded question | 11 of 16 | | Other language | 2 of 4 |
-| Single fact | 5 of 8 | | **Linked facts** | **5 of 16** |
+| | Correct | | Correct |
+|---|---:|---|---:|
+| Chinese | 21 of 24 | Single fact, newer and older version | 7 of 8 each |
+| Japanese | 19 of 24 | Table cell | 10 of 12 |
+| English | 17 of 24 | Other language | 6 of 8 |
+| Korean | 15 of 24 | Two documents, conflicting documents | 3 of 4 each |
+| | | **Reworded question** | **3 of 12** |
 
-Standard answered more linked facts (9 of 16); when Research refuses such a question, ask again with Standard. English is weakest (9 of 18), then Chinese and Korean (12 each) and Japanese (13).
+### Speed
 
-### Why there are two sealed sets
+| Answered by | Questions | Typical | Slowest 5% |
+|---|---:|---:|---:|
+| Rules alone | 43 | 0.06 s | 0.3 s |
+| Rules and the evidence judge | 77 | 1.9 s | 3.8 s |
 
-| Set | Research | Use |
+Research is slower than before because a small model now judges what the rules cannot settle. It judges one question at a time, so **four people at once wait up to 20 seconds**:
+
+| People at once | Typical | Slowest 5% | Questions per second |
+|---:|---:|---:|---:|
+| 1 | 0.7 s | 2.4 s | 1.1 |
+| 2 | 1.1 s | 4.5 s | 1.3 |
+| 4 | 2.4 s | 19.9 s | 0.7 |
+
+The Standard path with roles enforced, with a stand-in model and both versions run in turn (384 answers each): typical 60.1 → 61.1 ms, slowest 5% 85.3 → 89.5 ms (+5%).
+
+### Risk against coverage
+
+The evidence judge gives each chain a score. Raising the limit gives fewer and safer answers. Measured on the opened sets, never on a sealed one:
+
+| Limit | Right answers | Wrong answers | Refused correctly |
+|---:|---:|---:|---:|
+| 0.5 | 211 of 237 | 3 | 76 of 78 |
+| **0.6 (used)** | 205 of 237 | 1 | 78 of 78 |
+| 0.7 | 189 of 237 | 0 | 78 of 78 |
+| 0.8 | 158 of 237 | 0 | 78 of 78 |
+
+These numbers are flattering, because the weights were fitted on the same questions. With each set left out of the fitting in turn, the limit 0.6 gave 75–100% right answers and at most four wrong ones per set.
+
+### The sealed sets
+
+| Set | Research | State |
 |---|---:|---|
-| First sealed set | 43 of 72 (60%) | Opened on 26 December 2026; its misses were used for fixes, after which it reached 90% |
-| Second sealed set | 46 of 72 (64%) | Written and sealed before those fixes, then measured once. The table above |
+| First, 88 questions | 60% | Opened, used for fixes |
+| Second, 88 questions | 64% | Measured once with the version before. Nothing was tuned on it. One of its questions could not be passed by any system, because its two expected values were stored as one |
+| Third, 120 questions | 75% | Measured once, the table above. Seal a new one before the next release candidate |
 
-The step from 90% to 64% shows how much results on known questions flatter. The same happened before: the original 48 questions now reach 36 of 36, which **says nothing about new questions**.
-
-### Speed and memory
-
-| People at once | Typical | Slowest 5% | Questions per second | Memory of this process |
-|---:|---:|---:|---:|---:|
-| 1 | 41 ms | 71 ms | 22 | 254 MB |
-| 2 | 67 ms | 118 ms | 28 | 256 MB |
-| 4 | 146 ms | 290 ms | 25 | 258 MB |
-
-- Research is fast because it no longer asks a language model for facts. On the first sealed set the model was asked 7 times about facts the reader had missed; it found none and gave one wrong answer. Explanations ("how do I…") still use it and take seconds.
-- Question vectors were already in memory from the search measurement. A new question adds about 30 ms.
-- The unchanged Standard path, with a stand-in model and both versions run in turn: typical 56.1 → 57.5 ms, slowest 5% 84.3 → 91.4 ms (+8%, limit 10%). The version note of an earlier release reported the same +8%; that measurement could not be confirmed, because it may have run one version twice.
+A fourth development set, written after the first fixes, showed why this matters: rules that got 70 of 73 questions right on one set got only 28 of 64 right on new wording. The evidence judge was added because of that.
 
 ## Measure
 
@@ -69,8 +88,8 @@ python manage.py measure_reliability
 |---|---|
 | `--answers standard research` | Also ask the local model (about 15 minutes without a graphics card) |
 | `--save FILE`, `--compare FILE` | Keep a run, then fail if a later one is worse than allowed |
-| `--questions SET` | `regression` (the original 48), `development`, `development2`, `holdout` (opened) or `holdout2` |
-| `--release-candidate` | Required for `holdout2`. Each use is counted and shown; after changes based on it, seal a new set |
+| `--questions SET` | `regression` (the original 48), `development` to `development4`, `holdout` (opened), `holdout2`, `holdout3` |
+| `--release-candidate` | Required for `holdout3`. Each use is counted and shown; after changes based on it, seal a new set |
 | `--users 1 2 4` | Also ask that many questions at the same time |
 | `--labels-template FILE` | Write the answers to a CSV file for people to review |
 | `--labels-key FILE` | With two `--answers`: write a blind A/B file instead, and which is which to this file |
@@ -110,7 +129,7 @@ The report shows results per system and, with two or more people, how often they
 
 ## Limits
 
-- 72 answerable questions are too few to separate close methods. One small model on one computer was tested.
+- 96 answerable questions are too few to separate close methods. One small model on one computer was tested.
 - The same AI agent wrote the code, the questions and the labels. It knew what it had sealed, even though nothing was tuned on it. People should write the next set.
 - A table answer counts as correct when the right value is shown. The check does not penalise showing a whole row.
 - Refusals are recognised by their wording; an unusual refusal can be counted as wrong.

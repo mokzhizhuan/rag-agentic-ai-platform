@@ -36,6 +36,7 @@ x-application-environment: &application-environment
   RAG_AGENT_CACHE_BACKEND: redis
   RAG_PHASE13_DJANGO_CACHE: "1"
   RAG_SHARED_ROUTE_HEALTH: "1"
+  RAG_ACCESS_MODE: enforce
   RAG_MCP_TOOLS: ${RAG_MCP_TOOLS:-}
   RAG_MCP_APPROVERS: ${RAG_MCP_APPROVERS:-}
   # Read-only sources people may copy files from; see docs/CONNECTORS.md.

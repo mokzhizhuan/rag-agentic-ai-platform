@@ -43,6 +43,8 @@ def report():
         result["mixed_owners"]["connectors.SourceItem.document"] = wrong
     if waiting := SyncRun.objects.filter(status__in=UNFINISHED).count():
         result["unfinished_work"]["connectors.SyncRun"] = waiting
+    from core.models import AccessGrant
+    result["stored_roles"] = AccessGrant.objects.exclude(roles=[]).count()
     for model in apps.get_models():
         for field in model._meta.fields:
             if isinstance(field, FileField):
@@ -64,5 +66,7 @@ class Command(BaseCommand):
         failed = [k for k in ("missing_migrations", "mixed_owners", "without_owner", "missing_files", "broken_audit_chains") if result[k]]
         if failed:
             raise CommandError("Do not open this system yet: " + ", ".join(failed))
+        if result["stored_roles"]:
+            self.stderr.write("The backup holds roles from before. Run \"manage.py access --forget-all\", so a role removed since then cannot start work.")
         if result["unfinished_work"]:
             self.stderr.write("Unfinished work was restored. Start the worker only after an operator has decided what to do with it.")

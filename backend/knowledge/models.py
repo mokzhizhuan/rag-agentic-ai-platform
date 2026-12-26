@@ -1,4 +1,5 @@
 from django.db import models
+from core.operational_log import trace_id
 from pgvector.django import VectorField
 
 class KnowledgeDocument(models.Model):
@@ -100,6 +101,7 @@ class ModelReservation(models.Model):
     owner_sub = models.CharField(max_length=120)
     request_id = models.UUIDField()
     attempt = models.PositiveSmallIntegerField()
+    trace = models.CharField(max_length=32, default=trace_id, blank=True, editable=False)  # Correlation ID of the request that started it.
     usage = models.ForeignKey(ModelUsage, related_name='reservations', on_delete=models.CASCADE)
     status = models.CharField(max_length=10, default='reserved')
     tokens = models.PositiveBigIntegerField()
@@ -132,6 +134,8 @@ class AiRun(models.Model):
     rounds = models.PositiveSmallIntegerField(default=1)
     stages = models.JSONField(default=dict)
     route = models.CharField(max_length=60, blank=True)
+    reason = models.CharField(max_length=20, blank=True)     # Why there was no answer, or the last step before a failure.
+    trace = models.CharField(max_length=32, default=trace_id, blank=True, editable=False)  # Correlation ID of the request that started it.
 
     class Meta:
         indexes = [models.Index(fields=['owner_sub', '-created_at'], name='kb_airun_owner_time_idx')]

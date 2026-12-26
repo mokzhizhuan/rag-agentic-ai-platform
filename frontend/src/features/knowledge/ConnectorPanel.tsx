@@ -19,6 +19,7 @@ const states: Record<string, string> = {
     excluded: 'You deleted this copy', deleted: 'Deleted at the source', removed: 'No longer selected',
 };
 const reasons: Record<string, string> = {
+    access_revoked: 'Stopped because your access or role changed. Sign in again, or ask an administrator.',
     not_allowed: 'You no longer have access to this source.', access_denied: 'The source refused access. Its documents are hidden.', source_unavailable: 'The source did not answer. Nothing was removed.',
     source_busy: 'The source asked to wait. The sync continues later.', listing_incomplete: 'The source listed only part of its files. Nothing was removed.',
     source_looks_empty: 'The source looks empty. Nothing was removed.', file_too_large: 'This file is larger than 10 MB.', file_not_readable: 'This file is damaged or not supported.',

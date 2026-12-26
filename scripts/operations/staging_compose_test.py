@@ -30,12 +30,15 @@ class StagingComposeTests(unittest.TestCase):
         self.assertIn("RAG_SOURCES", manifest["environment"])
         self.assertIn("RAG_RESEARCH_READER", manifest["feature_defaults"])
         self.assertNotIn("staging.example.com", str(manifest))
+        self.assertEqual(manifest["interfaces"]["api"]["api/chat/ask-stream/"], {"POST": "chat"})
+        self.assertIn("rag-user", manifest["interfaces"]["roles"])
+        self.assertTrue(all(manifest["release_blockers"].values()))
         self.assertEqual(set(config['services']), {'gateway', 'db', 'keycloak', 'migrate', 'backend', 'celery-worker', 'redis-cache', 'redis-broker', 'ollama'})
         for name, change, words in (
                 ('db', dict(ports=[{'published': '5432'}]), 'publishes'), ('backend', dict(privileged=True), 'access to the host'),
                 ('celery-worker', dict(volumes=['/var/run/docker.sock']), 'control Docker'), ('backend', dict(cap_drop=None), 'privileges'),
                 ('ollama', dict(mem_limit=None), 'limits'), ('redis-cache', dict(user=''), 'root'), ('backend', dict(healthcheck={}), 'health check'),
-                ('backend', dict(environment={'POSTGRES_PASSWORD': 'x'}), 'POSTGRES_PASSWORD'), ('db', dict(networks={'edge': None}), 'internet'),
+                ('backend', dict(environment={'POSTGRES_PASSWORD': 'x'}), 'POSTGRES_PASSWORD'), ('db', dict(networks={'edge': None}), 'internet'), ('backend', dict(environment={'RAG_ACCESS_MODE': 'shadow'}), 'enforce'),
                 ('db', dict(networks={'web': None}), 'stored data'), ('ollama', dict(mem_limit=8 * 1024 ** 3), 'add up')):
             changed = copy.deepcopy(config)
             changed['services'][name].update(change)

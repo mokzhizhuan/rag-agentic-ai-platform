@@ -6,7 +6,7 @@ Each use has its own gate. A passed gate says nothing about the ones below it.
 |---|---|---|
 | **Local demo**, synthetic documents | **Go** | Automated tests, a measured holdout and the restore rehearsal pass |
 | **Private staging**, a few known people | **Go after the open checks below** | The full stack ran in containers with synthetic people, but never on a real server |
-| **Public production** | **No** | Human review, live identity, live restore and role enforcement are missing |
+| **Public production** | **No** | Human review, live identity checks, a live restore and an outside security review are missing |
 
 ## Open before private staging
 
@@ -18,11 +18,16 @@ Each use has its own gate. A passed gate says nothing about the ones below it.
 ## Open before public production
 
 - [ ] Two people independently review the answers ([how](../MEASURED-RELIABILITY.md#review-answers-by-hand)). None has so far.
-- [ ] Enforce roles. `core/rbac.py` only logs what it would decide, so every signed-in person can use every feature on their own data.
-- [ ] Test sign-in, sign-out, expired and removed accounts with the real identity server.
-- [ ] Try each connected repository server that will be used; the adapter was tested against imitated replies only.
+- [ ] Test sign-in, sign-out, expired and removed accounts with the real identity server. Roles, their removal and an ended sign-in were tested with Keycloak in containers.
+- [ ] Give every person a role and check it: [Roles and access](ACCESS-ROLES.md).
+- [ ] Try each connected repository server that will be used. Gitea 1.24 was tested; GitHub and GitHub Enterprise were not.
 - [ ] Store audit codes outside the server on a schedule. The command exists; nothing runs it.
 - [ ] An outside security review.
+
+## Closed with this release
+
+- Roles are enforced on every route and in every worker, and a server that others can reach does not start without that.
+- The evidence judge, text recognition and all services ran together within the memory limits of an 8 GB server, on a 16 GB machine.
 
 ## Not part of this repository
 
@@ -36,10 +41,11 @@ There is one Python implementation. Cedar's own repository, server and archives 
 python3 deploy/staging/prepare.py manifest
 ```
 
-lists what a deployment of this code needs: migrations in order, setting names, secret names, images, feature defaults, ports and memory limits.
+lists what a deployment of this code needs: migrations in order, setting names, secret names, images, feature defaults, ports and memory limits, every API route with the role it needs, and the open checks from this page.
 
 1. Compare the list with Cedar's settings. A name that is missing there uses the default shown.
-2. Try `python manage.py migrate --plan` on a **copy** of Cedar's database. `connectors` is a new app; `chat`, `knowledge` and `enterprise_workflows` add tables and optional columns only.
+2. Try `python manage.py migrate --plan` on a **copy** of Cedar's database. `connectors` is a new app; the others only add tables, optional columns and short text columns that start empty.
 3. Keep Cedar's own branding. Name and colours live in the front end; no Python code depends on them.
-4. Turn new parts on one at a time: `RAG_RESEARCH_READER`, `RAG_DOCUMENT_LAYOUT`, then `RAG_SOURCES`.
-5. Roll back as in [Staging server](STAGING-SERVER.md#upgrade-and-roll-back).
+4. Give Cedar's people the roles from [Roles and access](ACCESS-ROLES.md) **before** the first start. Without a role they can only sign in.
+5. Turn new parts on one at a time: `RAG_RESEARCH_READER`, `RAG_EVIDENCE_JUDGE`, `RAG_DOCUMENT_LAYOUT`, then `RAG_SOURCES`.
+6. Roll back as in [Staging server](STAGING-SERVER.md#upgrade-and-roll-back).

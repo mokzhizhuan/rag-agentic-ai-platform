@@ -71,6 +71,42 @@ class DirectTests(unittest.TestCase):
         self.assertEqual(ask("What does the lamp LT-8 weigh?", "The lamp LT-8 weighs 2 kg.", "The weight of the lamp LT-8 is 2000 g.")[0], "direct")
 
 
+class JoinTests(unittest.TestCase):
+    """Links that start in a table, continue a sentence or go through a second name."""
+    def test_links_through_tables_second_names_and_following_sentences(self):
+        person = lambda n, *cells: table(n, ["Name", "Department", "Extension"], list(cells))
+        for question, passages, last in (
+                ("What is the extension of the person who handles parking?", ["Parking is handled by Noor Aziz.", person(2, "Noor Aziz", "Payroll", "2291"), person(3, "Ivo Hartmann", "Legal", "2210")], "Noor Aziz (Payroll) — Extension: 2291"),
+                ("How many rooms does the Harbour Annex have?", ["The Harbour Annex, also called the Boathouse, is on pier 4.", "The Boathouse has 34 rooms."], "The Boathouse has 34 rooms."),
+                ("Which extension belongs to the supplier of the battery of the DR-52?", ["The drill DR-52 weighs 2.3 kg. Its battery comes from Oakhurst Power.", "Oakhurst Power can be contacted at extension 5107."], "Oakhurst Power can be contacted at extension 5107."),
+                ("剪辑组组长的工位在哪里？", ["剪辑组的组长是蒋文澜。", "蒋文澜的工位在B12。", "贺子谦的工位在B27。"], "蒋文澜的工位在B12。"),
+                ("合唱団の指揮者の研究室は何階ですか？", ["合唱団の指揮者は望月涼子です。", "望月涼子の研究室は東館の5階です。", "黒田誠の研究室は西館の2階です。"], "望月涼子の研究室は東館の5階です。"),
+                ("아침 방송 진행자는 몇 년에 입사했나요?", ["아침 방송의 진행자는 류하은입니다.", "류하은은 2014년에 입사했습니다.", "차민석은 2019년에 입사했습니다."], "류하은은 2014년에 입사했습니다.")):
+            status, used = ask(question, *passages)
+            self.assertEqual((status, used[-1]), ("linked", last), question)
+
+    def test_a_role_is_not_another_role(self):
+        for question, passages in (("Where was the director of Winter Orchard born?", ["The play Winter Orchard was written by Edith Calloway.", "Edith Calloway was born in Dunmore."]),
+                                   ("古籍组组长是哪里人？", ["古籍组的译者是谭文博。", "谭文博出生于松溪镇。"])):
+            self.assertNotIn(ask(question, *passages)[0], ("direct", "linked"), question)
+
+    def test_a_similar_name_is_another_thing(self):
+        for question, text in (("白桦病区有多少张床位？", "银杏病区共有38张床位。"), ("货车风信子最多可装多少个托盘？", "货车金盏花最多可装14个托盘。"),
+                               ("트럭 수선화는 팔레트를 몇 개까지 싣습니까?", "트럭 금잔화는 팔레트를 18개까지 싣습니다.")):
+            self.assertTrue(planner._another(planner.Statement(text, {}), question), question)
+        for question, text in (("金盏花能装几个托盘？", "货车金盏花最多可装14个托盘。"), ("CR-14里面有多冷？", "冷库CR-14的温度是5度。"), ("青松有多少床位？", "青松病区共有46张床位。"),
+                               ("How long is the warranty of the heater HT-21?", "온풍기 HT-21의 보증 기간은 30개월입니다."), ("How many beds does the hut Schwalbe have?", "山间小屋Schwalbe共有18张床。")):
+            self.assertFalse(planner._another(planner.Statement(text, {}), question), question)
+
+    def test_things_that_share_a_word_are_no_disagreement(self):
+        status, _ = ask("택배 배송은 며칠 걸리나요?", "바람택배의 배송 기간은 2일입니다.", "구름택배의 배송 기간은 4일입니다.")
+        self.assertNotEqual(status, "contradiction")
+
+    def test_a_written_column_name_picks_the_column(self):
+        cells = table(1, ["모델", "출력(W)", "가격(원)"], ["SK-3", "50", "99000"])
+        self.assertEqual(ask("SK-3의 출력은 얼마인가요?", cells), ("direct", ["SK-3 — 출력(W): 50"]))
+
+
 class OpenQuestionTests(unittest.TestCase):
     def test_only_explanations_are_left_to_a_model(self):
         for question in ("How do I reset the lamp LT-8?", "Summarise the travel policy.", "What does the policy say about hotels?", "台灯怎么重置？", "ランプはどうやって初期化しますか？", "램프를 어떻게 초기화합니까?"):

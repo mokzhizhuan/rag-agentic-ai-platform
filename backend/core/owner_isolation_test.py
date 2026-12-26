@@ -29,9 +29,16 @@ from knowledge.models import AiAuditEvent, KnowledgeChunk, KnowledgeDocument
 
 MARKER = "PRIVATE-MARKER-5521"
 OWNER, OTHER = "owner-a", "person-b"
+
+
+def person(sub, *roles):
+    return TokenUser({"sub": sub, "realm_access": {"roles": list(roles)}})
+
+
 SLOW = {"api/chat/ask/", "api/chat/ask-stream/", "api/langflow/run/", "api/langflow/rag/", "api/benchmarks/compare/"}
 
 
+@override_settings(RAG_ACCESS_MODE="enforce")
 class OwnerIsolationTests(TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)
@@ -107,7 +114,7 @@ class OwnerIsolationTests(TestCase):
 
     def test_the_owner_sees_the_marker(self):
         """Without this, an empty database would pass every check below."""
-        self.client.force_authenticate(TokenUser({"sub": OWNER}))
+        self.client.force_authenticate(person(OWNER, *ROLES))
         for path in ("/api/knowledge/documents/", "/api/chat/conversations/", "/api/chat/memories/", "/api/artifacts/", "/api/workflows/definitions/",
                      "/api/workflows/tools/", "/api/evaluation/", *self.paths("api/chat/conversations/<int:pk>/"),
                      *self.paths("api/artifacts/<int:pk>/download/"), *self.paths("api/chat/agent-runs/<uuid:run_id>/")):
@@ -125,8 +132,7 @@ class OwnerIsolationTests(TestCase):
 
     def test_nobody_else_can_read_or_change_anything(self):
         before, probes = self.snapshot(), 0
-        people = {"another person": TokenUser({"sub": OTHER}),
-                  "an administrator": TokenUser({"sub": OTHER + "-admin", "realm_access": {"roles": sorted({*ROLES, "admin"})}})}
+        people = {"another person": person(OTHER, "rag-user"), "an administrator": person(OTHER + "-admin", *ROLES, "admin")}
         for who, user in people.items():
             self.client.force_authenticate(user)
             for route in ROUTES:

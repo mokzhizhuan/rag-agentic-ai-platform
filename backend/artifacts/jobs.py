@@ -1,10 +1,12 @@
 """Queued artifact jobs. Must run with a separate `generation_worker` process."""
 from django.db import models
+from core.operational_log import trace_id
 
 
 class GenerationJob(models.Model):
     owner_sub = models.CharField(max_length=120, db_index=True)
     status = models.CharField(max_length=16, default='queued', db_index=True)
+    trace = models.CharField(max_length=32, default=trace_id, blank=True, editable=False)  # Correlation ID of the request that started it.
     stage = models.CharField(max_length=140, default='Queued')
     percent = models.PositiveSmallIntegerField(default=0)
     prompt = models.TextField(max_length=2500)

@@ -41,7 +41,9 @@ def prepare(project):
     settings.update(POSTGRES_PASSWORD='synthetic-ci-db-password', DJANGO_SECRET_KEY='synthetic-ci-django-not-for-production',
                     KEYCLOAK_ADMIN_PASSWORD='synthetic-ci-keycloak-password',
                     LANGFLOW_SUPERUSER_PASSWORD='synthetic-ci-langflow-password',
-                    OLLAMA_BASE_URL='http://127.0.0.1:1', COMPOSE_PROFILES='')
+                    OLLAMA_BASE_URL='http://127.0.0.1:1', COMPOSE_PROFILES='',
+                    # Older feature tests use people without roles. The access and isolation tests switch enforcement on themselves.
+                    RAG_ACCESS_MODE='shadow', RAG_ISOLATED_DEVELOPMENT='1')
     # Remove inherited values that could override our synthetic dotenv file.
     for key in settings.keys() | {'COMPOSE_FILE','COMPOSE_ENV_FILES','COMPOSE_DISABLE_ENV_FILE',
                                   'OPENAI_API_KEY','LANGSMITH_API_KEY','LANGFUSE_PUBLIC_KEY',

@@ -9,6 +9,7 @@ import time
 from types import SimpleNamespace
 from django.core.management.base import BaseCommand, CommandError
 from core.background_lock import GenerationBusy, generation_lock
+from core.operational_log import correlation
 from core.quotas import trusted_generation_execution
 from django.db import close_old_connections, transaction
 from django.utils import timezone
@@ -120,11 +121,12 @@ def process_one():
             job.save(update_fields=['status', 'stage', 'percent', 'started_at'])
             job_id = job.pk
         from enterprise_workflows.models import WorkflowArtifact
-        if WorkflowArtifact.objects.filter(job_id=job_id).exists():
-            from enterprise_workflows.artifact_execution import process_job as export_job
-            export_job(job_id)
-        else:
-            process_job(job_id)
+        with correlation(job.trace):
+            if WorkflowArtifact.objects.filter(job_id=job_id).exists():
+                from enterprise_workflows.artifact_execution import process_job as export_job
+                export_job(job_id)
+            else:
+                process_job(job_id)
         return True
 
 

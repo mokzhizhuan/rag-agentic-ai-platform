@@ -4,9 +4,11 @@ without retrieved private evidence may resume after worker loss.
 """
 from types import SimpleNamespace
 from copy import deepcopy
+from uuid import uuid4
 from time import monotonic
 from ai_frameworks.observability.agent_timing import ToolMeasurement, elapsed_ms
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.controller import Controller
 from ai_frameworks.langgraph_agent.mcp_local.protocol import public_diagnostics
@@ -17,6 +19,8 @@ from ai_frameworks.langgraph_agent.advanced.admission import locked_advanced_run
 from ai_frameworks.langgraph_agent.advanced.api_adapter import progress_payload, result_metadata
 from ai_frameworks.observability.models import Execution
 from ai_frameworks.observability.privacy import sanitize_metadata, sanitize_nodes
+from core import access
+from core.operational_log import correlation
 from .durable_models import AgentRun, AgentEvent
 from . import approvals
 
@@ -32,6 +36,8 @@ def append_event(run, payload):
 
 
 def finish(run, status, code='', state=None):
+    if status=='completed' and access.problem(run.owner_sub,'agent','knowledge.read'):
+        status='failed'; code='access_revoked'; state=None
     if status=='completed':
         try:
             if state is None: raise ValueError('Missing result.')
@@ -50,7 +56,7 @@ def finish(run, status, code='', state=None):
         # No raw document passages are kept in completed run records.
         run.sources=state['sources'] if run.mode=='research' else [{k:p[k] for k in ('document_id','chunk_index','page','filename','similarity')} for p in (state['evidence'] if run.mode=='multi' else state['retrieved_evidence'])]
     run.save()
-    if code in ('approval_state_changed','approval_evidence_changed','retrieval_evidence_changed','invalid_state'):
+    if code in ('approval_state_changed','approval_evidence_changed','retrieval_evidence_changed','invalid_state','access_revoked'):
         append_event(run, {'status':'security_denied','error_code':code})
     append_event(run, {'status':status,'error_code':code})
     meta={'engine':'langgraph','provider':'ollama','route':{'multi':'multi','research':'knowledge_search'}.get(run.mode,'advanced'),'status':{'completed':'success','cancelled':'cancelled','interrupted':'interrupted'}.get(status,'error')}
@@ -78,7 +84,7 @@ def resume_run(owner, run_id):
     run=AgentRun.objects.select_for_update().get(pk=run_id,owner_sub=owner)
     if run.mode!='research' or run.status not in ('cancelled','interrupted') or run.events.filter(payload__status='resumed').count()>=MAX_RECOVERIES:
         return run, False
-    run.status='queued'; run.cancel_requested=False; run.finished_at=None; run.error_code=''; run.next_node='initialize'
+    run.status='queued'; run.retry_at=None; run.cancel_requested=False; run.finished_at=None; run.error_code=''; run.next_node='initialize'
     run.save(); append_event(run,{'status':'resumed'})
     return run, True
 
@@ -95,6 +101,7 @@ def claim_next():
         # Crash while executing a node: the operation may already have happened.
         # Never repeat it or refund budgets. Evidence-bearing checkpoints are not replayed.
         if run.mode=='research':
+            run.lease=uuid4(); run.save(update_fields=['lease','updated_at'])
             # Search steps only read, and a repeated model request is refused by its ID, so continuing is safe.
             if run.cancel_requested: finish(run,'cancelled'); return None
             if run.events.filter(payload__status='recovered').count()>=MAX_RECOVERIES:
@@ -111,9 +118,10 @@ def claim_next():
         if run.cancel_requested:
             finish(run,'cancelled'); return None
         return run.pk
-    run=AgentRun.objects.select_for_update().filter(status='queued').order_by('created_at').first()
+    due=Q(retry_at=None)|Q(retry_at__lte=timezone.now())
+    run=AgentRun.objects.select_for_update().filter(due,status='queued').order_by('created_at').first()
     if not run: return None
-    run.status='running'; run.save(update_fields=['status','updated_at'])
+    run.status='running'; run.lease=uuid4(); run.retry_at=None; run.save(update_fields=['status','lease','retry_at','updated_at'])
     append_event(run,{'status':'running'})
     return run.pk
 
@@ -187,17 +195,27 @@ def process_one():
     with locked_advanced_run():
         run_id=claim_next()
         if run_id is None: return False
-        try:
-            mode=AgentRun.objects.get(pk=run_id).mode
-            if mode=='research':
-                from .research_execution import drive_research
-                drive_research(run_id)
-            elif mode=='multi':
-                from .multi_execution import drive_multi
-                drive_multi(run_id)
-            else: drive(run_id)
-        except Exception:
+        run=AgentRun.objects.get(pk=run_id)
+        with correlation(run.trace): return _work(run)
+
+
+def _work(run):
+    run_id, mode, lease = run.pk, run.mode, run.lease
+    try:
+        if access.problem(run.owner_sub,'agent','knowledge.read'):
             with transaction.atomic():
-                run=AgentRun.objects.select_for_update().get(pk=run_id)
-                if run.status=='running': finish(run,'interrupted','execution_error')
-        return True
+                finish(AgentRun.objects.select_for_update().get(pk=run_id),'failed','access_revoked')
+            return True
+        if mode=='research':
+            from .research_execution import drive_research
+            drive_research(run_id)
+        elif mode=='multi':
+            from .multi_execution import drive_multi
+            drive_multi(run_id)
+        else: drive(run_id)
+    except Exception:
+        with transaction.atomic():
+            run=AgentRun.objects.select_for_update().get(pk=run_id)
+            # A worker that lost its lease must not stop the run that another one continues.
+            if run.status=='running' and run.lease==lease: finish(run,'interrupted','execution_error')
+    return True
