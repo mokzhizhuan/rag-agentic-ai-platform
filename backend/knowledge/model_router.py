@@ -330,7 +330,9 @@ def _stream(url, model, prompt, limit, call):
     """Read an Ollama stream so that a deadline or cancellation also stops the server's work."""
     import requests
     remaining = max(0.1, call.remaining())
-    body = dict(model=model, prompt=prompt, stream=True, options=dict(num_predict=limit, num_ctx=8192))
+    # The size the assistant uses, so the model is not loaded twice. A larger one needs twice the memory for it.
+    context = 4096 if len(prompt.encode()) // 2 + limit <= 4096 else 8192
+    body = dict(model=model, prompt=prompt, stream=True, options=dict(num_predict=limit, num_ctx=context))
     if call.scored:
         body.update(logprobs=True, top_logprobs=8, options=dict(body["options"], temperature=0))
     try:

@@ -1,7 +1,18 @@
 import os
 from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
-SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
+
+
+def _secret(name):
+    """From the environment, or from the Docker secret of the same name, so commands run in the container work too."""
+    file = Path('/run/secrets') / name.lower()
+    value = os.getenv(name) or (file.read_text('utf-8').strip() if file.is_file() else '')
+    if not value:
+        raise KeyError(name)
+    return value
+
+
+SECRET_KEY = _secret('DJANGO_SECRET_KEY')
 # Explicit local debugging opt-in; never expose debug pages by default.
 DEBUG = os.getenv('DJANGO_DEBUG', '0') == '1'
 ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost').split(',')
@@ -52,7 +63,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql',
     'NAME': os.getenv('POSTGRES_DB', 'ragdb'),
     'USER': os.getenv('POSTGRES_USER', 'raguser'),
-    'PASSWORD': os.environ['POSTGRES_PASSWORD'],
+    'PASSWORD': _secret('POSTGRES_PASSWORD'),
     'HOST': os.getenv('POSTGRES_HOST', 'db'),
     'PORT': os.getenv('POSTGRES_PORT', '5432')}}
 from config.database_pool import configure_database

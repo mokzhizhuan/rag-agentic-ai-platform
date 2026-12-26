@@ -5,7 +5,7 @@ Copies chosen files from a shared folder or a Git repository into a person's Kno
 | Source | Support |
 |---|---|
 | Folder on the server | Works; tested with real folders |
-| Git repository (GitHub REST format) | Adapter only; tested against a local server that imitates the replies. Not tried against GitHub, GitHub Enterprise or Gitea |
+| Git repository (GitHub REST format) | Tested with a real, disposable Gitea 1.24 server: private repository, read-only token, pages, rename, deletion, outage and withdrawn token. **Not tried against GitHub or GitHub Enterprise** |
 
 ## Allow a source (administrator)
 
@@ -41,6 +41,7 @@ In the development stack, `RAG_SOURCES` goes in `.env` and the path must exist i
 |---|---|
 | Role or source removed, or the source refuses access | Its documents are hidden from every search, answer, graph and preview at once. They return after the next successful sync |
 | Access not confirmed for 72 hours | Hidden, because permission is uncertain |
+| Long listing in several pages | All pages are read from one commit, so a push in between cannot mix two states |
 | Source unreachable, listing incomplete, or suddenly empty | Nothing is deleted. The sync is tried again, later each time, and honours a requested wait |
 | File deleted at the source, seen in a complete listing | The copy is deleted; its name stays as a record |
 | New version cannot be indexed | The previous version stays searchable and is marked **Not updated** |
@@ -51,6 +52,10 @@ In the development stack, `RAG_SOURCES` goes in `.env` and the path must exist i
 - Links inside the folder are never followed, at any level, and names such as `..` are refused.
 - Repository calls never follow redirects. Addresses on this machine, the private network or a cloud's metadata service are refused unless the administrator allowed the private network.
 - Files pass the same checks and quotas as uploads. Server paths, addresses and tokens are not shown to people, stored in the database or logged.
+
+## Test with a real server
+
+`backend/connectors/live_repository_test.py` runs against an empty, disposable Gitea server; the commands are at the top of the file. It is not part of CI. Never point it at a server with real repositories: it creates and deletes them.
 
 ## Limits
 

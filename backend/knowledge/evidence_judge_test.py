@@ -153,6 +153,20 @@ class CalibrationTests(ResearchCase):
         self.assertAlmostEqual(model_router._yes(options(Yes=-.105, No=-2.303, maybe=-5)), .9, 2)
         self.assertIsNone(model_router._yes(options(maybe=-.1)))
 
+    def test_the_request_asks_for_probabilities_and_little_memory(self):
+        lines = [b'{"response":"Yes","logprobs":[{"token":"Yes","logprob":-0.1,"top_logprobs":[{"token":"Yes","logprob":-0.105},{"token":"No","logprob":-2.303}]}]}',
+                 b'{"done":true,"prompt_eval_count":60,"eval_count":1}']
+        router = model_router.ModelRouter([model_router.Route("local", "llama3.2", 1)], model_router.ollama_provider)
+        with patch("requests.post") as post:
+            reply = post.return_value.__enter__.return_value
+            reply.status_code, reply.iter_lines.side_effect = 200, lambda: iter(lines)
+            result = router.generate("Is it so?", "a", difficulty=1, limit=1, scored=True)
+            body = post.call_args.kwargs["json"]
+            self.assertAlmostEqual(result["probability"], .9, 2)
+            self.assertEqual((body["logprobs"], body["options"]), (True, dict(num_predict=1, num_ctx=4096, temperature=0)))
+            self.assertIsNone(router.generate("Explain it. " * 900, "a", difficulty=1)["probability"])
+            self.assertEqual(post.call_args.kwargs["json"]["options"]["num_ctx"], 8192)
+
     def test_calibration_runs_on_opened_sets_and_cleans_up(self):
         def generator(question, owner, ids):
             return (lambda prompt, scored=False: .9 if "price" in prompt else .2), {}
