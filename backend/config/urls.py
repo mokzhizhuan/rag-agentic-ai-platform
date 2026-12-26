@@ -4,7 +4,7 @@ from core.views import health, me, provider_catalog, provider_info
 from core.integration_views import system_readiness
 from core.capability_views import ai_capabilities
 
-from knowledge.views import documents, document_detail, reindex, semantic_search
+from knowledge.views import documents, document_detail, passage, passage_picture, reindex, semantic_search
 from knowledge.lab_views import research_lab
 from knowledge import ai_views
 from knowledge.comparison_views import retrieval_comparison
@@ -22,6 +22,8 @@ urlpatterns = [
     path('api/ai/capabilities/', ai_capabilities),
     path('api/knowledge/documents/', documents),
     path('api/knowledge/documents/<int:pk>/', document_detail),
+    path('api/knowledge/documents/<int:pk>/passages/<int:chunk_id>/', passage),
+    path('api/knowledge/documents/<int:pk>/passages/<int:chunk_id>/picture/', passage_picture),
     path('api/knowledge/reindex/', reindex),
     path('api/knowledge/search/', semantic_search),
     path('api/knowledge/research-lab/', research_lab),

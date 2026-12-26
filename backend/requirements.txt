@@ -8,6 +8,8 @@ Pillow>=10,<13
 reportlab>=4.2,<5
 pgvector==0.4.1
 pypdf==6.1.1
+# Tables and page pictures; includes pypdfium2.
+pdfplumber==0.11.8
 python-docx==1.2.0
 requests==2.32.5
 tree-sitter>=0.24,<0.26

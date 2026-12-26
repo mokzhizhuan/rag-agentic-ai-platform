@@ -25,6 +25,21 @@ def validate_archive(binary, required):
             raise ValueError('Encrypted or corrupt document archive')
 
 
+def column_names(row):
+    """The first row of a table names its columns when it holds text only."""
+    names = ['' if v is None else ' '.join(str(v).split())[:200] for v in row]
+    filled = [n for n in names if n]
+    return names if len(filled) >= 2 and len(set(filled)) == len(filled) and not any(
+        n.replace(',', '').replace('.', '').replace('-', '').isdigit() for n in filled) else None
+
+
+def with_columns(headers, row):
+    """Location details that let one cell be read together with its column."""
+    if not headers or not any(v not in (None, '') for v in row):
+        return {}
+    return dict(headers=headers, cells=['' if v is None else ' '.join(str(v).split())[:200] for v in row])
+
+
 def extract_structured(filename, binary):
     if not binary or len(binary) > MAX_UPLOAD:
         raise ValueError('Empty document or 10 MB upload limit exceeded')
@@ -49,11 +64,13 @@ def extract_structured(filename, binary):
         return json.dumps([None if v is None else str(v) for v in row], ensure_ascii=False)
 
     if suffix == '.csv':
+        headers = None
         for number, row in enumerate(csv.reader(StringIO(binary.decode('utf-8-sig'), newline=''), strict=True), 1):
             if number > MAX_BLOCKS:
                 raise ValueError('CSV row limit exceeded')
             if any(v.strip() for v in row):
-                add(row_text(row), row=number, kind='row')
+                add(row_text(row), row=number, kind='row', **with_columns(headers, row))
+                headers = headers if number > 1 else column_names(row)
     elif suffix == '.xlsx':
         from openpyxl import load_workbook
         validate_archive(binary, ('[Content_Types].xml', 'xl/workbook.xml'))
@@ -65,12 +82,14 @@ def extract_structured(filename, binary):
             for sheet in book.worksheets:
                 if (sheet.max_column or 0) > MAX_COLUMNS or (sheet.max_row or 0) > MAX_BLOCKS:
                     raise ValueError('Worksheet dimension limit exceeded')
+                headers = None
                 for number, row in enumerate(sheet.iter_rows(values_only=True), 1):
                     seen_rows += 1
                     if seen_rows > MAX_BLOCKS:
                         raise ValueError('Workbook row limit exceeded')
                     if any(v is not None for v in row):
-                        add(row_text(row), worksheet=sheet.title, row=number, kind='row')
+                        add(row_text(row), worksheet=sheet.title, row=number, kind='row', **with_columns(headers, row))
+                        headers = headers if number > 1 else column_names(row)
         finally:
             book.close()
     elif suffix == '.docx':
@@ -89,9 +108,12 @@ def extract_structured(filename, binary):
                     section = item.text[:500]
                 add(item.text, section=section, paragraph=number, kind='paragraph')
             elif isinstance(item, Table):
+                headers = None
                 for row_number, row in enumerate(item.rows, 1):
-                    add(row_text([cell.text for cell in row.cells]), section=section,
-                        table=number, row=row_number, kind='table_row')
+                    values = [cell.text for cell in row.cells]
+                    add(row_text(values), section=section, table=number, row=row_number, kind='table_row',
+                        **with_columns(headers, values))
+                    headers = headers if row_number > 1 else column_names(values)
     elif suffix == '.pdf':
         from pypdf import PdfReader
         reader = PdfReader(BytesIO(binary))

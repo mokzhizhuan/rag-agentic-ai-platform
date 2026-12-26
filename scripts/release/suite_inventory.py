@@ -18,6 +18,7 @@ FIXTURE = '/tmp/phase10-9-7E-8I-integrated-bundle-v2.json'
 ADVANCED_AI_TESTS = [
     'knowledge.ai_observability_integration_test',
     'knowledge.ai_search_api_test',
+    'knowledge.document_layout_test',
     'knowledge.governance_integration_test',
     'knowledge.graph_store_integration_test',
     'knowledge.ml_search_integration_test',
