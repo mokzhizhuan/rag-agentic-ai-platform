@@ -5,6 +5,8 @@ import time
 from collections import OrderedDict
 from threading import Event, Lock
 
+from core.ai_resources import has_turn
+
 
 class VectorCache:
     def __init__(self, size=512, ttl=900, clock=time.monotonic):
@@ -52,7 +54,7 @@ class VectorCache:
             self._finished(missing, done)
         late = {}
         for key, (event, text) in others.items():
-            event.wait(30)
+            event.wait(0 if has_turn() else 30)
             with self.lock:
                 entry = self.entries.get(key)
             if entry:

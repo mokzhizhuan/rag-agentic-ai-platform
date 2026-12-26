@@ -1561,5 +1561,8 @@
   "Third sealed set, measured once": "세 번째 봉인 질문 모음, 한 번만 측정함",
   "Fifth development set": "다섯 번째 개발용 질문 모음",
   "Fourth sealed set, measured once": "네 번째 봉인 질문 모음, 한 번만 측정함",
-  "The local model did not answer": "로컬 모델이 응답하지 않았습니다"
+  "The local model did not answer": "로컬 모델이 응답하지 않았습니다",
+  "Fifth sealed set, measured once": "다섯 번째 봉인 질문 모음, 한 번만 측정함",
+  "Sixth development set": "여섯 번째 개발용 질문 모음",
+  "Public documents": "공개 문서"
 }

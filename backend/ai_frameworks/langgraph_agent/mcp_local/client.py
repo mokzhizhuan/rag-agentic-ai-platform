@@ -40,7 +40,7 @@ def child_env(owner, *, knowledge=False):
                 raise MCPError('mcp_config_error')
             env['RAG_MCP_DB_' + key] = str(value)
         for key in ('EMBEDDING_PROVIDER', 'OLLAMA_EMBED_MODEL', 'OLLAMA_BASE_URL', 'RAG_TOP_K', 'RAG_MIN_SIMILARITY',
-                    'RAG_AI_RESOURCES', 'RAG_AI_WAIT_SECONDS', 'RAG_AI_CONNECT_SECONDS',
+                    'RAG_AI_RESOURCES', 'RAG_AI_WAIT_SECONDS', 'RAG_AI_QUEUE_SECONDS', 'RAG_AI_CONNECT_SECONDS',
                     'RAG_AI_READ_SECONDS', 'RAG_AI_CONNECT_RETRIES', 'RAG_AI_BREAKER_FAILURES',
                     'RAG_AI_BREAKER_SECONDS', 'RAG_AI_KEEP_ALIVE_SECONDS'):
             if key in os.environ:

@@ -1,0 +1,117 @@
+# Everyday wording, and twins in which one changed condition leaves no answer. Used while building.
+[en]
+doc | key | Lost keys are replaced for USD 25.
+doc | quiet | The reading garden is a phone-free area.
+doc | late | Library books may be kept for 21 days.
+doc | kids | Children under 6 travel free on weekdays.
+doc | heat | The pool is heated to 27 degrees.
+doc | doctor | Night calls are answered by Dr. Imogen Slater.
+doc | load | The goods lift MX-40 carries up to 600 kg.
+doc | load_2 | The goods lift MX-46 carries up to 900 kg.
+doc | bins | Batteries go into the yellow box by the entrance.
+doc | print | Colour copies cost 30 cents each.
+doc | opening | The bakery opens at 6:40 am.
+doc | river | The footbridge is 88 metres long.
+q | paraphrase | I dropped my key down a drain. What will that set me back? | key | 25
+q | paraphrase | Can I ring my mum from the reading garden? | quiet | phone-free
+q | paraphrase | How long can I hang on to a book? | late | 21
+q | paraphrase | Will I pay for my four-year-old on a Tuesday? | kids | free
+q | paraphrase | Is the water in the pool warm? | heat | 27
+q | paraphrase | It's 3 am and I need medical help. Who picks up? | doctor | Imogen Slater
+q | paraphrase | Would the MX-40 cope with half a tonne? | load | 600
+q | paraphrase | Where do I get rid of dead batteries? | bins | yellow
+q | paraphrase | From when can I buy fresh rolls in the morning? | opening | 6:40
+q | unanswerable | What do I pay for a black-and-white copy? | |
+q | unanswerable | Will I pay for my four-year-old on a Sunday? | |
+q | unanswerable | How long can I hang on to a film? | |
+q | unanswerable | Would the MX-60 cope with half a tonne? | |
+q | unanswerable | How wide is the footbridge? | |
+q | unanswerable | Where do I get rid of old medicine? | |
+q | unanswerable | When does the bakery close? | |
+[zh]
+doc | dog | 狗狗必须拴着绳子才能进院子。
+doc | tea | 免费茶水放在走廊尽头。
+doc | lens | 隐形眼镜验光大约需要20分钟。
+doc | ring | 戒指改大小要等五天。
+doc | plant | 仙人掌一个月浇一次水就够。
+doc | lawyer | 租房纠纷由唐以宁律师处理。
+doc | crane | 吊车TC-41最高能升到32米。
+doc | umbrella | 爱心雨伞在三号窗口领取。
+doc | massage | 足疗每次收费118元。
+doc | kiln | 陶窑每逢周五开火。
+doc | tower | 钟楼的墙厚2米。
+doc | kids | 工作日小学生进馆免票。
+q | paraphrase | 能让我家小狗自己在院子里跑吗？ | dog | 拴
+q | paraphrase | 口渴了，哪里有不花钱的喝的？ | tea | 走廊尽头
+q | paraphrase | 想配隐形眼镜，测视力要花多长时间？ | lens | 20
+q | paraphrase | 戒指戴着太紧，几天能弄好？ | ring | 五天
+q | paraphrase | 仙人掌隔多久喝一次水？ | plant | 一个月
+q | paraphrase | 房东不退押金，该找哪位帮忙？ | lawyer | 唐以宁
+q | paraphrase | 突然下雨没带伞，去哪儿借？ | umbrella | 三号窗口
+q | paraphrase | 想按按脚，得准备多少钱？ | massage | 118
+q | paraphrase | 哪天能看到烧陶？ | kiln | 周五
+q | unanswerable | 肩颈按摩要准备多少钱？ | |
+q | unanswerable | 星期天小学生进馆要买票吗？ | |
+q | unanswerable | 项链断了几天能修好？ | |
+q | unanswerable | 吊车TC-61最高能升到多少米？ | |
+q | unanswerable | 钟楼有多高？ | |
+q | unanswerable | 孩子的抚养权纠纷该找哪位帮忙？ | |
+q | unanswerable | 玫瑰隔多久喝一次水？ | |
+[ja]
+doc | snow | スノーボードの貸し出しは1日3800円です。
+doc | lift | リフトは風速20メートルで止まります。
+doc | locker | 貴重品は受付の金庫に預けてください。
+doc | lesson | 初心者向けの教室は午前9時半に始まります。
+doc | ski | スキー板の手入れは当日中に仕上がります。
+doc | nurse | けがの手当ては看護師の有馬つぐみが行います。
+doc | gondola | ゴンドラGD-42は一度に10人まで乗れます。
+doc | glove | 忘れ物は一か月間保管します。
+doc | dinner | 月曜日の夜は食堂が休みです。
+doc | night | 夜の滑走は土曜日だけです。
+doc | slope | 一番長いコースは4キロあります。
+doc | senior | 平日は65歳以上の方のリフト券が半額です。
+q | paraphrase | 板を持っていません。スノーボードを借りるといくらかかりますか？ | snow | 3800
+q | paraphrase | どれくらい風が強いとリフトに乗れなくなりますか？ | lift | 20
+q | paraphrase | 財布を持ったまま滑りたくないのですが、どこに置けますか？ | locker | 金庫
+q | paraphrase | 初めて滑る人は何時に集まればいいですか？ | lesson | 9時半
+q | paraphrase | 朝スキー板を整備に出したら、いつ返ってきますか？ | ski | 当日
+q | paraphrase | 転んで血が出たら誰に診てもらえますか？ | nurse | 有馬つぐみ
+q | paraphrase | 手袋を置いてきてしまいました。いつまで取っておいてもらえますか？ | glove | 一か月
+q | paraphrase | 食堂で晩ごはんを食べられない曜日はありますか？ | dinner | 月曜日
+q | paraphrase | 日が沈んでからも滑れる日はいつですか？ | night | 土曜日
+q | unanswerable | スキー靴を借りるといくらかかりますか？ | |
+q | unanswerable | 日曜日に70歳の父と行くと父の券は安くなりますか？ | |
+q | unanswerable | 上級者向けの教室は何時に始まりますか？ | |
+q | unanswerable | ゴンドラGD-62には何人乗れますか？ | |
+q | unanswerable | 一番長いコースの傾きは何度ですか？ | |
+q | unanswerable | 食堂で朝ごはんを食べられない曜日はありますか？ | |
+q | unanswerable | スノーボードの手入れは誰がしますか？ | |
+[ko]
+doc | dye | 머리 염색은 두 시간쯤 걸립니다.
+doc | cut | 어린이 커트는 13000원입니다.
+doc | book | 예약을 바꾸려면 하루 전에 알려 주세요.
+doc | park | 차는 건물 뒤 공터에 세우세요.
+doc | wash | 머리를 감겨 드리는 것은 요금에 들어 있습니다.
+doc | bride | 신부 화장은 표나래 실장이 맡습니다.
+doc | chair | 의자 HC-43은 150킬로그램까지 버팁니다.
+doc | cat | 가게에 사는 고양이의 이름은 두부입니다.
+doc | closed | 매달 셋째 수요일은 쉽니다.
+doc | perm | 파마한 날에는 머리를 감지 마세요.
+doc | mirror | 가장 큰 거울은 높이가 2미터입니다.
+doc | student | 평일에는 대학생에게 2할을 깎아 줍니다.
+q | paraphrase | 머리 색을 바꾸려면 얼마나 앉아 있어야 해요? | dye | 두 시간
+q | paraphrase | 일곱 살 아들 머리를 자르면 얼마예요? | cut | 13000
+q | paraphrase | 약속 시간을 옮기고 싶으면 언제까지 말해야 해요? | book | 하루 전
+q | paraphrase | 운전해서 가면 어디에 대면 돼요? | park | 공터
+q | paraphrase | 샴푸하면 돈을 더 내야 하나요? | wash | 들어
+q | paraphrase | 결혼식 날 얼굴은 누가 꾸며 줘요? | bride | 표나래
+q | paraphrase | 거기 사는 야옹이는 뭐라고 불러요? | cat | 두부
+q | paraphrase | 헛걸음하지 않으려면 어느 날을 피해야 해요? | closed | 셋째 수요일
+q | paraphrase | 파마하고 그날 밤에 샴푸해도 되나요? | perm | 마세요
+q | unanswerable | 파마하려면 얼마나 앉아 있어야 해요? | |
+q | unanswerable | 토요일에 대학생이 가면 싸게 해 주나요? | |
+q | unanswerable | 어른 머리를 자르면 얼마예요? | |
+q | unanswerable | 의자 HC-63은 몇 킬로그램까지 버티나요? | |
+q | unanswerable | 가장 큰 거울은 얼마예요? | |
+q | unanswerable | 신랑 화장은 누가 해 줘요? | |
+q | unanswerable | 거기 사는 고양이는 몇 살이에요? | |

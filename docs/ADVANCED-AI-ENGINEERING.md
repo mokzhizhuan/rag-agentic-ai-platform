@@ -28,6 +28,9 @@ API: `POST /api/knowledge/ai-search/` with `question`, `ids` (1–20) and `mode`
 | `RAG_EVIDENCE_JUDGE` | `1` | Let the calibrated local model judge which linked statements answer. `0` leaves only the rules |
 | `RAG_RESEARCH_REWORDED` | `0` | `1` adds support for questions in other words than the document. It answers far more of them, but on sealed questions it refused too little ([decision](operations/RELEASE-DECISION.md)) |
 | `RAG_RESEARCH_ROUTING` | `0` | `1` checks each question only as much as it needs, with a second embedding model and a smaller judge. Needs two more local models; see [below](#the-evidence-route-an-experiment) |
+| `RAG_RESEARCH_COMPACT` | `0` | `1` uses a route with one embedding model that leaves the chat model loaded, for small servers. See [below](#the-compact-route-an-experiment) |
+| `OLLAMA_EMBED_MAPPED` | `0` | `1` reads the embedding model from its file, so the chat model fits beside it in 3.5 GB. Same answers |
+| `RAG_AI_QUEUE_SECONDS` | `0` | Up to `120`: how long a request may wait for the local model. `0` keeps `RAG_AI_WAIT_SECONDS`, at most 30 |
 | `RAG_REUSE_JUDGEMENTS` | `1` | Keep the model's yes/no replies for 15 minutes, per person and exact passage text. Numbers only, no text |
 | `RAG_SHORT_CALL_TURNS` | `1` | Embeddings and yes/no questions take turns within one process. With `RAG_AI_RESOURCES=1` a queue across processes does this |
 | `RAG_RESEARCH_EXPANSION`, `_EVIDENCE`, `_CHARACTERS`, `_SECONDS` | `3`, `8`, `12000`, `90` | Extra searches, passages, text and time per research answer |
@@ -117,6 +120,37 @@ docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.sta
 ```
 
 Remove the setting, or set it to `0`, to go back at once. Nothing is stored that depends on it.
+
+## The compact route, an experiment
+
+Off by default, and [on hold](operations/RELEASE-DECISION.md). `RAG_RESEARCH_COMPACT=1` works like the route above, with these differences:
+
+- No second embedding model. Statements are ordered by the vectors the documents already have, so nothing is indexed again.
+- The judge gets one instruction for what counts and what does not, sees at most four chains, and a stricter second question when unsure.
+- A weekday in a question is a time and not a name, "Dr. Slater" is not cut in two, and a rule for weekdays never settles a question about Sunday.
+- All model calls of one question share one turn in the queue, first come, first served, together with Standard. A full queue is an error, never "not in your documents".
+- The judge and the embedding model are read from their files. When memory is short they give way, and the chat model stays.
+
+To try it, install the judge. Windows PowerShell, with Ollama on the computer:
+
+```powershell
+ollama pull qwen2.5:1.5b
+```
+
+Ubuntu, with the bundled Ollama:
+
+```bash
+docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec ollama ollama pull qwen2.5:1.5b
+```
+
+Add these lines to `.env.network` (Windows) or `.env.staging` (Ubuntu) and start the workspace again:
+
+```text
+RAG_RESEARCH_COMPACT=1
+RAG_AI_QUEUE_SECONDS=90
+```
+
+Set both to `0` and start again to go back. Nothing is stored that depends on them.
 
 ## Background research
 

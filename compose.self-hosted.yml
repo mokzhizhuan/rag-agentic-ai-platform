@@ -30,6 +30,7 @@ x-application-environment: &application-environment
   OLLAMA_BASE_URL: http://host.docker.internal:11434
   OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-llama3.2}
   OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-granite-embedding:278m}
+  OLLAMA_EMBED_MAPPED: ${OLLAMA_EMBED_MAPPED:-0}
   # Passages given to the model per question. The app default of 2 misses more in long documents.
   RAG_TOP_K: "5"
   # Research mode. The last two are experiments and stay off; see docs/ADVANCED-AI-ENGINEERING.md.
@@ -37,6 +38,7 @@ x-application-environment: &application-environment
   RAG_EVIDENCE_JUDGE: ${RAG_EVIDENCE_JUDGE:-1}
   RAG_RESEARCH_REWORDED: ${RAG_RESEARCH_REWORDED:-0}
   RAG_RESEARCH_ROUTING: ${RAG_RESEARCH_ROUTING:-0}
+  RAG_RESEARCH_COMPACT: ${RAG_RESEARCH_COMPACT:-0}
   RAG_TASK_EXECUTION_MODE: celery
   RAG_AGENT_CACHE_BACKEND: redis
   RAG_PHASE13_DJANGO_CACHE: "1"
@@ -50,6 +52,7 @@ x-application-environment: &application-environment
   RAG_PHASE13_QUOTAS: "1"
   RAG_AI_RESOURCES: "1"
   RAG_AI_WAIT_SECONDS: "30"
+  RAG_AI_QUEUE_SECONDS: ${RAG_AI_QUEUE_SECONDS:-0}
   # Keep models loaded for 15 minutes; reloading after every pause makes answers slow.
   RAG_AI_KEEP_ALIVE_SECONDS: "900"
   LANGFLOW_ENABLED: "false"

@@ -9,7 +9,7 @@ statement per step, each about the thing the one before names for the first time
 Everything returned is copied from a source.
 """
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from . import evidence_time
@@ -325,16 +325,22 @@ def _leads(text):
     return bool(names) and text.find(names[0]) <= 16
 
 
-def _sentences(text):
-    """Sentences in order, with an empty string where a paragraph ends."""
+def _sentences(text, titles=False):
+    """Sentences in order, with an empty string where a paragraph ends. titles: "Dr. Slater" is not cut in two."""
     for block in re.split(r"\n\s*\n", text[:2000]):
+        begun = ""
         for part in SENTENCE.split(block):
             if part and part.strip():
-                yield " ".join(part.split())
+                begun = " ".join([*begun.split(), *part.split()])
+                if not (titles and _TITLE.search(begun)):
+                    yield begun
+                    begun = ""
+        if begun:
+            yield begun
         yield ""
 
 
-def statements(rows, loose=False):
+def statements(rows, loose=False, titles=False):
     """Sentences and table cells of these passages. Instruction-like sentences are left out.
 
     loose: any sentence that names nothing at its start also counts as going on about the one before.
@@ -346,7 +352,7 @@ def statements(rows, loose=False):
         if source.get("kind") == "row" and source.get("row") == 1 and not source.get("cells"):
             continue  # The passage that only lists the column names.
         cells, last = table_cells(source), None
-        for text, header, label, doubtful in cells or [(t, "", "", any(w in t for w in unsure)) for t in _sentences(row["text"])]:
+        for text, header, label, doubtful in cells or [(t, "", "", any(w in t for w in unsure)) for t in _sentences(row["text"], titles)]:
             if not text:
                 last = None  # A new paragraph starts with a new subject.
             elif len(text) <= 600 and not suspicious(text):
@@ -778,6 +784,17 @@ _BEGINS = re.compile(r"\b(?:start|begin|apply|applies|valid|take effect|in force
 _FUNCTION = re.compile(r"[的在是有会可能最多少几什哪为和与及从到把被里上中号每该这那本はがをにのでとへもやか은는이가을를의에와과도로하]")
 
 
+_WEEKEND = re.compile(r"\b(?:saturday|sunday|weekend)s?\b|周[六日末天]|星期[六日天]|礼拜[六日天]|[土日]曜|土日|週末|토요일|일요일|주말", re.I)
+_WEEKDAY = re.compile(r"\bweek ?days?\b|\b(?:mon|tues|wednes|thurs|fri)days?\b|工作日|平日|周[一二三四五]|星期[一二三四五]|[月火水木金]曜|평일|[월화수목금]요일", re.I)
+_DAYS = frozenset("Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split())
+_TITLE = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Prof|St)\.$")
+
+
+def everyday(need):
+    """"On a Tuesday" is a time, not the name of something that has to appear in the documents."""
+    return replace(need, names=[n for n in need.names if n.rstrip("s") not in _DAYS])
+
+
 def contradicts(need, chain):
     """Why a chain cannot answer, whatever a model says about it, or an empty string.
 
@@ -794,6 +811,9 @@ def contradicts(need, chain):
         return "other_unit"  # 14 kilometres is not how long a crossing takes.
     if need.kind == "date" and last.period.published and not last.period.start and _BEGINS.search(question):
         return "publication_date"
+    stated = " ".join(s.folded for s in chain)
+    if _WEEKEND.search(question) and not _WEEKDAY.search(question) and _WEEKDAY.search(stated) and not _WEEKEND.search(stated):
+        return "other_day"
     subject = first.subject
     if subject and not first.header and subject not in question and not first.codes & need.codes:
         for size in range(len(subject) - 2, 1, -1):
@@ -801,7 +821,7 @@ def contradicts(need, chain):
             if at >= 0:
                 follows = question[at + size:]
                 named = re.match(r"\s?[一-鿿ァ-ヴー가-힣]{2}", follows)
-                if own[:2] not in question and named and re.fullmatch(r"[一-鿿ァ-ヴー가-힣]{2,}", own) and not _FUNCTION.match(follows.lstrip()[:1]) and not _FUNCTION.search(own):
+                if own[:2] not in question and named and named.group()[-1] not in "은는이가을를의에" and re.fullmatch(r"[一-鿿ァ-ヴー가-힣]{2,}", own) and not _FUNCTION.match(follows.lstrip()[:1]) and not _FUNCTION.search(own):
                     return "other_thing"
                 break
     return ""

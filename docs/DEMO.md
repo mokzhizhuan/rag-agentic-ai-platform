@@ -26,13 +26,13 @@ In **AI Assistant**, choose **Standard RAG** as the mode, **Ollama** as the prov
 
 | Time | Do this | What the reviewer should see |
 |---|---|---|
-| 0:00 | Ask `Where do I get rid of an old pump?` | A question in other words than the document: "Used pumps can be handed in at the yard gate, free of charge." with its source. This needs `RAG_RESEARCH_ROUTING=1`, two more models and 6 GB for them ([how](ADVANCED-AI-ENGINEERING.md#the-evidence-route-an-experiment)). Without it, a refusal appears |
+| 0:00 | Ask `Where do I get rid of an old pump?` | A question in other words than the document: "Used pumps can be handed in at the yard gate, free of charge." with its source. This needs `RAG_RESEARCH_COMPACT=1` and one more model ([how](ADVANCED-AI-ENGINEERING.md#the-compact-route-an-experiment)). Without it, a refusal appears |
 | 0:25 | Ask in Japanese: `HP-200のメーカーは何時間以内に修理依頼に対応しますか？` ("Within how many hours does the maker of the HP-200 answer repair requests?") | Two sentences from two English files: Tanaka Industrial makes the pump, and Tanaka Industrial answers within 6 hours. Open **Sources**: **Found through** names the link |
 | 1:00 | Ask `When does the service counter close?` | No choice is made between two equal documents: 17:30 and 18:00 are both shown, each with its source, under "Your documents disagree" |
-| 1:25 | Ask `How many people work for the maker of the HP-200?` | A refusal: "One step is documented, but the document that completes it is missing." Nothing is guessed |
+| 1:25 | Ask `How heavy is the harbour pump HP-200?` | A refusal: the documents give its price, pressure and warranty, but no weight. 8 bar is not offered as an answer |
 | 1:45 | Sign in as `bob` in a private window and ask `When does the service counter close?` | Nothing is found: Alice's documents do not exist for Bob. The server answers the same for her document's address, which `core.owner_isolation_test` checks for every route |
 | 2:10 | As `alice`, delete `returns.txt`, then open the first conversation again | The answer is hidden, because the document it quotes is gone |
-| 2:35 | Show the table [Speed and memory](MEASURED-RELIABILITY.md#speed-and-memory) | Four people at once: slowest 5% from 11.4 to 8.0 seconds, measured on development questions, and why it does not fit an 8 GB server |
+| 2:35 | Start a long question in **Research** in a second window, and ask in **Standard** at the same time. Then show [Memory on the staging server](MEASURED-RELIABILITY.md#memory-on-the-staging-server) | Both are answered, one after the other. In 3.5 GB, 144 of 144 answers were completed |
 
 ### If there is more time
 
@@ -53,8 +53,8 @@ On Windows, use `--env-file .env.network -f compose.self-hosted.yml` instead.
 ## Say these limits before being asked
 
 - The questions are synthetic and written by the same AI agent as the code. No person has reviewed the answers.
-- On 160 sealed questions the experimental route answered 79% correctly, the shipped version 51%, and the goal was 80%. It is off by default because it missed that goal, the one for reworded questions and the one for refusals. Details: [Measured reliability](MEASURED-RELIABILITY.md).
-- One local model judges the evidence for everyone, so four people at once can wait about 11 seconds, or 8 with the experimental route.
+- On 160 new sealed questions the compact route answered 65% correctly, the earlier route 73%, the shipped version 49%, and the goal was 80%. Both routes are off by default because they missed it. Details: [Measured reliability](MEASURED-RELIABILITY.md).
+- One local model judges the evidence for everyone, so four people at once can wait about 11 seconds, or 5 to 6 with the compact route.
 - Research answers facts by quoting. It does not summarise well with a small local model.
 - Charts and photos are not interpreted, only text and ruled tables.
 
