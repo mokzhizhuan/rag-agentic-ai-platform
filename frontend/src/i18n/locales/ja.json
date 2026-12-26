@@ -1563,5 +1563,6 @@
   "Fourth sealed set, measured once": "4つ目の封印された質問集（測定は一度だけ）",
   "The local model did not answer": "ローカルモデルが応答しませんでした",
   "Fifth sealed set, measured once": "5つ目の封印された質問集（測定は一度だけ）",
-  "Sixth development set": "6つ目の開発用質問集"
+  "Sixth development set": "6つ目の開発用質問集",
+  "Public documents": "公開文書"
 }

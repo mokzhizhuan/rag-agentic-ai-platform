@@ -1,0 +1,138 @@
+{
+ "set": "public1",
+ "repository": "https://github.com/kubernetes/website",
+ "commit": "0efa660f0f281d34ef268eb54c2d8bd5d333a4dd",
+ "licence": "CC BY 4.0",
+ "attribution": "The Kubernetes Authors",
+ "changes": "Markup, links and shortcodes removed; single paragraphs taken.",
+ "passages": [
+  {
+   "passage": "en:skew2",
+   "path": "content/en/releases/version-skew-policy.md"
+  },
+  {
+   "passage": "en:skew3",
+   "path": "content/en/releases/version-skew-policy.md"
+  },
+  {
+   "passage": "en:skew6",
+   "path": "content/en/releases/version-skew-policy.md"
+  },
+  {
+   "passage": "en:skew8",
+   "path": "content/en/releases/version-skew-policy.md"
+  },
+  {
+   "passage": "en:skew15",
+   "path": "content/en/releases/version-skew-policy.md"
+  },
+  {
+   "passage": "en:skew27",
+   "path": "content/en/releases/version-skew-policy.md"
+  },
+  {
+   "passage": "en:large0",
+   "path": "content/en/docs/setup/best-practices/cluster-large.md"
+  },
+  {
+   "passage": "en:large1",
+   "path": "content/en/docs/setup/best-practices/cluster-large.md"
+  },
+  {
+   "passage": "en:large6",
+   "path": "content/en/docs/setup/best-practices/cluster-large.md"
+  },
+  {
+   "passage": "zh:secret3",
+   "path": "content/zh-cn/docs/concepts/configuration/secret.md"
+  },
+  {
+   "passage": "zh:secret21",
+   "path": "content/zh-cn/docs/concepts/configuration/secret.md"
+  },
+  {
+   "passage": "zh:secret24",
+   "path": "content/zh-cn/docs/concepts/configuration/secret.md"
+  },
+  {
+   "passage": "zh:secret27",
+   "path": "content/zh-cn/docs/concepts/configuration/secret.md"
+  },
+  {
+   "passage": "zh:secret37",
+   "path": "content/zh-cn/docs/concepts/configuration/secret.md"
+  },
+  {
+   "passage": "zh:secret40",
+   "path": "content/zh-cn/docs/concepts/configuration/secret.md"
+  },
+  {
+   "passage": "zh:secret46",
+   "path": "content/zh-cn/docs/concepts/configuration/secret.md"
+  },
+  {
+   "passage": "ja:pod3",
+   "path": "content/ja/docs/concepts/workloads/pods/pod-lifecycle.md"
+  },
+  {
+   "passage": "ja:pod11",
+   "path": "content/ja/docs/concepts/workloads/pods/pod-lifecycle.md"
+  },
+  {
+   "passage": "ja:pod14",
+   "path": "content/ja/docs/concepts/workloads/pods/pod-lifecycle.md"
+  },
+  {
+   "passage": "ja:pod21",
+   "path": "content/ja/docs/concepts/workloads/pods/pod-lifecycle.md"
+  },
+  {
+   "passage": "ja:pod36",
+   "path": "content/ja/docs/concepts/workloads/pods/pod-lifecycle.md"
+  },
+  {
+   "passage": "ja:pod46",
+   "path": "content/ja/docs/concepts/workloads/pods/pod-lifecycle.md"
+  },
+  {
+   "passage": "ja:pod47",
+   "path": "content/ja/docs/concepts/workloads/pods/pod-lifecycle.md"
+  },
+  {
+   "passage": "ja:pod51",
+   "path": "content/ja/docs/concepts/workloads/pods/pod-lifecycle.md"
+  },
+  {
+   "passage": "ko:map0",
+   "path": "content/ko/docs/concepts/configuration/configmap.md"
+  },
+  {
+   "passage": "ko:map3",
+   "path": "content/ko/docs/concepts/configuration/configmap.md"
+  },
+  {
+   "passage": "ko:map6",
+   "path": "content/ko/docs/concepts/configuration/configmap.md"
+  },
+  {
+   "passage": "ko:map7",
+   "path": "content/ko/docs/concepts/configuration/configmap.md"
+  },
+  {
+   "passage": "ko:map9",
+   "path": "content/ko/docs/concepts/configuration/configmap.md"
+  },
+  {
+   "passage": "ko:map22",
+   "path": "content/ko/docs/concepts/configuration/configmap.md"
+  },
+  {
+   "passage": "ko:ttl0",
+   "path": "content/ko/docs/concepts/workloads/controllers/ttlafterfinished.md"
+  },
+  {
+   "passage": "ko:ttl6",
+   "path": "content/ko/docs/concepts/workloads/controllers/ttlafterfinished.md"
+  }
+ ]
+}

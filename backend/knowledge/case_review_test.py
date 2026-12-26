@@ -1,6 +1,7 @@
 """Only a person's own signature makes a case human-reviewed."""
 import csv
 import io
+import json
 import tempfile
 from hashlib import sha256
 from io import StringIO
@@ -60,3 +61,38 @@ class ReviewTests(SimpleTestCase):
                 call_command("review_cases", questions="development4", package=target)
             call_command("review_cases", questions="development4", count=[target / "sheet.csv"], stdout=out)
             self.assertIn('"human_reviewed": 0', out.getvalue())
+
+
+class BlindAnswerTests(SimpleTestCase):
+    def setUp(self):
+        self.questions = load("public1")
+        plain = {c.id: ("A refusal.", ()) for c in self.questions.cases}
+        case = next(c for c in self.questions.cases if c.gold)
+        self.case, answers = case.id, dict(old=plain, new=dict(plain, **{case.id: ("=1 year [1]", tuple(case.gold))}))
+        self.sheet, self.key = case_review.comparison(self.questions, answers, seed=5)
+        self.rows = list(csv.DictReader(io.StringIO(self.sheet)))
+
+    def signed(self, row, **changes):
+        out = io.StringIO(); w = csv.DictWriter(out, self.rows[0]); w.writeheader()
+        w.writerow(dict(row, **dict(dict(claims_supported="yes", reviewer="M. K.", reviewed_at="2026-12-30", signature=case_review.SIGNATURE), **changes)))
+        return out.getvalue()
+
+    def test_nothing_in_the_sheet_tells_the_versions_apart(self):
+        self.assertEqual(len(self.rows), 25)                                     # Equal answers are judged once.
+        self.assertNotIn(self.case, self.sheet); self.assertNotIn(",new", self.sheet)
+        self.assertNotEqual([self.key[r["row"]]["case"] for r in self.rows], sorted(self.key[r["row"]]["case"] for r in self.rows))
+        self.assertTrue(any(r["answer"] == "'=1 year [1]" for r in self.rows))   # A spreadsheet must not run it.
+
+    def test_only_signed_rows_of_people_count(self):
+        row = next(r for r in self.rows if "1 year" in r["answer"])
+        self.assertEqual(case_review.count_answers(self.key, [self.sheet])["new"]["reviewed"], 0)
+        found = case_review.count_answers(self.key, [self.signed(row, claims_supported="no")])
+        self.assertEqual((found["new"]["reviewed"], found["new"]["unsupported"], found["old"]["reviewed"]), (1, 1, 0))
+        for changes in (dict(reviewer="an AI agent"), dict(signature=""), dict(claims_supported="maybe"), dict(answer="other"), dict(reviewer="")):
+            with self.assertRaises(ValueError):
+                case_review.count_answers(self.key, [self.signed(row, **changes)])
+
+    def test_public_passages_name_their_licence(self):
+        self.assertTrue(all("CC BY 4.0" in p["source"] for p in case_review.provenance(self.questions)))
+        manifest = json.loads((FOLDER / "public1.manifest.json").read_text("utf-8"))
+        self.assertEqual({p["passage"].split(":")[-1] for p in manifest["passages"]}, {p["passage"].split(":")[-1] for p in case_review.provenance(self.questions)})

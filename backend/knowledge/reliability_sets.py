@@ -21,7 +21,7 @@ SEALS = {
     "holdout6": "fb7f11774016245f18032316668aab9b90a529dce7613b5e13a37828cecdcbbf",  # Sealed before the work on one embedding model began. Details: holdout6.manifest.json.
 }
 SEALED = "holdout6"  # The set that still counts as unseen.
-NAMES = ("regression", "development", "development2", "development3", "development4", "development5", "development6", "holdout", "holdout2", "holdout3", "holdout4", "holdout5", "holdout6")
+NAMES = ("regression", "development", "development2", "development3", "development4", "development5", "development6", "public1", "holdout", "holdout2", "holdout3", "holdout4", "holdout5", "holdout6")
 Case = original.Case
 
 

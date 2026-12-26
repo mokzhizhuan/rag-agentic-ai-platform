@@ -1,0 +1,62 @@
+# Passages from the Kubernetes documentation, CC BY 4.0, (c) The Kubernetes Authors. Markup and links removed, words unchanged.
+# Sources: public1.manifest.json. The questions were written for this repository by an AI agent. Never used for tuning.
+[en]
+doc | skew2 | The Kubernetes project maintains release branches for the most recent three minor releases (, , ). Kubernetes 1.19 and newer receive approximately 1 year of patch support. Kubernetes 1.18 and older received approximately 9 months of patch support.
+doc | skew3 | Applicable fixes, including security fixes, may be backported to those three release branches, depending on severity and feasibility. Patch releases are cut from those branches at a regular cadence, plus additional urgent releases, when required.
+doc | skew6 | In highly-available (HA) clusters, the newest and oldest kube-apiserver instances must be within one minor version.
+doc | skew8 | kubelet must not be newer than kube-apiserver. kubelet may be up to three minor versions older than kube-apiserver (kubelet < 1.25 may only be up to two minor versions older than kube-apiserver).
+doc | skew15 | kube-controller-manager, kube-scheduler, and cloud-controller-manager must not be newer than the kube-apiserver instances they communicate with. They are expected to match the kube-apiserver minor version, but may be up to one minor version older (to allow live upgrades).
+doc | skew27 | Project policies for API deprecation and API change guidelines require kube-apiserver to not skip minor versions when upgrading, even in single-instance clusters.
+doc | large0 | A cluster is a set of nodes (physical or virtual machines) running Kubernetes agents, managed by the control plane. Kubernetes supports clusters with up to 5,000 nodes. More specifically, Kubernetes is designed to accommodate configurations that meet all of the following criteria:
+doc | large1 | No more than 110 pods per node No more than 5,000 nodes No more than 150,000 total pods No more than 300,000 total containers
+doc | large6 | To improve performance of large clusters, you can store Event objects in a separate dedicated etcd instance.
+q | paraphrase | For how long do fixes keep coming for a release after 1.19? | skew2 | 1 year
+q | paraphrase | How far behind the API server may a node agent (kubelet) fall? | skew8 | three
+q | lookup | How many pods may run on one node at most? | large1 | 110
+q | lookup | What is the largest number of containers in one cluster? | large1 | 300,000
+q | unanswerable | How much memory does the control plane need for 5,000 nodes? |  |
+q | unanswerable | How far behind the API server may the etcd version fall? |  |
+[zh]
+doc | secret3 | 默认情况下，Kubernetes Secret 未加密地存储在 API 服务器的底层数据存储（etcd）中。 任何拥有 API 访问权限的人都可以检索或修改 Secret，任何有权访问 etcd 的人也可以。 此外，任何有权限在命名空间中创建 Pod 的人都可以使用该访问权限读取该命名空间中的任何 Secret； 这包括间接访问，例如创建 Deployment 的能力。
+doc | secret21 | 通过为 Secret 对象的 type 字段设置一个非空的字符串值，你也可以定义并使用自己 Secret 类型（如果 type 值为空字符串，则被视为 Opaque 类型）。
+doc | secret24 | 当你未在 Secret 清单中显式指定类型时，默认的 Secret 类型是 Opaque。 当你使用 kubectl 来创建一个 Secret 时，你必须使用 generic 子命令来标明要创建的是一个 Opaque 类型的 Secret。 例如，下面的命令会创建一个空的 Opaque 类型的 Secret：
+doc | secret27 | 在 Kubernetes v1.22 及更高版本中，推荐的方法是通过使用 TokenRequest API 来获取短期自动轮换的 ServiceAccount 令牌。你可以使用以下方法获取这些短期令牌：
+doc | secret37 | kubernetes.io/dockercfg：存放 ~/.dockercfg 文件的序列化形式，它是配置 Docker 命令行的一种老旧形式。Secret 的 data 字段包含名为 .dockercfg 的主键， 其值是用 base64 编码的某 ~/.dockercfg 文件的内容。
+doc | secret40 | 如果你不希望执行 base64 编码转换，可以使用 stringData 字段代替。
+doc | secret46 | auths 值是 base64 编码的，其内容被屏蔽但未被加密。 任何能够读取该 Secret 的人都可以了解镜像库的访问令牌。
+q | paraphrase | Secret 存进 etcd 的时候有没有加密？ | secret3 | 未加密
+q | paraphrase | 创建 Secret 时没写类型，系统会当成哪一种？ | secret24 | Opaque
+q | lookup | 哪个字段可以免去 base64 编码？ | secret40 | stringData
+q | paraphrase | 从哪个版本开始推荐用 TokenRequest API 获取短期令牌？ | secret27 | 1.22
+q | unanswerable | 一个 Secret 默认几天后过期？ |  |
+q | unanswerable | 一个命名空间最多能有多少个 Secret？ |  |
+[ja]
+doc | pod3 | Podはその生存期間に1回だけスケジューリングされます。PodがNodeにスケジュール(割り当て)されると、Podは停止または終了するまでそのNode上で実行されます。
+doc | pod11 | Podの削除中に、kubectlコマンドにはTerminatingが出力されることがあります。このTerminatingステータスは、Podのフェーズではありません。Podには、正常に終了するための期間を与えられており、デフォルトは30秒です。--forceフラグを使用して、Podを強制的に削除することができます。
+doc | pod14 | PodがschedulerによってNodeに割り当てられると、kubeletはcontainer runtimeを使用してコンテナの作成を開始します。コンテナの状態はWaiting、RunningまたはTerminatedの3ついずれかです。
+doc | pod21 | restartPolicyは、Pod内のすべてのコンテナに適用されます。restartPolicyは、同じNode上のkubeletによるコンテナの再起動のみを参照します。Pod内のコンテナが終了した後、kubeletは5分を上限とする指数バックオフ遅延（10秒、20秒、40秒...）でコンテナを再起動します。コンテナが10分間実行されると、kubeletはコンテナの再起動バックオフタイマーをリセットします。
+doc | pod36 | 1. Pod内のコンテナの1つがpreStopフックを定義している場合は、コンテナの内側で呼び出される。猶予期間が終了した後もpreStopフックがまだ実行されている場合は、一度だけ猶予期間を延長される(2秒)。
+doc | pod46 | grace-periodを0に設定した場合、PodはAPI serverから即座に強制的に削除されます。PodがNode上でまだ実行されている場合、その強制削除によりkubeletがトリガーされ、すぐにクリーンアップが開始されます。
+doc | pod47 | 強制削除を実行するために --grace-period=0 と共に --force というフラグを追加で指定する必要があります。
+doc | pod51 | 失敗したPodは人間またはcontrollerが明示的に削除するまで存在します。
+q | paraphrase | Podは作られてから何回Nodeに割り当てられますか？ | pod3 | 1回
+q | lookup | Podが正常に終了するために与えられるデフォルトの期間は何秒ですか？ | pod11 | 30秒
+q | paraphrase | コンテナの再起動の待ち時間は最長でどれくらいまで延びますか？ | pod21 | 5分
+q | paraphrase | すぐに強制削除したいとき、grace-period=0のほかにどのフラグが要りますか？ | pod47 | --force
+q | unanswerable | 1つのPodに入れられるコンテナは最大何個ですか？ |  |
+q | unanswerable | コンテナのイメージは何秒以内に取得しなければなりませんか？ |  |
+[ko]
+doc | map0 | 컨피그맵은 보안 또는 암호화를 제공하지 않는다. 저장하려는 데이터가 기밀인 경우, 컨피그맵 대신 시크릿(Secret) 또는 추가(써드파티) 도구를 사용하여 데이터를 비공개로 유지하자.
+doc | map3 | 컨피그맵은 많은 양의 데이터를 보유하도록 설계되지 않았다. 컨피그맵에 저장된 데이터는 1MiB를 초과할 수 없다. 이 제한보다 큰 설정을 저장해야 하는 경우, 볼륨을 마운트하는 것을 고려하거나 별도의 데이터베이스 또는 파일 서비스를 사용할 수 있다.
+doc | map6 | data 또는 binaryData 필드 아래의 각 키는 영숫자 문자, -, _ 또는 . 으로 구성되어야 한다. data 에 저장된 키는 binaryData 필드의 키와 겹치지 않아야 한다.
+doc | map7 | v1.19부터 컨피그맵 정의에 immutable 필드를 추가하여 변경할 수 없는 컨피그맵을 만들 수 있다.
+doc | map9 | 스태틱(static) 파드의 spec은 컨피그맵 또는 다른 API 오브젝트를 참조할 수 없다.
+doc | map22 | 1. 컨피그맵을 생성하거나 기존 컨피그맵을 사용한다. 여러 파드가 동일한 컨피그맵을 참조할 수 있다.
+doc | ttl0 | 완료-이후-TTL(TTL-after-finished) 컨트롤러는 실행이 완료된 리소스 오브젝트의 수명을 제한하는 TTL (time to live) 메커니즘을 제공한다. TTL 컨트롤러는 잡만을 제어한다.
+doc | ttl6 | 시계가 항상 정확한 것은 아니지만, 그 차이는 아주 작아야 한다. 0이 아닌 TTL을 설정할때는 이 위험에 대해 유의해야 한다.
+q | lookup | 컨피그맵 하나에 저장할 수 있는 데이터는 최대 얼마인가요? | map3 | 1MiB
+q | paraphrase | 비밀번호를 컨피그맵에 넣어도 되나요? | map0 | 시크릿
+q | paraphrase | 어느 버전부터 컨피그맵을 바꾸지 못하게 잠글 수 있나요? | map7 | 1.19
+q | lookup | TTL 컨트롤러는 무엇을 제어하나요? | ttl0 | 잡
+q | unanswerable | 컨피그맵은 몇 개까지 만들 수 있나요? |  |
+q | unanswerable | 완료된 잡은 기본으로 몇 분 뒤에 지워지나요? |  |
