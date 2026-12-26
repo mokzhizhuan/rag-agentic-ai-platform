@@ -2,6 +2,7 @@
 import json
 import os
 import platform
+from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -9,6 +10,7 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.conf import settings
 from django.db.models import Sum
+from django.utils import timezone
 
 from ... import reliability
 from ...embeddings import config
@@ -45,6 +47,9 @@ class Command(BaseCommand):
         if labels_template and not answers:
             raise CommandError("--labels-template needs --answers.")
         previous = json.loads(compare.read_text("utf-8")) if compare else None
+        # A run that was killed could not clean up. A day is longer than any run, so a parallel one is safe.
+        self.clean(set(KnowledgeDocument.objects.filter(owner_sub__startswith="reliability:", created_at__lt=timezone.now() - timedelta(days=1))
+                       .values_list("owner_sub", flat=True)))
         people = f"reliability:{uuid4()}", f"reliability:{uuid4()}"
         try:
             documents = {}

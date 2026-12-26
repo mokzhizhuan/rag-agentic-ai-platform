@@ -1,0 +1,102 @@
+"""Prepare and check the hardened staging server. Standard library only; run from anywhere.
+
+    python3 deploy/staging/prepare.py setup rag-staging.example.com
+    python3 deploy/staging/prepare.py check
+"""
+import argparse
+import json
+import re
+import secrets
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PRIVATE, ENV = ROOT / "secrets/staging", ROOT / ".env.staging"
+NAMES = ("django_secret_key", "postgres_password", "keycloak_admin_password")
+FILES = ("--env-file", str(ENV), "-f", str(ROOT / "compose.self-hosted.yml"), "-f", str(ROOT / "compose.staging.yml"))
+MEMORY = 8 * 1024 ** 3 - 600 * 1024 ** 2  # Left for the operating system and Docker itself.
+ROOT_USERS = {"db": "drops to postgres at start", "ollama": "the image has no other account"}
+
+
+def setup(host):
+    if len(host) > 253 or not re.fullmatch(r"(?:(?!-)[a-z\d-]{1,63}(?<!-)\.)+[a-z]{2,63}|localhost", host):
+        raise SystemExit("Pass a DNS name without https://, a port or a path.")
+    PRIVATE.mkdir(parents=True, exist_ok=True)
+    PRIVATE.chmod(0o700)  # Containers run as other accounts, so the files are readable and the folder is not.
+    for name in NAMES:
+        path = PRIVATE / f"{name}.txt"
+        if not path.exists():
+            path.write_text(secrets.token_hex(32), encoding="ascii")
+        path.chmod(0o444)
+    realm = json.loads((ROOT / "keycloak/rag-app-realm.json").read_text("utf-8"))
+    realm.update(registrationAllowed=False, verifyEmail=False, resetPasswordAllowed=False, sslRequired="external", bruteForceProtected=True)
+    client = next(c for c in realm["clients"] if c["clientId"] == "rag-frontend")
+    client.update(baseUrl=f"https://{host}/", redirectUris=[f"https://{host}/*"], webOrigins=[f"https://{host}"])
+    client["attributes"]["post.logout.redirect.uris"] = f"https://{host}/"
+    target = PRIVATE / "realm.json"
+    target.write_text(json.dumps(realm, indent=2) + "\n", "utf-8")
+    target.chmod(0o444)
+    if not ENV.exists():
+        ENV.write_text(f"RAG_HOST={host}\nCOMPOSE_PROFILES=bundled-ollama\n", "ascii")
+    elif f"RAG_HOST={host}\n" not in ENV.read_text("ascii"):
+        raise SystemExit(".env.staging names another host. Change RAG_HOST there first.")
+    print("Prepared. No password was printed; they are in secrets/staging.")
+
+
+def problems(config):
+    """Everything in a rendered Compose configuration that breaks the rules for a public server."""
+    found, services, networks = [], config["services"], config.get("networks", {})
+    for name, s in services.items():
+        def bad(text):
+            found.append(f"{name}: {text}")
+        ports = sorted(str(p.get("published")) for p in s.get("ports", []))
+        if ports != (["443", "80"] if name == "gateway" else []):
+            bad(f"publishes {ports or 'nothing'}")
+        if s.get("privileged") or s.get("network_mode") or s.get("pid") or s.get("ipc") or s.get("devices"):
+            bad("has access to the host")
+        if any("docker.sock" in str(v) for v in s.get("volumes", [])):
+            bad("can control Docker")
+        if "no-new-privileges:true" not in s.get("security_opt", []) or s.get("cap_drop") != ["ALL"]:
+            bad("keeps privileges it does not need")
+        if not s.get("mem_limit") or not s.get("cpus") or not s.get("pids_limit"):
+            bad("has no resource limits")
+        if not s.get("user") and name not in ROOT_USERS and "keycloak" not in s.get("image", ""):
+            bad("runs as root")
+        if name != "migrate" and not s.get("healthcheck", {}).get("test"):
+            bad("has no health check")
+        for key, value in (s.get("environment") or {}).items():
+            if value and re.search(r"PASSWORD|SECRET|API_KEY|TOKEN", key) and not key.endswith("_FILE"):
+                bad(f"has {key} in its environment")
+        outside = [n for n in s.get("networks", {}) if not networks.get(n, {}).get("internal")]
+        if outside and name not in ("gateway", "ollama"):
+            bad(f"can reach the internet through {outside}")
+    if {"db", "redis-cache", "redis-broker"} & {n for n, s in services.items() if set(s.get("networks", {})) & set(services["gateway"]["networks"])}:
+        found.append("gateway: shares a network with stored data")
+    total = sum(int(s.get("mem_limit") or 0) for n, s in services.items() if n != "migrate")
+    if total > MEMORY:
+        found.append(f"memory limits add up to {total // 1024 ** 2} MB")
+    return found
+
+
+def rendered():
+    result = subprocess.run(["docker", "compose", *FILES, "config", "--format", "json"], capture_output=True, text=True, cwd=ROOT)
+    if result.returncode:
+        raise SystemExit(result.stderr.strip() or "Docker Compose could not read the files.")
+    return json.loads(result.stdout)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("setup").add_argument("host", type=str.lower)
+    actions.add_parser("check")
+    args = parser.parse_args()
+    if args.action == "setup":
+        return setup(args.host)
+    found = problems(rendered())
+    print("\n".join(found) or "The configuration follows the rules for a public server. Nothing was started.")
+    raise SystemExit(bool(found))
+
+
+if __name__ == "__main__":
+    main()

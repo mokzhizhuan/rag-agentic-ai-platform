@@ -4,12 +4,14 @@ import io
 import json
 import re
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
+from django.utils import timezone
 
 from chat.models import Conversation
 from . import reliability
@@ -129,12 +131,14 @@ class MeasureTests(ResearchCase):
             return json.loads(target.read_text("utf-8"))
 
     def test_every_system_is_scoped_scored_and_cleaned_up(self):
+        old, fresh = (KnowledgeDocument.objects.create(owner_sub=f"reliability:{n}", filename="x", byte_size=1) for n in ("old", "running"))
+        KnowledgeDocument.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=2))
         report = self.run_command()
+        self.assertEqual(KnowledgeDocument.objects.get().pk, fresh.pk)
         self.assertEqual(set(report["retrieval"]), set(reliability.SYSTEMS))
         for name, row in report["retrieval"].items():
             self.assertEqual((row["errors"], row["disclosures"], row["recall"]["n"], row["warm"]["n"], row["cold"]["n"]),
                              ({}, 0, 36, 48, 48), name)
-        self.assertEqual(KnowledgeDocument.objects.count(), 0)
         shown = self.client.get("/api/benchmarks/reliability/").data
         self.assertEqual((shown["live"]["settings"]["corpus"], shown["human"]), (report["settings"]["corpus"], None))
         self.assertNotIn("details", shown["live"])

@@ -1,9 +1,16 @@
 """Source-model checks; actual Compose and PowerShell verification is separate."""
+import contextlib
+import copy
+import importlib.util
+import io
 import json
 from pathlib import Path
 import re
+import shutil
 import sys
+import tempfile
 import unittest
+import unittest.mock
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -199,6 +206,50 @@ class NetworkStackTests(unittest.TestCase):
     def test_setup_script_is_plain_ascii(self):
         # Windows PowerShell 5.1 misreads other characters in a file without a byte order mark.
         (ROOT / 'scripts/self-hosted/network.ps1').read_bytes().decode('ascii')
+
+
+class StagingServerTests(unittest.TestCase):
+    """compose.staging.yml is meant for a public server, so its rules are checked on the rendered result."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('staging', ROOT / 'deploy/staging/prepare.py')
+        cls.staging = importlib.util.module_from_spec(spec); spec.loader.exec_module(cls.staging)
+
+    @unittest.skipUnless(shutil.which('docker'), 'Docker Compose is not installed')
+    def test_rendered_configuration_follows_the_rules_and_breaks_are_found(self):
+        with tempfile.TemporaryDirectory() as folder:
+            env = Path(folder, 'env'); env.write_text('RAG_HOST=staging.example.com\nCOMPOSE_PROFILES=bundled-ollama\n')
+            files = ('--env-file', str(env), *self.staging.FILES[2:])
+            with unittest.mock.patch.object(self.staging, 'FILES', files):
+                config = self.staging.rendered()
+        self.assertEqual(self.staging.problems(config), [])
+        self.assertEqual(set(config['services']), {'gateway', 'db', 'keycloak', 'migrate', 'backend', 'celery-worker', 'redis-cache', 'redis-broker', 'ollama'})
+        for name, change, words in (
+                ('db', dict(ports=[{'published': '5432'}]), 'publishes'), ('backend', dict(privileged=True), 'access to the host'),
+                ('celery-worker', dict(volumes=['/var/run/docker.sock']), 'control Docker'), ('backend', dict(cap_drop=None), 'privileges'),
+                ('ollama', dict(mem_limit=None), 'limits'), ('redis-cache', dict(user=''), 'root'), ('backend', dict(healthcheck={}), 'health check'),
+                ('backend', dict(environment={'POSTGRES_PASSWORD': 'x'}), 'POSTGRES_PASSWORD'), ('db', dict(networks={'edge': None}), 'internet'),
+                ('db', dict(networks={'web': None}), 'stored data'), ('ollama', dict(mem_limit=8 * 1024 ** 3), 'add up')):
+            changed = copy.deepcopy(config)
+            changed['services'][name].update(change)
+            self.assertIn(words, ' '.join(self.staging.problems(changed)), change)
+
+    def test_setup_writes_private_settings_once_and_refuses_bad_names(self):
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.multiple(
+                self.staging, PRIVATE=Path(folder, 'private'), ENV=Path(folder, 'env')), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.staging.setup('staging.example.com')
+            values = {p.name: p.read_text() for p in Path(folder, 'private').glob('*.txt')}
+            self.staging.setup('staging.example.com')
+            self.assertEqual(values, {p.name: p.read_text() for p in Path(folder, 'private').glob('*.txt')})
+            self.assertEqual((len(set(values.values())), oct(Path(folder, 'private').stat().st_mode & 0o777)), (3, '0o700'))
+            self.assertFalse([v for v in values.values() if v in out.getvalue()])
+            realm = json.loads(Path(folder, 'private/realm.json').read_text())
+            self.assertFalse(realm['registrationAllowed'])
+            for name in ('https://x.example.com', 'x.example.com:443', 'x.example.com/a', '-x.com', '10.0.0.1', '', 'other.example.com'):
+                with self.assertRaises(SystemExit):
+                    self.staging.setup(name)
+
 
 if __name__ == '__main__':
     unittest.main()

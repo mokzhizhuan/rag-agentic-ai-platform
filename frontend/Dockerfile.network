@@ -8,3 +8,4 @@ RUN npm run build
 
 FROM caddy:2.10-alpine
 COPY --from=build /app/dist /srv
+RUN chown -R 10001:10001 /data /config

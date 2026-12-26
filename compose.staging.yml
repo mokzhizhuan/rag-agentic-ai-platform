@@ -1,0 +1,134 @@
+# Hardening for one public Linux server with 4 processors and 8 GB of memory.
+# Use on top of the network stack: docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml
+# Guide: docs/operations/STAGING-SERVER.md. Needs Docker Compose 2.24.4 or newer for !override.
+name: rag-workspace-staging
+
+x-limits: &limits
+  cap_drop: [ALL]
+  pids_limit: 200
+
+x-application: &application
+  <<: *limits
+  image: rag-workspace-staging-backend:local
+  user: "10001:10001"
+  read_only: true
+  tmpfs: ["/tmp:size=512m,mode=1777"]
+  environment:
+    HOME: /tmp
+
+services:
+  gateway:
+    <<: *limits
+    user: "10001:10001"
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    mem_limit: 128m
+    cpus: 0.5
+    environment:
+      RAG_CADDY_OPTIONS: ${RAG_CADDY_OPTIONS:-}
+    volumes: !override
+      - ./deploy/staging/Caddyfile:/etc/caddy/Caddyfile:ro
+      - gateway_data:/data
+      - gateway_config:/config
+    # The only service that is reachable from outside, over IPv4 and IPv6.
+    networks: [edge, web]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2020/"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+
+  db:
+    <<: *limits
+    # The image starts as root, prepares its folder, then runs PostgreSQL as "postgres".
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: 768m
+    cpus: 1.0
+    shm_size: 128m
+    networks: [data]
+
+  keycloak:
+    <<: *limits
+    mem_limit: 896m
+    cpus: 1.0
+    pids_limit: 400
+    networks: [web, data]
+    volumes: !override
+      - ./secrets/staging/realm.json:/opt/keycloak/data/import/rag-app-realm.json:ro
+      - ./keycloak/themes/rag-workspace:/opt/keycloak/themes/rag-workspace:ro
+      - ./deploy/network/keycloak-admin.sh:/opt/rag/keycloak-admin.sh:ro
+
+  migrate:
+    <<: *application
+    mem_limit: 512m
+    cpus: 1.0
+    networks: [data]
+
+  backend:
+    <<: *application
+    mem_limit: 1024m
+    cpus: 1.5
+    networks: !override [web, data, cache, models]
+
+  celery-worker:
+    <<: *application
+    mem_limit: 896m
+    cpus: 1.0
+    networks: !override [data, cache, broker, models]
+    healthcheck:
+      # Asks this worker for a reply through the queue, so a dead queue connection counts as unhealthy.
+      test: ["CMD-SHELL", "celery -A config.celery_app:app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 60s
+
+  redis-cache:
+    <<: *limits
+    user: "999:1000"
+    read_only: true
+    mem_limit: 64m
+    cpus: 0.25
+
+  redis-broker:
+    <<: *limits
+    user: "999:1000"
+    read_only: true
+    mem_limit: 128m
+    cpus: 0.25
+
+  ollama:
+    <<: *limits
+    # The image has no other account. It holds only public model files and is never published.
+    mem_limit: 3584m
+    cpus: 3.0
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks: !override
+      models:
+        aliases: [host.docker.internal]
+      # Only for downloading models. Nothing else is on it.
+      downloads:
+
+networks:
+  edge:
+    enable_ipv6: true
+  downloads:
+  web:
+    internal: true
+  data:
+    internal: true
+  models:
+    internal: true
+
+secrets:
+  django_secret_key:
+    file: ./secrets/staging/django_secret_key.txt
+  postgres_password:
+    file: ./secrets/staging/postgres_password.txt
+  keycloak_admin_password:
+    file: ./secrets/staging/keycloak_admin_password.txt

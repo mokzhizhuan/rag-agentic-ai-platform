@@ -1,0 +1,42 @@
+# Public HTTPS for one DNS name. Caddy requests and renews the certificate itself.
+{
+	admin off
+	{$RAG_CADDY_OPTIONS}
+}
+
+# Health check for Docker, reachable only from inside this container.
+http://127.0.0.1:2020 {
+	bind 127.0.0.1
+	respond 200
+}
+
+{$RAG_HOST} {
+	encode zstd gzip
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	# Sign-in administration is not offered to the internet. Use an SSH tunnel; see the guide.
+	@admin path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/*
+	handle @admin {
+		respond 404
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle /auth/* {
+		reverse_proxy keycloak:8080
+	}
+
+	handle {
+		header X-Content-Type-Options nosniff
+		header X-Frame-Options DENY
+		header Referrer-Policy same-origin
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

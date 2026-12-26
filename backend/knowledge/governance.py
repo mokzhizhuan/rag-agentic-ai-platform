@@ -68,17 +68,17 @@ def audit(owner, action, detail):
         return event
 
 
-def verify(owner):
-    """Detect edited or removed events. Removal of the newest events cannot be
-    detected from the table alone, so compare the count with an external record."""
+def verify(owner, anchor=None):
+    """Detect edited or removed events. Removal of the newest or oldest events cannot be
+    detected from the table alone: keep ``newest`` outside this server and pass it later as ``anchor``."""
     from .models import AiAuditEvent
-    previous, count = None, 0
+    previous, count, anchored = None, 0, anchor is None
     for event in AiAuditEvent.objects.filter(owner_sub=owner).order_by("pk").iterator():
         linked = previous is None or event.previous == previous
         if not linked or not hmac.compare_digest(event.digest, digest(event, event.previous)):
-            return dict(events=count, valid=False, broken_at=event.pk)
-        previous, count = event.digest, count + 1
-    return dict(events=count, valid=True, broken_at=None)
+            return dict(events=count, valid=False, broken_at=event.pk, newest=previous)
+        previous, count, anchored = event.digest, count + 1, anchored or event.digest == anchor
+    return dict(events=count, valid=anchored, broken_at=None, newest=previous)
 
 
 def purge(days):
