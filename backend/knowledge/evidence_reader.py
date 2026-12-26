@@ -135,6 +135,8 @@ class Reader:
             if judged[-1][0] >= calibration()["enough"]:
                 break
         value, chain = max(judged, key=lambda j: j[0], default=(0.0, None))
+        # A longer chain that is hardly better only adds what was not asked.
+        value, chain = next(((v, c) for v, c in sorted(judged, key=lambda j: len(j[1])) if v >= max(threshold, value - .1)), (value, chain))
         if value >= threshold:
             return dict(answer_planner.newest(need, chain, [c for _, c in options]), judged=True)
         status = found["status"] if found["status"] not in SOLVED else "broken_link" if found["status"] == "linked" else "attribute_missing"

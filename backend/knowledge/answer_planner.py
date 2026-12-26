@@ -88,7 +88,7 @@ _KIND_IN_TEXT = {
     "age": r"\d\s?(?:岁|歳|살)|\byears old\b|\baged? \d",
     "temperature": r"\d\s?(?:°|℃|度|도)|degrees",
     "people": r"\d[\d,]*\s?(?:人|名|位|명|people|persons?|passengers?|guests?|pupils?|students?|visitors?|employees|seats?)\b|\d[\d,]*\s?(?:人|名|位|명)",
-    "speed": r"\d\s*(?:knots?|km/h|kph|mph|m/s|节|公里/小时|ノット|노트)|시속",
+    "speed": r"\d\s*(?:[kMG]bit|[kMG]bps|knots?|km/h|kph|mph|m/s|节|公里/小时|ノット|노트)|시속",
     "place": r"\b(?:in|at|on|from|near|to)\b|于|在|号|楼|来自|にあり|室|階|で|出身|에\s?있|에서|에\s|호|층",
 }
 _COLUMNS = {   # What a table column is called when it holds this kind of value.
@@ -443,7 +443,7 @@ def _kind_fits(need, s, loose=False):
     if s.header:
         value = s.text.rsplit(": ", 1)[-1]
         if kind in _COLUMNS:
-            return bool(re.search(_COLUMNS[kind], s.header, re.I))
+            return bool(re.search(_COLUMNS[kind], s.header, re.I)) or kind == "clock" and bool(re.fullmatch(r"\d{1,2}:\d\d", value))
         return not _NUMBER.search(value) if kind == "person" else bool(_NUMBER.search(value)) if kind == "number" and re.search(r"\bhow (?:many|much)\b|多少|いくつ|몇|얼마", need.text, re.I) else True
     if not loose and need.counter and kind in ("number", "") and not _counted(need, s) and not _which(need, s):
         return False
@@ -765,7 +765,7 @@ def chains(need, pool, starts, expand=lambda text: []):
 def _another(statement, question):
     """Whether the question names a different thing of the same kind: 白桦病区 for 银杏病区, or "트럭 수선화" for "트럭 금잔화"."""
     subject = statement.subject
-    if not subject or subject in question:
+    if not subject or subject in question or statement.codes & codes(question):
         return False
     follows = lambda text: (text.lstrip() if re.match(r"\s", text) else text)[:1]
     ends = lambda text: "particle" if _PARTICLES.match(" " + text) or re.match(r"[은는이가을를의에와과はがをのにでと的在是有]", text) else follows(text)
@@ -778,7 +778,7 @@ def _another(statement, question):
     for size in range(len(subject) - 1, 1, -1):  # The same end, after another name.
         kind, own, at = subject[-size:].strip(), subject[:-size].strip(), question.find(subject[-size:].strip())
         if at >= 0 and len(kind) > 1:
-            before = re.search(r"[一-鿿ァ-ヴー가-힣A-Za-z0-9]+$", question[:at].rstrip())
+            before = re.search(r"[一-鿿ァ-ヴー가-힣]+$", question[:at].rstrip())  # "hut Schwalbe" asks for 山间小屋Schwalbe.
             return bool(own and before and own not in question and not _PARTICLES.search(before.group()) and not re.search(r"[的个位名间台哪各每该这那本开坐乘去看用]$", before.group()))
     return False
 
@@ -793,6 +793,9 @@ def _allowed(need, path):
     question = fold(need.text)
     if _another(path[0], question):
         return False
+    stated = path[-1].attributes - _ROLES
+    if need.target - _ROLES and stated and not need.target & path[-1].attributes:
+        return False  # It states a known property, and that is not the one asked for.
     # A deputy is not the head, and the second is not the first.
     return not any(m in question and m not in text for m in ("副", "次席", "前任", "候补", "부회장", "부사장", "deputy", "vice", "assistant", "former"))
 

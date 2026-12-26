@@ -94,7 +94,8 @@ class JoinTests(unittest.TestCase):
         for question, text in (("白桦病区有多少张床位？", "银杏病区共有38张床位。"), ("货车风信子最多可装多少个托盘？", "货车金盏花最多可装14个托盘。"),
                                ("트럭 수선화는 팔레트를 몇 개까지 싣습니까?", "트럭 금잔화는 팔레트를 18개까지 싣습니다.")):
             self.assertTrue(planner._another(planner.Statement(text, {}), question), question)
-        for question, text in (("金盏花能装几个托盘？", "货车金盏花最多可装14个托盘。"), ("CR-14里面有多冷？", "冷库CR-14的温度是5度。"), ("青松有多少床位？", "青松病区共有46张床位。")):
+        for question, text in (("金盏花能装几个托盘？", "货车金盏花最多可装14个托盘。"), ("CR-14里面有多冷？", "冷库CR-14的温度是5度。"), ("青松有多少床位？", "青松病区共有46张床位。"),
+                               ("How long is the warranty of the heater HT-21?", "온풍기 HT-21의 보증 기간은 30개월입니다."), ("How many beds does the hut Schwalbe have?", "山间小屋Schwalbe共有18张床。")):
             self.assertFalse(planner._another(planner.Statement(text, {}), question), question)
 
     def test_things_that_share_a_word_are_no_disagreement(self):
