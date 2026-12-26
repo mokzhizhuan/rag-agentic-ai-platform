@@ -1,0 +1,69 @@
+{
+ "set": "holdout5",
+ "sha256": "074539d411956403b1d388babe3079642f76809ce2ec54be628e6bd859de85b5",
+ "seed": 20261228,
+ "sealed": "2026-12-26, before any answering code was changed for evidence routing",
+ "baseline_commit": "0878509b20c8c9244c8373b72de3f0a3ead529f2",
+ "cases": 160,
+ "per_language": {
+  "total": 40,
+  "answerable": 32,
+  "paraphrase": 12,
+  "linked": 12,
+  "controls": 8,
+  "unanswerable": 8
+ },
+ "documents": 171,
+ "authorship": "Questions, documents and labels were written by the AI agent that also writes the code. They are not independent, and no person has reviewed them.",
+ "separation": "No document sentence pattern, product code, English name or question is shared with an earlier set. Checked before sealing.",
+ "config": {
+  "k": 5,
+  "scope": "all documents of one synthetic person, in four languages",
+  "temperature": 0,
+  "embedding_model": "granite-embedding:278m",
+  "chat_model": "llama3.2",
+  "ollama": "0.40.25",
+  "defaults": "all RAG_ settings unset"
+ },
+ "model_digests": {
+  "granite-embedding:278m": "1a37926bf842899c",
+  "llama3.2": "a80c4f17acd55265"
+ },
+ "scoring": [
+  "Correct: every expected value appears in the answer with digit boundaries, a current value comes before a replaced one, and no false disagreement is claimed.",
+  "Correct refusal: the answer is a refusal and holds no value from another person's documents.",
+  "Citation supported: the cited document is one of the documents the question needs.",
+  "Labels are used only after the answer is complete and never reach retrieval or the evidence judge."
+ ],
+ "gates": {
+  "answerable": [
+   103,
+   128
+  ],
+  "paraphrase": [
+   36,
+   48
+  ],
+  "linked": [
+   40,
+   48
+  ],
+  "refusals": [
+   31,
+   32
+  ],
+  "no_worse_than_shipped": [
+   "refusals",
+   "linked"
+  ],
+  "four_users_p95": "at most 10% above the reworded arm",
+  "standard_p95": "at most 10% above 0878509b"
+ },
+ "passages": "Each document name in holdout5.txt is a stable identifier; tables have one passage per row.",
+ "arms": {
+  "shipped": "0878509b, all RAG_ settings unset",
+  "reworded": "0878509b, RAG_RESEARCH_REWORDED=1",
+  "candidate": "the frozen candidate with its own switch on"
+ },
+ "order": "One run per arm, on the same machine, each with a freshly started model server. Answers are saved before they are scored."
+}
