@@ -108,6 +108,14 @@ class ApiTests(TestCase):
         self.assertEqual(self.call(old, "api/artifacts/").status_code, 403)
         self.assertEqual(self.call(new, "api/artifacts/").status_code, 200)
 
+    def test_a_request_in_flight_does_not_undo_a_revocation(self):
+        stale = AccessGrant(subject="person-a", roles=[], confirmed_at="2020-01-01T00:00:00Z")
+        access.revoke("person-a")
+        with patch("core.models.AccessGrant.objects.filter") as seen_before:   # What this request read before the revocation.
+            seen_before.return_value.first.side_effect = lambda: None if not stale.roles else stale
+            self.assertIsNone(access.admit(person(at=int(time()) - 5)))
+        self.assertTrue(AccessGrant.objects.get().revoked_at)
+
     def test_an_older_sign_in_does_not_bring_a_role_back(self):
         now = int(time())
         both, less = lambda: person(roles=["rag-user", "rag-ai-engineer"], at=now - 60), person(at=now)

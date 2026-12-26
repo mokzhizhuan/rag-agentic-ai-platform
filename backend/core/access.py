@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
 from django.utils import timezone
 
 from .rbac_policy import capabilities
@@ -42,15 +43,25 @@ def admit(user):
     """The roles this sign-in may use now, or None when access was revoked. Records them for background work."""
     from .models import AccessGrant
     roles, issued, now = sorted(set(getattr(user, "roles", ()))), getattr(user, "issued_at", 0), timezone.now()
+
+    def settled(grant):
+        """(True, answer) when nothing has to be stored."""
+        if grant.revoked_at and issued <= grant.revoked_at.timestamp():
+            return True, None
+        if issued < grant.token_issued_at:
+            return True, [r for r in roles if r in grant.roles]  # An older sign-in never regains a role that was taken away since.
+        return grant.roles == roles and not grant.revoked_at and grant.token_issued_at == issued and grant.confirmed_at >= now - REFRESH, roles
     grant = AccessGrant.objects.filter(pk=user.sub).first()
-    if grant and grant.revoked_at and issued <= grant.revoked_at.timestamp():
-        return None
-    if grant and issued < grant.token_issued_at:
-        return [r for r in roles if r in grant.roles]  # An older sign-in never regains a role that was taken away since.
-    if not grant or grant.roles != roles or grant.revoked_at or grant.token_issued_at != issued or grant.confirmed_at < now - REFRESH:
-        AccessGrant.objects.update_or_create(subject=user.sub, defaults=dict(
-            roles=roles, token_issued_at=issued, confirmed_at=now, revoked_at=None))
-    return roles
+    if grant and (done := settled(grant))[0]:
+        return done[1]
+    with transaction.atomic():
+        AccessGrant.objects.bulk_create([AccessGrant(subject=user.sub, confirmed_at=now)], ignore_conflicts=True)
+        grant = AccessGrant.objects.select_for_update().get(pk=user.sub)
+        done, answer = settled(grant)  # Access may have been revoked since the first look; that must not be undone.
+        if not done:
+            grant.roles, grant.token_issued_at, grant.confirmed_at, grant.revoked_at = roles, issued, now, None
+            grant.save()
+    return answer
 
 
 def problem(owner, *needed):
