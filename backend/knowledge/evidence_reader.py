@@ -12,7 +12,7 @@ from pathlib import Path
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
-from . import answer_planner, ml_search, query_planner
+from . import answer_planner, evidence_time, ml_search, query_planner
 from .document_scope import apply_document_scope
 from .models import KnowledgeChunk
 
@@ -21,6 +21,8 @@ MAX_COMPARED = 48    # Phrase pairs compared by meaning for one part of a questi
 SOLVED = ("direct", "linked", "contradiction")
 ASKED = 4            # Chains a model is asked about for one part of a question.
 STARTS = 8
+SAME_LANGUAGE = .06  # Added to the similarity when choosing what to ask about: statements in another language look closer than they are.
+FITTING = .03        # The same for a statement with the asked kind of value.
 PROMPT = "Facts:\n{facts}\n\nQuestion: {question}\n\nDo these facts state the answer to exactly this question, about the same thing? Reply yes or no."
 
 
@@ -48,7 +50,7 @@ def score(probability, similarity, best):
 
 
 def prompt(question, chain):
-    return PROMPT.format(facts="\n".join("- " + f for f in facts(chain)), question=question)
+    return PROMPT.format(facts="\n".join("- " + f for f in facts(chain)), question=evidence_time.timeless(question))
 
 
 def facts(chain):
@@ -99,15 +101,18 @@ class Reader:
 
     def candidates(self, target):
         """Chains of statements that could answer this, closest in meaning first: [(similarity, chain)]."""
-        need = answer_planner.understand(target)
+        need, target = answer_planner.understand(target), evidence_time.timeless(target)
         self.exact(need)
         read = lambda rows: answer_planner.statements(rows, loose=True)
         pool = read(self.rows.values())
         words = lambda chain: "\n".join(facts(chain))
         near = dict(zip(map(id, pool), self.similar([(target, words([s])) for s in pool[:MAX_COMPARED]])))
-        starts = sorted((s for s in pool if id(s) in near), key=lambda s: (-answer_planner.is_about(need, s), -near[id(s)]))[:STARTS]
+        ranked = sorted((s for s in pool if id(s) in near), key=lambda s: -near[id(s)] - SAME_LANGUAGE * (answer_planner.script(s.text) == answer_planner.script(target)))
+        about = [s for s in ranked if answer_planner.is_about(need, s)][:STARTS]
+        starts = about + [s for s in ranked if not any(s is a for a in about)][:STARTS // 2]
         found = answer_planner.chains(need, pool, starts, lambda text: read(self.related(text)))
-        return need, sorted(zip(self.similar([(target, words(c)) for c in found]), found), key=lambda pair: -pair[0])
+        order = lambda pair: -pair[0] - SAME_LANGUAGE * (answer_planner.script(pair[1][-1].text) == answer_planner.script(target)) - FITTING * answer_planner.fits(need, pair[1][-1])
+        return need, sorted(zip(self.similar([(target, words(c)) for c in found]), found), key=order)
 
     def related(self, text):
         return self.add(ml_search.search(text[:1000], self.owner, document_ids=self.ids)["evidence"])

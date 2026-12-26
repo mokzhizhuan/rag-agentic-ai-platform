@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
+from . import evidence_time
 from .conflicts import _DATE, _DATE_EN, _MONTHS, _values
 from .entity_extraction import _OPENERS, mentions
 from .evidence_text import ATTRIBUTES, SENTENCE, _QUALIFIERS, _QUESTION, _compile, codes, fold, terms
@@ -157,6 +158,8 @@ class Statement:
         self.attributes = attributes(self.header or re.sub(r"\b[Tt]he (?:[a-z]+ ){1,3}(?=[A-Z][a-z])", " ", self.text))
         self.names, self.subject = _names(self.text), _subject(self.folded)
         self.values, self.terms, self.date = _values(self.folded), terms(self.header or self.text), _effective(self.folded)
+        self.period = evidence_time.period(self.own)
+        self.date = self.period.start or self.period.published or self.date
         if self.before:
             self.subject, self.codes = self.before.subject, self.codes | self.before.codes
             self.names = [*self.before.names[:1], *self.names]
@@ -236,13 +239,8 @@ def understand(text):
     elif kind == "person" and re.match(r"(?:\w+ )?(?:which|what) (?!person)", folded, re.I):
         kind = ""  # "In which room is the desk of the person who ..." asks for the room.
     counter = next((a or b for a, b in _COUNTER.findall(folded) if (a or b).casefold() not in _VAGUE), "").casefold()
-    year, day = re.search(r"(?<![\d-])((?:19|20)\d{2})(?![\d-])", folded), _DATE.search(folded)
-    try:
-        when = date(*map(int, day.groups())) if day else date(int(year.group(1)), 12, 31) if year else None
-    except ValueError:
-        when = None
     need = Need(text=text, codes=codes(text), names=_names(text), attributes=attributes(text), kind=kind, counter=counter,
-                qualifiers={n for n, p in _QUALIFIERS.items() if n != "period" and p.search(folded)}, when=when)
+                qualifiers={n for n, p in _QUALIFIERS.items() if n != "period" and p.search(folded)}, when=evidence_time.asked(text))
     need.target = _target(folded, need.attributes, kind)
     rest = folded
     for name in need.names:
@@ -593,15 +591,26 @@ def _settle(need, found):
         if (score >= top - MARGIN or s.attributes & best.attributes) and _value(s) not in seen and _differ(best, s):
             seen.add(_value(s))
             different.append(s)
-    if not different:
+    first, last = need.when or (date.today(),) * 2
+    group, dated = [best, *different], lambda s: evidence_time.Period(s.period.published, s.period.start or s.date, s.period.end)
+    # A source that says it replaces another one decides, whatever the dates are.
+    gone = [s for s in group if any(o is not s and evidence_time.replaces(o.row.get("text", ""), o.row.get("filename", ""), dated(s), s.row.get("filename", "")) for o in group)]
+    if gone and not need.when and len(gone) < len(group):
+        rest = _settle(need, [(0.0, s) for s in group if not any(s is g for g in gone)])
+        return dict(rest, older=[*rest["older"], *gone]) if rest["use"] else rest
+    if len(group) == 1 and (need.kind == "date" or not (best.period.start or best.period.end)):  # "When does the sale end?" asks for the date itself.
         return dict(status="direct", use=[best], older=[])
-    group = [best, *different]
-    if all(s.date for s in group) and len({s.date for s in group}) == len(group):
-        limit = need.when or date.today()
-        group.sort(key=lambda s: s.date, reverse=True)
-        valid = [s for s in group if s.date <= limit]
-        if valid:
-            return dict(status="direct", use=valid[:1], older=[] if need.when else valid[1:])
+    if all(s.date or s.period.end for s in group):
+        valid = [s for s in group if evidence_time.applies(dated(s), first, last)]
+        if not valid:
+            return dict(status="not_current", use=[], older=[])
+        valid.sort(key=lambda s: s.date or date.min, reverse=True)
+        if len(valid) == 1 or valid[0].date != valid[1].date:
+            # Asked about a past year in which the rule changed, both parts of that year are shown.
+            past = [s for s in valid[1:] if s.date and s.date >= first] if need.when else [
+                *valid[1:], *(s for s in group if not any(s is v for v in valid) and s.period.end and s.period.end < first)]
+            return dict(status="direct", use=valid[:1], older=past)
+        group = valid
     return dict(status="contradiction", use=group[:3], older=[])
 
 
@@ -614,7 +623,9 @@ def _opening(first, second, given):
         return ""
     for size in range(min(len(second.own), 24), 1, -1):
         name = second.own[:size]
-        if (at := given.rfind(name)) >= 0 and re.search(r"\w$", name) and not re.search(r"[ぁ-ゖ的是在由为]$", name):
+        if (at := given.rfind(name)) >= 0 and re.search(r"\w$", name) and not re.search(r"[ぁ-ゖ的是在由为]$|[가-힣](?:은|는|이|가|을|를|의|에)$", name):
+            if at == 0 and not first.header:
+                return ""  # Both start with it, so it is what they share and not a step from one to the other.
             # shortcut: a name is taken as complete when a particle, a common verb or the end follows; a name parser would know more.
             return name if _NAME_ENDS.match(given[at + size:]) and name not in (first.subject or "") else ""
     return ""
@@ -638,7 +649,7 @@ def _join(need, first, second):
         while name and name not in given:
             name = name.rpartition(" ")[0]    # "X products" is about X when X is what the first statement names.
         return name if len(name) >= 2 and name.casefold() not in asked and name != first.subject and not (
-            first.subject and name in first.subject) else ""
+            first.subject and name in first.subject) and (first.header or not given.startswith(name)) else ""
     # Only what the statement starts with is what it is about.
     named = [*second.names[:1], *("-".join(c) for c in second.codes)]
     if not named:
@@ -739,8 +750,17 @@ def resolve(need, pool, similar, expand=lambda text: []):
 MAX_CHAINS = 40
 
 
+def fits(need, s):
+    """Whether a statement gives the kind of value a question asks for. A hint for the judge, because "when is my last chance" asks for a time in many ways."""
+    return _kind_fits(need, s, loose=True)
+
+
+def script(text):
+    return "ko" if re.search(r"[가-힣]", text) else "ja" if re.search(r"[ぁ-ヿ]", text) else "zh" if _CJK.search(text) else "en"
+
+
 def chains(need, pool, starts, expand=lambda text: []):
-    """Every way to get from what the question is about to a statement with the asked kind of value.
+    """Every way to get from what the question is about to a statement that may answer it.
 
     Each step names the next thing for the first time, so nothing is joined by a shared
     word alone. Whether the question means these steps is for a judge to decide.
@@ -751,7 +771,7 @@ def chains(need, pool, starts, expand=lambda text: []):
         longer = []
         for path in front:
             last, key = path[-1], tuple(s.text for s in path)
-            if key not in seen and _kind_fits(need, last, loose=True) and _allowed(need, path):
+            if key not in seen and _allowed(need, path):
                 seen.add(key)
                 found.append(path)
             if step == MAX_LINKS or len(found) >= MAX_CHAINS or last.header and _NUMBER.search(re.sub(_ONE_CODE, " ", last.given)):
@@ -777,7 +797,10 @@ def _another(statement, question):
             return own not in question and len(given) == len(own) and bool(re.fullmatch(r"[一-鿿ァ-ヴー가-힣]+", given)) and ends(after) == ends(stated)
     for size in range(len(subject) - 1, 1, -1):  # The same end, after another name.
         kind, own, at = subject[-size:].strip(), subject[:-size].strip(), question.find(subject[-size:].strip())
-        if at >= 0 and len(kind) > 1:
+        if at >= 0 and len(kind) > 1 and not re.search(r"[了过着]$", kind):
+            # "빌린 장난감" and "燃えるごみ" describe the thing; only a name tells it apart from another.
+            if re.search(r"[ぁ-ゖ]$", own) or own and "가" <= own[-1] <= "힣" and (ord(own[-1]) - 0xAC00) % 28 == 4:
+                return False
             before = re.search(r"[一-鿿ァ-ヴー가-힣]+$", question[:at].rstrip())  # "hut Schwalbe" asks for 山间小屋Schwalbe.
             return bool(own and before and own not in question and not _PARTICLES.search(before.group()) and not re.search(r"[的个位名间台哪各每该这那本开坐乘去看用]$", before.group()))
     return False
@@ -804,8 +827,8 @@ def newest(need, chosen, options):
     """The chosen chain with its last statement settled against other versions of the same statement."""
     last = chosen[-1]
     for s in (last, *(o[-1] for o in options)):
-        s.date = s.date or _day(s.folded)  # The same sentence with another day is another version, whatever it calls itself.
-    shape = lambda s: re.sub(r"\d[\d,.]*", "#", s.own)
+        s.date = s.date or s.period.published or _day(s.folded)  # The same sentence with another day is another version, whatever it calls itself.
+    shape = lambda s: re.sub(r"\d[\d,.:]*", "#", s.own).replace("#点半", "#点").replace("#時半", "#時")
     versions = [(0.0, o[-1]) for o in options if len(o) == len(chosen) and o[-1] is not last and shape(o[-1]) == shape(last) and o[-1].codes == last.codes and not last.header]
     settled = _settle(need, [(0.0, last), *versions])
     through = chosen[:-1]
