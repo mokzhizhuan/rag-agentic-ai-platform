@@ -774,6 +774,7 @@ def unexplained(need, chain, pool):
 
 
 _MEASURED = frozenset("price warranty delivery weight pressure temperature capacity phone height depth speed focal".split())
+_BEGINS = re.compile(r"\b(?:start|begin|apply|applies|valid|take effect|in force)|开始|生效|实行|起用|いつから|始ま|適用|언제부터|시작|적용", re.I)
 _FUNCTION = re.compile(r"[的在是有会可能最多少几什哪为和与及从到把被里上中号每该这那本はがをにのでとへもやか은는이가을를의에와과도로하]")
 
 
@@ -788,6 +789,11 @@ def contradicts(need, chain):
         plain = re.sub(_ONE_CODE, " ", " ".join(s.folded for s in chain))
         if not _NUMBER.search(plain) and not _NUMBER_WORD.search(plain):
             return "value_missing"
+    last, units = chain[-1], {"money", "time", "mass", "length"}
+    if need.kind in units and last.values.keys() & units and not (last.values.keys() | ({"time"} if "clock" in last.values else set())) & {need.kind}:
+        return "other_unit"  # 14 kilometres is not how long a crossing takes.
+    if need.kind == "date" and last.period.published and not last.period.start and _BEGINS.search(question):
+        return "publication_date"
     subject = first.subject
     if subject and not first.header and subject not in question and not first.codes & need.codes:
         for size in range(len(subject) - 2, 1, -1):

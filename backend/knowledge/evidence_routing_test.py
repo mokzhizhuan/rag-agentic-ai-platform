@@ -66,7 +66,11 @@ class RouteTests(SimpleTestCase):
                                        ("滨江门店管理者的电话号码是多少？", "滨江门店由何静管理。", "value_missing"), ("川沿い店の店長の電話番号は何番ですか？", "川沿い店の店長は小林結衣です。", "value_missing"),
                                        ("강변 매장 운영자의 전화번호는 무엇입니까?", "강변 매장은 정하늘이 운영합니다.", "value_missing"),
                                        ("货车风信子最多可装多少个托盘？", "货车杜松最多可装22个托盘。", "other_thing"),
-                                       ("What does a ticket cost?", "A ticket costs EUR 4.", ""), ("货车杜松最多可装多少个托盘？", "货车杜松最多可装22个托盘。", ""),
+                                       ("How long does the crossing take?", "The crossing is 14 kilometres long.", "other_unit"), ("渡船要开多久？", "航程全长14公里。", "other_unit"),
+                                       ("When does the new timetable start?", "The new timetable was published on 3 May 2024.", "publication_date"),
+                                       ("새 시간표는 언제부터 쓰나요?", "새 시간표는 2024년 5월 3일에 발표되었습니다.", "publication_date"),
+                                       ("When does the new timetable start?", "Published 3 May 2024, valid from 1 June 2024: the new timetable applies.", ""),
+                                       ("How long does the crossing take?", "The crossing takes 40 minutes.", ""), ("What does a ticket cost?", "A ticket costs EUR 4.", ""), ("货车杜松最多可装多少个托盘？", "货车杜松最多可装22个托盘。", ""),
                                        ("드론 DN-14의 무게는 얼마인가요?", "드론 DN-14의 무게는 3킬로그램입니다.", "")):
             self.assertEqual(why(question, text), reason, question)
 
