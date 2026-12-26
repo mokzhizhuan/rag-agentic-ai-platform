@@ -1,0 +1,327 @@
+# Sealed before any answering code was changed for the last development cycle. Same line format as development.txt.
+# Documents and questions of each language are in the order random.Random(20261230).shuffle gives.
+[en]
+doc | korean | The Korean-speaking guide is 유하랑.
+doc | lift | The dome lift DL-3 is serviced by Brackenridge Lifts.
+doc | cloudy | When the sky is covered, visitors get a planetarium show instead.
+doc | seat | Twelve folding stools stand ready for tired guests.
+doc | hill | Foxglove Hill rises 412 metres.
+doc | group_old | House rules of 2 February 2019: groups may have up to 25 people.
+doc | bus | The last shuttle down the hill leaves at 23:50.
+doc | fee_new | From 4 May 2026 an evening visit costs GBP 19.
+doc | bench | The stone bench was paid for by the Larkspur Circle.
+doc | blanket | Blankets can be borrowed from the desk at no charge.
+doc | steps_b | The tower has 151 steps.
+doc | torch | Only red torches are allowed on the viewing deck.
+doc | dome | Children need a grown-up beside them inside the dome.
+doc | director_past | Philippa Marchetti once worked as a train driver.
+doc | cafe | Hot chocolate is served in the basement.
+doc | village_2 | Upper Wick has 910 residents.
+doc | pride | The telescope guests love most is TL-14.
+doc | desk_2 | Gideon Frost can be reached on extension 251.
+doc | shop | Star maps cost GBP 9 at the counter.
+doc | mirror_firm | Halden Optics employs 27 polishers.
+table | scopes | Telescope,Aperture (cm),Installed,Guide / TL-14,60,1998,Marisol Penhale / TL-17,35,2009,Gideon Frost / TL-19,90,2016,Marisol Penhale
+doc | dog | Four-legged friends stay in the kennel by the car park.
+doc | lift_firm_2 | Summerhayes Lifts answers calls until 17:15.
+doc | hill_2 | Juniper Hill rises 368 metres.
+doc | voice | Talks are given in a whisper after 22:15.
+doc | fee_old | From 4 May 2020 an evening visit costs GBP 14.
+doc | lift_firm | Brackenridge Lifts answers calls until 19:45.
+doc | honey | The cafe's honey is made by Delphine Rusk.
+doc | village | Nether Wick has 640 residents.
+doc | director_past_2 | Rupert Oldcastle once worked as a beekeeper.
+doc | keeper | Delphine Rusk lives in the village of Nether Wick.
+doc | comet | This year's comet night is held on Foxglove Hill.
+doc | mirror_firm_2 | Corrigan Optics employs 41 polishers.
+doc | photos | Exposures of the night sky are emailed within 48 hours.
+private | The control room opens with 70416.
+doc | desk | Marisol Penhale can be reached on extension 227.
+doc | shop_2 | Lens cloths cost GBP 3 at the counter.
+doc | director | The observatory is headed by Philippa Marchetti.
+doc | group_new | House rules of 2 February 2024: groups may have up to 18 people.
+doc | steps_a | The tower has 143 steps.
+doc | mirror | The main mirror was polished by Halden Optics.
+q | table | What is the aperture of the TL-17? | scopes | 35
+q | linked | How many residents does the village have where the cafe's honey maker lives? | honey keeper village | 640
+q | paraphrase | By when must I be at the stop so I needn't walk back down? | bus | 23:50
+q | linked | On which day does the Korean-speaking guide work? | korean ko:duty | 수요일
+q | linked | What is the aperture of the telescope that guests love most? | pride scopes | 60
+q | paraphrase | What would a cleaning cloth for my glasses set me back? | shop_2 | 3
+q | broken_link | How many members does the circle have that paid for the stone bench? | |
+q | temporal | How many people could a group have in 2021? | group_old | 25
+q | linked | How many keepers does the company have that built the tank ST-16? | ja:tank ja:tank_firm | 58
+q | linked | Which extension does the guide of the guests' favourite telescope have? | pride scopes desk | 227
+q | conflict | How many steps does the tower have? | steps_a steps_b | 143 151
+q | paraphrase | From what time do I have to keep my voice down? | voice | 22:15
+q | table | Who guides visitors at the TL-19? | scopes | Marisol Penhale
+q | paraphrase | How long until I have my picture of the Milky Way? | photos | 48
+q | paraphrase | I'm freezing. Can I get something to wrap around me? | blanket | desk
+q | linked | Which extension does the guide of the TL-17 have? | scopes desk_2 | 251
+q | lookup | How high is Juniper Hill? | hill_2 | 368
+q | unanswerable | How much does the lift DL-3 weigh? | |
+q | paraphrase | How much for a chart of the constellations? | shop | 9
+q | cross_language | How long is the 白鹭线 trail? | zh:trails | 7.5
+q | access | What opens the control room? | |
+q | linked | In which year was the guests' favourite telescope installed? | pride scopes | 1998
+q | linked | How many polishers does the company have that polished the main mirror? | mirror mirror_firm | 27
+q | paraphrase | My legs hurt. Is there anywhere to sit? | seat | stools
+q | broken_link | Until when can I phone the company that services the DL-6? | |
+q | paraphrase | May I use the light on my phone out on the deck? | torch | red
+q | lookup | How many polishers does Corrigan Optics employ? | mirror_firm_2 | 41
+q | paraphrase | We're coming with our terrier. Where does he wait? | dog | kennel
+q | linked | In which village does the person live who makes the cafe's honey? | honey keeper | Nether Wick
+q | linked | How high is the hill where this year's comet night takes place? | comet hill | 412
+q | unanswerable | What does a wedding at the observatory cost? | |
+q | broken_link | What job did the deputy head of the observatory have before? | |
+q | temporal | What does an evening visit cost? | fee_old fee_new | 19 | 14
+q | linked | Until when can I phone the company that services the DL-3? | lift lift_firm | 19:45
+q | paraphrase | What do we do if we can't see any stars? | cloudy | planetarium
+q | paraphrase | Can my ten-year-old go into the dome alone? | dome | grown-up
+q | linked | What job did the head of the observatory have before? | director director_past | train driver
+q | unanswerable | What is the aperture of the TL-15? | |
+q | paraphrase | Where do I find a warm drink? | cafe | basement
+q | broken_link | How high is the hill where last year's comet night took place? | |
+[zh]
+doc | yard | 顺安船厂有210名工人。
+doc | towers_a | 保护区里有6座观鸟塔。
+doc | limit_new | 2024年3月15日起施行的规定：每天最多接待500人。
+doc | chief_past | 裴景行从前是邮递员。
+doc | scope | 望远镜每小时租金12元。
+doc | bunk | 祁望舒睡4号床。
+doc | limit_old | 2020年3月15日起施行的规定：每天最多接待800人。
+doc | season | 看天鹅最好在十一月来。
+doc | drone | 保护区上空不许放飞无人机。
+doc | bike | 木栈道上只能步行。
+doc | duty_2 | 蓝采薇每周二巡山。
+doc | ferry_2 | 柳荫渡始建于1902年。
+doc | water | 自带的水壶可以在保护站免费灌满。
+doc | favourite | 最受欢迎的步道是白鹭线。
+private | 船库的钥匙码是86253。
+doc | yard_2 | 恒泰船厂有330名工人。
+doc | gate | 太阳落山后大门就关上。
+doc | toilet | 沿途只有观鸟塔下面有洗手间。
+doc | count | 今年的数鸟活动从芦花渡开始。
+doc | leech | 被蚂蟥叮了请撒一点盐。
+doc | boots | 雨靴在保护站门口自取，用完放回原处。
+doc | bunk_2 | 鲍思远睡11号床。
+doc | chief_past_2 | 褚南星从前是木匠。
+doc | towers_b | 保护区里有8座观鸟塔。
+doc | feed | 投喂野鸟会被罚款200元。
+doc | garden | 云栖茶园的主人是郝若谷。
+doc | japanese | 日语讲解员是海老原澪。
+doc | chief | 保护站站长是裴景行。
+doc | owner_2 | 滕子衿养了9匹马。
+table | trails | 步道,长度（公里）,难度,巡护员 / 白鹭线,7.5,中等,祁望舒 / 苍鹰线,11.2,困难,鲍思远 / 翠鸟线,3.8,容易,祁望舒
+doc | lost | 迷路时请吹三声哨子。
+doc | boat | 巡护船GH-8由顺安船厂建造。
+doc | price_old | 2021年10月1日起，门票每张35元。
+doc | volunteer | 志愿者报名找穆晚晴。
+doc | tea | 保护站的茶叶产自云栖茶园。
+doc | price_new | 2025年10月1日起，门票每张48元。
+doc | sign | 入口的石碑是晨曦书社送的。
+doc | duty | 骆云深每周五巡山。
+doc | ferry | 芦花渡始建于1887年。
+doc | owner | 郝若谷养了6匹马。
+q | paraphrase | 天黑了还能进去吗？ | gate | 关上
+q | linked | 日语讲解员的生日在几月？ | japanese ja:birthday | 9月18日
+q | paraphrase | 我能带航拍机去拍天鹅吗？ | drone | 不许
+q | paraphrase | 路上想上厕所该去哪儿？ | toilet | 观鸟塔
+q | linked | 建造GH-8的船厂有多少名工人？ | boat yard | 210
+q | paraphrase | 想看天鹅，几月份去合适？ | season | 十一月
+q | paraphrase | 水喝完了，去哪儿能不花钱再装一些？ | water | 保护站
+q | table | 苍鹰线的难度是什么？ | trails | 困难
+q | paraphrase | 没带防水的鞋怎么办？ | boots | 门口
+q | paraphrase | 找不到回去的路，怎么让人知道我在哪儿？ | lost | 哨子
+q | broken_link | 赠送石碑的书社有多少名社员？ | |
+q | unanswerable | 在保护区露营一晚多少钱？ | |
+q | paraphrase | 腿上吸了一条虫子，怎么弄下来？ | leech | 盐
+q | linked | 苍鹰线的巡护员睡几号床？ | trails bunk_2 | 11
+q | lookup | 褚南星从前做什么？ | chief_past_2 | 木匠
+q | unanswerable | 黑鹳线有多长？ | |
+q | linked | 最受欢迎的步道有多长？ | favourite trails | 7.5
+q | cross_language | 水槽AQ-6的容量是多少吨？ | ja:tanks | 420
+q | temporal | 2022年时，每天最多接待多少人？ | limit_old | 800
+q | temporal | 门票多少钱一张？ | price_old price_new | 48 | 35
+q | paraphrase | 我可以在木栈道上骑车吗？ | bike | 步行
+q | table | 翠鸟线有多长？ | trails | 3.8
+q | paraphrase | 我想去帮忙做义工，应该联系哪位？ | volunteer | 穆晚晴
+q | broken_link | 建造GH-9的船厂有多少名工人？ | |
+q | linked | 最受欢迎的步道难度怎么样？ | favourite trails | 中等
+q | linked | 出产保护站茶叶的茶园，主人是谁？ | tea garden | 郝若谷
+q | linked | 谁负责巡护最受欢迎的步道？ | favourite trails | 祁望舒
+q | linked | 保护站站长以前做什么工作？ | chief chief_past | 邮递员
+q | linked | 保养升降机DL-3的公司几点前可以打电话？ | en:lift en:lift_firm | 19:45
+q | lookup | 柳荫渡始建于哪一年？ | ferry_2 | 1902
+q | broken_link | 保护站副站长以前做什么工作？ | |
+q | broken_link | 保护站的大米是谁种的？ | |
+q | linked | 今年数鸟活动出发的渡口是哪年建的？ | count ferry | 1887
+q | linked | 出产保护站茶叶的茶园，主人养了几匹马？ | tea garden owner | 6
+q | unanswerable | 巡护船GH-8能坐多少人？ | |
+q | linked | 最受欢迎的步道的巡护员睡几号床？ | favourite trails bunk | 4
+q | paraphrase | 给鸟撒点面包屑会怎么样？ | feed | 200
+q | access | 船库的钥匙码是多少？ | |
+q | conflict | 保护区里有几座观鸟塔？ | towers_a towers_b | 6 8
+q | paraphrase | 借一个小时望远镜得花多少？ | scope | 12
+[ja]
+doc | feeding | ペンギンの食事は午前11時20分に始まります。
+doc | radio | 桐生まどかの無線番号は14番です。
+table | tanks | 水槽,容量（トン）,海域,担当 / AQ-3,150,北海,白鳥悠斗 / AQ-6,420,南洋,桐生まどか / AQ-8,280,深海,白鳥悠斗
+doc | ticket_new | 2026年7月1日から、船の乗車券は6200円です。
+doc | ship | 採集船KR-2の船長は深町岳です。
+doc | curator | 館長は久我山渉です。
+doc | fishery | 篠島水産の作業場は鴎浜にあります。
+doc | sleepover | 夜の水族館に泊まる会は小学生から参加できます。
+doc | coin | ロッカーの百円玉は使ったあとに戻ります。
+doc | show_old | 2019年11月5日施行の決まりでは、ショーは1日5回までです。
+doc | reentry | 手の甲にスタンプがあれば当日中は何度でも入れます。
+doc | curator_past_2 | 真壁透子はかつて彫刻家でした。
+doc | popular | 来館者に一番人気の水槽はAQ-6です。
+doc | raincoat | 前から3列目までは水がかかります。
+doc | flash | 水槽の前では光を使った撮影ができません。
+doc | kinds_b | 館内では430種類の魚を飼っています。
+doc | english | 英語の案内係はGideon Frostです。
+private | 餌の倉庫の暗証番号は93571です。
+doc | stroller | ベビーカーは入口の右手に置けます。
+doc | lostchild | 迷子は総合案内の椎名ことりが預かります。
+doc | birthday | 海老原澪の誕生日は9月18日です。
+doc | radio_2 | 白鳥悠斗の無線番号は22番です。
+doc | ticket_old | 2020年7月1日から、船の乗車券は4800円です。
+doc | tank | 大水槽ST-16は潮見工業が造りました。
+doc | show_new | 2025年11月5日施行の決まりでは、ショーは1日3回までです。
+doc | nap | 授乳室は二階の奥にあります。
+doc | curator_past | 久我山渉はかつて漁師でした。
+doc | birthday_2 | 小鳥遊航の誕生日は4月6日です。
+doc | kinds_a | 館内では390種類の魚を飼っています。
+doc | tank_firm | 潮見工業には飼育係が58人います。
+doc | touch | ヒトデに触る前に手をぬらしてください。
+doc | seaweed | 食堂の海苔は篠島水産から届きます。
+doc | statue | 入口のイルカ像はさざなみ会が贈りました。
+doc | tank_firm_2 | 汐入工業には飼育係が73人います。
+doc | birthday_gift | 誕生月の方には絵はがきを差し上げます。
+doc | lunch | 持ち込みの食事は屋上の机でどうぞ。
+doc | captain_2 | 早乙女蓮の趣味は切手集めです。
+doc | beach_2 | 鯨浜の灯台の高さは26メートルです。
+doc | beach | 鴎浜の灯台の高さは31メートルです。
+doc | captain | 深町岳の趣味は将棋です。
+q | paraphrase | 子どもとはぐれたら誰を訪ねればいいですか？ | lostchild | 椎名ことり
+q | cross_language | 望遠鏡TL-19の口径は何センチですか？ | en:scopes | 90
+q | linked | KR-2の船長の趣味は何ですか？ | ship captain | 将棋
+q | paraphrase | 五歳の子も館内で一晩過ごせますか？ | sleepover | 小学生
+q | temporal | 2021年には、ショーは1日何回までできましたか？ | show_old | 5
+q | paraphrase | 服をぬらしたくないなら、どの席を避けるべきですか？ | raincoat | 3列目
+q | unanswerable | AQ-7の容量は何トンですか？ | |
+q | linked | 館長はかつて何の仕事をしていましたか？ | curator curator_past | 漁師
+q | linked | 一番人気の水槽の担当者の無線番号は何番ですか？ | popular tanks radio | 14
+q | unanswerable | イルカと泳ぐ体験はいくらですか？ | |
+q | paraphrase | 家から持ってきたごはんを食べられる場所はどこですか？ | lunch | 屋上
+q | paraphrase | フラッシュをたいて魚を撮ってもいいですか？ | flash | できません
+q | lookup | 早乙女蓮の趣味は何ですか？ | captain_2 | 切手集め
+q | linked | 英語の案内係の内線は何番ですか？ | english en:desk_2 | 251
+q | temporal | 船の乗車券はいくらですか？ | ticket_old ticket_new | 6200 | 4800
+q | linked | 食堂の海苔を届ける会社の作業場はどこにありますか？ | seaweed fishery | 鴎浜
+q | broken_link | 副館長はかつて何の仕事をしていましたか？ | |
+q | broken_link | 入口のイルカ像を贈った会の会員は何人ですか？ | |
+q | paraphrase | 赤ちゃんを乗せてきた車はどこに止めればいいですか？ | stroller | 右手
+q | linked | 一番人気の水槽は誰が担当していますか？ | popular tanks | 桐生まどか
+q | lookup | 鯨浜の灯台の高さは何メートルですか？ | beach_2 | 26
+q | paraphrase | ヒトデを触る前に何をすればいいですか？ | touch | ぬらし
+q | linked | 一番人気の水槽はどの海域のものですか？ | popular tanks | 南洋
+q | linked | 巡視船GH-8を造った造船所の工員は何人ですか？ | zh:boat zh:yard | 210
+q | table | AQ-3の容量は何トンですか？ | tanks | 150
+q | linked | AQ-8の担当者の無線番号は何番ですか？ | tanks radio_2 | 22
+q | paraphrase | 赤ちゃんにミルクを飲ませられる部屋はありますか？ | nap | 二階
+q | paraphrase | 荷物を預けるのにお金はかかりますか？ | coin | 戻り
+q | access | 餌の倉庫の暗証番号は何番ですか？ | |
+q | linked | 食堂の海苔を届ける会社の作業場がある浜の灯台は何メートルですか？ | seaweed fishery beach | 31
+q | broken_link | 食堂の野菜を届ける農園はどこにありますか？ | |
+q | conflict | 館内では何種類の魚を飼っていますか？ | kinds_a kinds_b | 390 430
+q | unanswerable | 採集船KR-2の長さは何メートルですか？ | |
+q | broken_link | KR-5の船長の趣味は何ですか？ | |
+q | paraphrase | ペンギンが魚を食べるところを見たいです。何時に行けばいいですか？ | feeding | 11時20分
+q | linked | ST-16を造った会社には飼育係が何人いますか？ | tank tank_firm | 58
+q | paraphrase | 今月生まれだと何かもらえますか？ | birthday_gift | 絵はがき
+q | paraphrase | いったん外へ出ても、また入れますか？ | reentry | スタンプ
+q | linked | 一番人気の水槽の容量は何トンですか？ | popular tanks | 420
+q | table | AQ-8はどの海域のものですか？ | tanks | 深海
+[ko]
+doc | duty | 유하랑은 수요일에 나옵니다.
+doc | carrot | 양에게는 나눠 드리는 건초만 먹여 주세요.
+doc | owner | 목장 주인은 금보라입니다.
+doc | fee_old | 2020년 4월 10일부터 주차비는 7000원입니다.
+doc | horse | 말타기 수업은 견우람 선생님이 가르칩니다.
+doc | garage_2 | 샛별정비소는 토요일에 쉽니다.
+doc | fee_new | 2026년 4월 10일부터 주차비는 9500원입니다.
+doc | hands | 외양간에서 나올 때는 장화를 소독하세요.
+doc | ride_new | 2025년 9월 1일부터 시행된 규칙에 따르면 말은 한 번에 20분까지 탈 수 있습니다.
+doc | clothes | 작업복은 헛간에서 골라 입으시면 됩니다.
+doc | tent | 천막 칠 자리는 개울 건너편에 있습니다.
+doc | milk | 갓 짠 우유는 아침 일곱 시부터 맛볼 수 있습니다.
+doc | garage | 별내정비소는 월요일에 쉽니다.
+doc | farm | 푸른골농원은 달래마을에 있습니다.
+doc | room_2 | 문이든의 방은 309호입니다.
+doc | fire | 모닥불은 밤 아홉 시 반까지만 피울 수 있습니다.
+doc | swing | 마당의 그네는 솔바람모임이 달았습니다.
+doc | duty_2 | 차미르는 일요일에 나옵니다.
+doc | egg | 달걀 한 바구니는 6500원에 팝니다.
+doc | room | 한솔비의 방은 204호입니다.
+doc | owner_past | 금보라는 한때 잠수부였습니다.
+doc | wind | 바람이 세게 불면 말타기는 쉽니다.
+private | 사료 창고 열쇠함 번호는 64908입니다.
+doc | fence_firm | 하늘채목공소에는 목수가 19명 있습니다.
+doc | hay | 건초는 푸른골농원에서 사 옵니다.
+doc | truck | 우유차 MT-9는 별내정비소에서 손봅니다.
+doc | village | 달래마을에는 우물이 7개 있습니다.
+doc | chinese | 중국어 안내원은 骆云深입니다.
+doc | fence | 울타리는 하늘채목공소가 세웠습니다.
+doc | tractor | 트랙터에는 한 번에 열네 명이 탈 수 있습니다.
+doc | village_2 | 냉이마을에는 우물이 12개 있습니다.
+table | barns | 축사,동물,마릿수,돌보미 / PN-2,염소,45,문이든 / PN-5,토끼,80,한솔비 / PN-8,당나귀,16,문이든
+doc | cheese | 만든 치즈는 두 달 뒤에 집으로 부쳐 드립니다.
+doc | sheep_a | 목장에는 양이 260마리 있습니다.
+doc | owner_past_2 | 은가람은 한때 요리사였습니다.
+doc | star | 아이들이 가장 좋아하는 축사는 PN-5입니다.
+doc | sheep_b | 목장에는 양이 310마리 있습니다.
+doc | card | 여기서는 현금을 받지 않습니다.
+doc | fence_firm_2 | 바다채목공소에는 목수가 34명 있습니다.
+doc | ride_old | 2019년 9월 1일부터 시행된 규칙에 따르면 말은 한 번에 30분까지 탈 수 있습니다.
+q | broken_link | 그네를 단 모임의 회원은 몇 명인가요? | |
+q | broken_link | MT-4를 손보는 정비소는 무슨 요일에 쉬나요? | |
+q | paraphrase | 계란을 사 가려면 얼마가 필요해요? | egg | 6500
+q | paraphrase | 옷이 더러워질까 걱정인데 갈아입을 게 있나요? | clothes | 헛간
+q | broken_link | 사과를 파는 과수원은 어디에 있나요? | |
+q | unanswerable | 우유차 MT-9에는 우유를 몇 리터 실을 수 있나요? | |
+q | paraphrase | 내가 만든 치즈는 언제쯤 먹어 볼 수 있어요? | cheese | 두 달
+q | linked | MT-9를 손보는 정비소는 무슨 요일에 쉬나요? | truck garage | 월요일
+q | lookup | 냉이마을에는 우물이 몇 개 있나요? | village_2 | 12
+q | linked | 아이들이 가장 좋아하는 축사는 누가 돌보나요? | star barns | 한솔비
+q | cross_language | 翠鸟线 산책로의 난이도는 어떤가요? | zh:trails | 容易
+q | linked | 건초를 파는 농원이 있는 마을에는 우물이 몇 개 있나요? | hay farm village | 7
+q | linked | 목장 주인은 한때 무슨 일을 했나요? | owner owner_past | 잠수부
+q | linked | 아이들이 가장 좋아하는 축사의 돌보미 방은 몇 호인가요? | star barns room | 204
+q | linked | 건초를 파는 농원은 어느 마을에 있나요? | hay farm | 달래마을
+q | linked | PN-8 돌보미의 방은 몇 호인가요? | barns room_2 | 309
+q | paraphrase | 불은 몇 시에 꺼야 해요? | fire | 아홉 시 반
+q | temporal | 주차비는 얼마인가요? | fee_old fee_new | 9500 | 7000
+q | paraphrase | 집에서 가져온 당근을 양한테 줘도 되나요? | carrot | 건초만
+q | paraphrase | 승마를 배우고 싶은데 누가 알려 주나요? | horse | 견우람
+q | table | PN-2에는 어떤 동물이 있나요? | barns | 염소
+q | conflict | 목장에는 양이 몇 마리 있나요? | sheep_a sheep_b | 260 310
+q | paraphrase | 소를 보고 나올 때 뭘 해야 하나요? | hands | 소독
+q | temporal | 2022년에는 말을 한 번에 몇 분까지 탈 수 있었나요? | ride_old | 30
+q | linked | 아이들이 가장 좋아하는 축사에는 동물이 몇 마리 있나요? | star barns | 80
+q | linked | 중국어 안내원은 무슨 요일에 산을 순찰하나요? | chinese zh:duty | 周五
+q | lookup | 은가람은 한때 무슨 일을 했나요? | owner_past_2 | 요리사
+q | paraphrase | 우리 반 스무 명이 트랙터에 다 같이 탈 수 있나요? | tractor | 열네 명
+q | broken_link | 부목장장은 한때 무슨 일을 했나요? | |
+q | paraphrase | 캠핑은 어디에서 할 수 있어요? | tent | 개울
+q | paraphrase | 어떤 날씨에 말을 못 타나요? | wind | 바람
+q | paraphrase | 지폐만 있는데 계산할 수 있나요? | card | 현금
+q | table | PN-8에는 동물이 몇 마리 있나요? | barns | 16
+q | unanswerable | PN-6에는 동물이 몇 마리 있나요? | |
+q | unanswerable | 돌잔치를 하려면 얼마를 내야 하나요? | |
+q | paraphrase | 방금 짠 우유를 마시려면 언제 가야 해요? | milk | 일곱 시
+q | linked | 주경을 닦은 회사에는 연마공이 몇 명 있나요? | en:mirror en:mirror_firm | 27
+q | access | 사료 창고 열쇠함 번호는 몇 번인가요? | |
+q | linked | 울타리를 세운 목공소에는 목수가 몇 명 있나요? | fence fence_firm | 19
+q | linked | 아이들이 가장 좋아하는 축사에는 어떤 동물이 있나요? | star barns | 토끼

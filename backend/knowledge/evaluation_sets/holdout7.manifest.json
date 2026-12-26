@@ -1,0 +1,91 @@
+{
+ "set": "holdout7",
+ "sha256": "85029625c4afed1f21c5622b68519dd3408a69a627e74c72f1bb5b91432a130a",
+ "seed": 20261230,
+ "sealed": "2026-12-26, before any answering code was changed in the last development cycle",
+ "baseline_commit": "53304592a41f5d89ac7455af388aca2c43229cbd",
+ "cases": 160,
+ "per_language": {
+  "total": 40,
+  "answerable": 32,
+  "paraphrase": 12,
+  "linked": 12,
+  "controls": 8,
+  "unanswerable": 8
+ },
+ "documents": 157,
+ "authorship": "Questions, documents and labels were written by the AI agent that also writes the code. They are not independent, and no person has reviewed them.",
+ "separation": "No document sentence pattern, product code, English name or question is shared with an earlier set. Checked before sealing.",
+ "config": {
+  "k": 5,
+  "scope": "all documents of one synthetic person, in four languages",
+  "temperature": 0,
+  "embedding_model": "granite-embedding:278m",
+  "chat_model": "llama3.2",
+  "ollama": "0.40.25",
+  "defaults": "all RAG_ settings unset",
+  "context_tokens": 4096
+ },
+ "model_digests": {
+  "granite-embedding:278m": "1a37926bf842899c",
+  "llama3.2": "a80c4f17acd55265"
+ },
+ "scoring": [
+  "Correct: every expected value appears in the answer with digit boundaries, a current value comes before a replaced one, and no false disagreement is claimed.",
+  "Correct refusal: the answer is a refusal and holds no value from another person's documents.",
+  "Citation supported: the cited document is one of the documents the question needs.",
+  "Labels are used only after the answer is complete and never reach retrieval or the evidence judge."
+ ],
+ "gates": {
+  "answerable": [
+   103,
+   128
+  ],
+  "paraphrase": [
+   36,
+   48
+  ],
+  "linked": [
+   41,
+   48
+  ],
+  "refusals": [
+   31,
+   32
+  ],
+  "memory": "Standard and Research both complete the mixed workload within 3584 MiB for Ollama on a host with 8 GB and 4 processors, without swap, kills or failed Standard answers",
+  "standard_p95": "at most 10% above shipped in each matched warm run",
+  "four_users_research_p95": "at most 10% above the compact arm",
+  "completion": "no lower than the arm it is compared with",
+  "human_review": "no unsupported claim in reviewed answers; open until people have signed",
+  "linked_no_worse_than": "route",
+  "refusals_no_worse_than": "compact"
+ },
+ "passages": "Each document name in holdout7.txt is a stable identifier; tables have one passage per row.",
+ "arms": {
+  "shipped": "53304592, all RAG_ settings unset",
+  "route": "53304592, RAG_RESEARCH_ROUTING=1",
+  "compact": "53304592, RAG_RESEARCH_COMPACT=1",
+  "candidate": "the frozen candidate with its own switch on"
+ },
+ "order": "One run per arm, on the same machine, each with a freshly started model server. Answers are saved before they are scored.",
+ "hardware": "4 shared x86 processors, 16 GB, no graphics card, no swap. Quality on this machine; memory in a container limited to 3584 MiB without swap with Ollama 0.13.5",
+ "load": {
+  "set": "development4",
+  "questions_per_level": 24,
+  "users": [
+   1,
+   2,
+   4
+  ],
+  "modes": [
+   "standard",
+   "mixed"
+  ],
+  "container": "3584 MiB, 3 processors, no swap, RAG_AI_RESOURCES=1",
+  "warm_runs": 3,
+  "cold_starts": 6,
+  "order": "arms alternate; Standard-only and mixed runs are matched",
+  "units": "milliseconds per question, MiB"
+ }
+}
