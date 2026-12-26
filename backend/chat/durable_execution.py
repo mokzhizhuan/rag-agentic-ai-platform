@@ -4,9 +4,11 @@ without retrieved private evidence may resume after worker loss.
 """
 from types import SimpleNamespace
 from copy import deepcopy
+from uuid import uuid4
 from time import monotonic
 from ai_frameworks.observability.agent_timing import ToolMeasurement, elapsed_ms
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from ai_frameworks.langgraph_agent.advanced.controller import Controller
 from ai_frameworks.langgraph_agent.mcp_local.protocol import public_diagnostics
@@ -81,7 +83,7 @@ def resume_run(owner, run_id):
     run=AgentRun.objects.select_for_update().get(pk=run_id,owner_sub=owner)
     if run.mode!='research' or run.status not in ('cancelled','interrupted') or run.events.filter(payload__status='resumed').count()>=MAX_RECOVERIES:
         return run, False
-    run.status='queued'; run.cancel_requested=False; run.finished_at=None; run.error_code=''; run.next_node='initialize'
+    run.status='queued'; run.retry_at=None; run.cancel_requested=False; run.finished_at=None; run.error_code=''; run.next_node='initialize'
     run.save(); append_event(run,{'status':'resumed'})
     return run, True
 
@@ -98,6 +100,7 @@ def claim_next():
         # Crash while executing a node: the operation may already have happened.
         # Never repeat it or refund budgets. Evidence-bearing checkpoints are not replayed.
         if run.mode=='research':
+            run.lease=uuid4(); run.save(update_fields=['lease','updated_at'])
             # Search steps only read, and a repeated model request is refused by its ID, so continuing is safe.
             if run.cancel_requested: finish(run,'cancelled'); return None
             if run.events.filter(payload__status='recovered').count()>=MAX_RECOVERIES:
@@ -114,9 +117,10 @@ def claim_next():
         if run.cancel_requested:
             finish(run,'cancelled'); return None
         return run.pk
-    run=AgentRun.objects.select_for_update().filter(status='queued').order_by('created_at').first()
+    due=Q(retry_at=None)|Q(retry_at__lte=timezone.now())
+    run=AgentRun.objects.select_for_update().filter(due,status='queued').order_by('created_at').first()
     if not run: return None
-    run.status='running'; run.save(update_fields=['status','updated_at'])
+    run.status='running'; run.lease=uuid4(); run.retry_at=None; run.save(update_fields=['status','lease','retry_at','updated_at'])
     append_event(run,{'status':'running'})
     return run.pk
 
@@ -191,7 +195,7 @@ def process_one():
         run_id=claim_next()
         if run_id is None: return False
         try:
-            run=AgentRun.objects.get(pk=run_id); mode=run.mode
+            run=AgentRun.objects.get(pk=run_id); mode, lease=run.mode, run.lease
             if access.problem(run.owner_sub,'agent','knowledge.read'):
                 with transaction.atomic():
                     finish(AgentRun.objects.select_for_update().get(pk=run_id),'failed','access_revoked')
@@ -206,5 +210,6 @@ def process_one():
         except Exception:
             with transaction.atomic():
                 run=AgentRun.objects.select_for_update().get(pk=run_id)
-                if run.status=='running': finish(run,'interrupted','execution_error')
+                # A worker that lost its lease must not stop the run that another one continues.
+                if run.status=='running' and run.lease==lease: finish(run,'interrupted','execution_error')
         return True

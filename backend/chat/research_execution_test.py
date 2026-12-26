@@ -194,3 +194,106 @@ class BacklogTests(TransactionTestCase):
         for run in runs:
             self.assertIn(f"SGD {500 + people.index(run.owner_sub)}", run.answer)
             self.assertEqual(run.events.filter(payload__status="running").count(), 1)
+
+
+class JudgedRunTests(ResearchCase):
+    """The same run when a model judges the evidence instead of writing."""
+    def setUp(self):
+        super().setUp()
+        for p in (patch("knowledge.evidence_reader.calibrated", return_value=True), patch("knowledge.evidence_reader.score", side_effect=lambda said, *_: said),
+                  patch("chat.research_execution.ai_search.generator", self.generator)):
+            p.start(); self.addCleanup(p.stop)
+        self.asked, self.ids_used, self.says = [], [], lambda prompt: .9 if "Corbin" in prompt.split("Question")[0] and "41" in prompt else .1
+        self.add("Corbin Mill grinds flour for Aldgate Bakery."); self.add("Aldgate Bakery employs 41 people."); self.add("Corbin Mill has 9 windows and Aldgate Bakery bakes there.")
+        self.pk = self.client.post("/api/chat/agent-runs/", dict(objective="How many people work for the bakery that gets its flour from Corbin Mill?",
+                                                                 request_id=str(uuid4()), mode="research"), format="json").data["id"]
+
+    def generator(self, question, owner, ids, *, request, cancelled):
+        def generate(prompt, scored=False):
+            assert scored, "nothing may be written"
+            self.ids_used.append(request()); self.asked.append(prompt)
+            return self.says(prompt)
+        return generate, dict(route="local")
+
+    def run_once(self):
+        process_one()
+        return AgentRun.objects.get(pk=self.pk)
+
+    def test_a_worker_that_dies_while_judging_loses_nothing(self):
+        good, seen = self.says, []
+
+        def die_on_the_second(prompt):
+            seen.append(prompt)
+            if len(seen) == 2:
+                raise WorkerDied
+            return good(prompt) if good(prompt) < .5 else .5
+        self.says = die_on_the_second
+        with self.assertRaises(WorkerDied):
+            drive_research(claim_next())
+        saved = AgentRun.objects.get(pk=self.pk).checkpoint
+        self.assertEqual(len(saved["judged"]), 1)
+        self.assertNotIn("Aldgate", json.dumps(saved["judged"]))
+        self.says, first = good, self.asked[0]
+        KnowledgeDocument.objects.filter(chunks__text__contains="windows").delete()
+        run = self.run_once()
+        self.assertEqual(self.asked.count(first), 1)                       # Kept from before the crash.
+        self.assertEqual(len(set(self.ids_used)), len(self.ids_used))      # The ledger sees every question once.
+        self.assertIn(run.status, ("completed",))
+
+    def test_a_lost_worker_cannot_write_over_its_successor(self):
+        def taken_over(prompt):
+            claim_next()          # Another worker finds the run and continues it.
+            return .9
+        self.says = taken_over
+        run = self.run_once()
+        self.assertEqual((run.status, run.answer), ("running", ""))
+        self.says = lambda prompt: .9 if "41" in prompt else .1
+        self.assertEqual(self.run_once().status, "completed")
+
+    def test_a_model_that_is_away_postpones_the_run(self):
+        def away(prompt):
+            raise RuntimeError("No healthy route")
+        good, self.says = self.says, away
+        run = self.run_once()
+        self.assertEqual((run.status, run.events.last().payload["status"]), ("queued", "retrying"))
+        self.assertTrue(self.client.get(f"/api/chat/agent-runs/{self.pk}/").data["retry_at"])
+        self.assertFalse(process_one())                                    # Not before its time.
+        AgentRun.objects.update(retry_at="2020-01-01T00:00:00Z")
+        self.says = good
+        run = self.run_once()
+        self.assertEqual(run.status, "completed")
+        self.assertIn("41 people", run.answer)
+
+    def test_waiting_has_an_end_and_can_be_cancelled(self):
+        def away(prompt):
+            raise TimeoutError
+        self.says = away
+        for expected in ("queued", "queued", "queued", "completed"):       # Then the rules answer or refuse without a judge.
+            self.assertEqual(self.run_once().status, expected)
+            AgentRun.objects.update(retry_at="2020-01-01T00:00:00Z")
+        self.assertNotIn("41 people", AgentRun.objects.get().answer)
+        self.assertEqual(AgentRun.objects.get().events.filter(payload__status="retrying").count(), 3)
+
+    def test_revoked_access_stops_a_postponed_run(self):
+        from core import access
+        from core.authentication import TokenUser
+        with self.settings(RAG_ACCESS_MODE="enforce"):
+            access.admit(TokenUser({"sub": "a", "realm_access": {"roles": ["rag-user"]}}))
+            access.revoke("a")
+            run = self.run_once()
+        self.assertEqual((run.status, run.error_code, self.asked), ("failed", "access_revoked", []))
+
+
+class TogetherTests(TransactionTestCase):
+    def test_parts_are_searched_at_the_same_time_and_merged_in_order(self):
+        from knowledge.adaptive_agent import _together
+        together = threading.Barrier(3, timeout=5)
+
+        def search(part):
+            together.wait()       # Passes only when all three run at once.
+            sleep(.02 * (3 - part))
+            return part
+        self.assertEqual(_together(search, [1, 2, 3], lambda: False), [1, 2, 3])
+        self.assertEqual(_together(search, [1, 2, 3], lambda: True), [])
+        with self.assertRaises(ValueError):
+            _together(lambda part: (_ for _ in ()).throw(ValueError()), [1, 2], lambda: False)

@@ -15,6 +15,8 @@ class AgentRun(models.Model):
     checkpoint = models.JSONField(default=dict)
     next_node = models.CharField(max_length=32, default='initialize')
     in_flight = models.BooleanField(default=False)
+    lease = models.UUIDField(null=True)          # The worker allowed to write. A new claim replaces it, so a lost worker that comes back cannot.
+    retry_at = models.DateTimeField(null=True)   # A queued run waits until then after a service was away.
     answer = models.TextField(blank=True)
     sources = models.JSONField(default=list)
     error_code = models.CharField(max_length=40, blank=True)

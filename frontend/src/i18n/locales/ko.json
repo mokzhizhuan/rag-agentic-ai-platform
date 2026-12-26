@@ -1542,5 +1542,9 @@
   "Stopped at the time limit.": "시간 제한에 도달해 중지되었습니다.",
   "The time to finish or approve this ran out.": "완료하거나 승인할 시간이 지났습니다.",
   "A source changed or is no longer available, so the result was not kept.": "출처가 바뀌었거나 더 이상 사용할 수 없어 결과를 저장하지 않았습니다.",
-  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "계정에 아직 역할이 없습니다. 관리자에게 rag-user 역할을 요청한 뒤 다시 로그인하세요."
+  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "계정에 아직 역할이 없습니다. 관리자에게 rag-user 역할을 요청한 뒤 다시 로그인하세요.",
+  "Search or the model was not available. Next attempt:": "검색 또는 모델을 사용할 수 없었습니다. 다음 시도:",
+  "Continued after an interruption": "중단 후 계속됨",
+  "Waiting to try again": "다시 시도 대기 중",
+  "Judging the evidence": "근거 판정"
 }

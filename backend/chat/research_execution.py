@@ -2,21 +2,43 @@
 
 planner -> retriever -> writer -> verifier. All of them only read, always as
 the run's owner. Progress is saved after each search step, so a stopped run
-can continue. A model request that may already have run is never sent again:
-the run then finishes with checked excerpts.
+can continue. Text that a model may already have written is never asked for
+again: the run then finishes with checked excerpts. When search or the model
+is away, the run waits and tries again a few times.
 """
+from datetime import timedelta
+from hashlib import sha256
 from time import monotonic
 from uuid import NAMESPACE_URL, uuid5
 
+import requests
 from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
-from knowledge import adaptive_agent, ai_search, governance, research_chat
+from knowledge import adaptive_agent, ai_search, governance, model_router, research_chat
+from knowledge.retrieval import RetrievalError
 
 from .durable_models import AgentRun
 
 ROLES = dict(plan="planner", read="verifier", retrieve="retriever", grade="verifier", compare="verifier", generate="writer", verify="verifier")
 COUNTS = ("found", "queries", "conflicts", "attempt", "sufficient", "available", "elapsed_ms")
+WAITS = (30, 120, 600)      # Seconds before a run tries again when search or the model was away.
 SOURCE_FIELDS = ("document_id", "chunk_index", "page", "filename", "similarity", "citation_id", "conflict", "path")
+
+
+class ServiceAway(Exception):
+    """The local model did not answer; the run is put back instead of finishing without it."""
+
+
+AWAY = (ServiceAway, RetrievalError, ValidationError, requests.RequestException, TimeoutError)
+
+
+def postpone(run, tries):
+    from .durable_execution import append_event
+    run.status, run.lease, run.retry_at = "queued", None, timezone.now() + timedelta(seconds=WAITS[tries])
+    run.save(update_fields=["status", "lease", "retry_at", "updated_at"])
+    append_event(run, dict(status="retrying", after_seconds=WAITS[tries]))
 
 
 class _Cancelled:
@@ -34,11 +56,13 @@ class _Cancelled:
 def drive_research(run_id):
     from .durable_execution import append_event, finish
     run = AgentRun.objects.get(pk=run_id)
-    owner, question, cancelled, calls = run.owner_sub, run.objective, _Cancelled(run_id), [0]
+    owner, question, lease, cancelled, calls = run.owner_sub, run.objective, run.lease, _Cancelled(run_id), [0]
     ids = research_chat.documents(owner)
     saved = run.checkpoint
     # Continuing by hand allows a new model request; recovery after a crash does not.
     round_number = run.events.filter(payload__status="resumed").count()
+    recoveries, tries = (run.events.filter(payload__status=s).count() for s in ("recovered", "retrying"))
+    judged = dict(saved.get("judged", {}))   # What the model already said about evidence, by the hash of the question put to it.
     if saved:  # Never widen: only documents the run started with that are still available.
         ids = [i for i in saved["document_ids"] if i in set(ids)]
 
@@ -49,29 +73,58 @@ def drive_research(run_id):
     def record(action):
         with transaction.atomic():
             current = AgentRun.objects.select_for_update().get(pk=run_id)
-            if current.status != "running" or (current.owner_sub, current.objective) != (owner, question):
+            if current.status != "running" or current.lease != lease or (current.owner_sub, current.objective) != (owner, question):
                 raise ValueError("Run changed.")
             action(current)
 
     if not ids:
         text = research_chat.nothing_found(question)
         return record(lambda r: finish(r, "completed", state=dict(answer=text, sources=[], retrieved=0)))
-    generate, usage = ai_search.generator(question, owner, ids, request=request, cancelled=cancelled)
-    result = None
-    for kind, value in adaptive_agent.iterate(
-            question, owner, document_ids=ids, generate=generate, cancelled=cancelled, research=True, checkpoints=True,
-            verifier=ai_search.verifier(owner), resume=saved.get("state")):
-        if kind == "step":
-            role = ROLES[value["step"].split(":")[0]]
-            event = dict(node="research_" + role, status="completed", **{k: value[k] for k in COUNTS if k in value})
-            record(lambda r: append_event(r, event))
-        elif kind == "checkpoint":
-            def save(r):
-                r.checkpoint = dict(document_ids=ids, state=value)
-                r.save(update_fields=["checkpoint", "updated_at"])
+    state, asking = saved.get("state"), [None]
+    write, usage = ai_search.generator(question, owner, ids, request=lambda: asking[0] or request(), cancelled=cancelled)
+
+    def save(r):
+        r.checkpoint = dict(document_ids=ids, state=state, judged=judged)
+        r.save(update_fields=["checkpoint", "updated_at"])
+
+    def generate(prompt, scored=False):
+        """Judging evidence is free and changes nothing, so after a crash it may be asked again. Writing may not."""
+        if not scored:
+            return write(prompt)
+        key = sha256(prompt.encode()).hexdigest()
+        if key not in judged:
+            asking[0] = uuid5(NAMESPACE_URL, f"judge:{run_id}:{round_number}:{recoveries}:{tries}:{key}")
+            try:
+                judged[key] = write(prompt, True)
+            except (model_router.BudgetExceeded, model_router.Cancelled):
+                raise
+            except (RuntimeError, TimeoutError):
+                if tries < len(WAITS):
+                    raise ServiceAway from None  # Wait for the model instead of refusing because nobody could judge.
+                raise
+            finally:
+                asking[0] = None
             record(save)
-        else:
-            result = value
+        return judged[key]
+    generate.scores = True
+    result = None
+    try:
+        for kind, value in adaptive_agent.iterate(
+                question, owner, document_ids=ids, generate=generate, cancelled=cancelled, research=True, checkpoints=True,
+                verifier=ai_search.verifier(owner), resume=state):
+            if kind == "step":
+                role = ROLES[value["step"].split(":")[0]]
+                event = dict(node="research_" + role, status="completed", **{k: value[k] for k in COUNTS if k in value})
+                record(lambda r: append_event(r, event))
+            elif kind == "checkpoint":
+                state = value
+                record(save)
+            else:
+                result = value
+    except AWAY:
+        if tries >= len(WAITS):
+            raise
+        return record(lambda r: postpone(r, tries))
     if result["status"] in ("cancelled", "timeout", "withdrawn"):
         status, code = dict(cancelled=("cancelled", ""), timeout=("interrupted", "time_limit"),
                             withdrawn=("failed", "retrieval_evidence_changed"))[result["status"]]

@@ -45,7 +45,7 @@ const sets: Record<string, string> = {
 };
 const stageNames: Record<string, string> = {
     queue: 'Waiting for the model', embedding: 'Understanding the question', retrieval: 'Searching', reranking: 'Ranking', graph: 'Following links', reading: 'Reading sources',
-    generation: 'Writing', validation: 'Checking', first_progress: 'First progress shown', first_answer: 'First checked words', total: 'Whole answer',
+    judging: 'Judging the evidence', generation: 'Writing', validation: 'Checking', first_progress: 'First progress shown', first_answer: 'First checked words', total: 'Whole answer',
 };
 
 const percent = (r: Rate) => r.value === null ? '–' : `${Math.round(r.value * 100)}% (${r.n})`;

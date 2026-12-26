@@ -60,7 +60,7 @@ type Result = {
 }
 type Metrics = {modes:Record<string,{runs:number;timed_runs:number;p50_ms:number;p95_ms:number;mean_confidence:number;statuses:Record<string,number>;stages:Record<string,{p50_ms:number;p95_ms:number;n:number}>}>}
 const why:Record<string,string>={subject_missing:'Your documents do not mention this',attribute_missing:'Mentioned, but this detail is not stated',broken_link:'The document that completes the link is missing',ambiguous:'More than one match is possible',uncertain:'A scanned value could not be read reliably'}
-const stageNames:Record<string,string>={queue:'Waiting for the model',embedding:'Understanding the question',retrieval:'Searching',reranking:'Ranking',graph:'Following links',reading:'Reading sources',generation:'Writing',validation:'Checking',first_progress:'First progress shown',first_answer:'First checked words',total:'Whole answer'}
+const stageNames:Record<string,string>={queue:'Waiting for the model',embedding:'Understanding the question',retrieval:'Searching',reranking:'Ranking',graph:'Following links',reading:'Reading sources',judging:'Judging the evidence',generation:'Writing',validation:'Checking',first_progress:'First progress shown',first_answer:'First checked words',total:'Whole answer'}
 
 export function AiSearchPanel({workspace}:{workspace:Workspace}) {
     const t=labels[useRagLanguage()]

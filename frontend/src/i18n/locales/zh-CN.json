@@ -1542,5 +1542,9 @@
   "Stopped at the time limit.": "已达到时间上限，任务停止。",
   "The time to finish or approve this ran out.": "完成或批准的时间已过。",
   "A source changed or is no longer available, so the result was not kept.": "某个来源已更改或不再可用，因此未保留结果。",
-  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "您的账户还没有角色。请向管理员申请 rag-user 角色，然后重新登录。"
+  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "您的账户还没有角色。请向管理员申请 rag-user 角色，然后重新登录。",
+  "Search or the model was not available. Next attempt:": "搜索或模型暂时不可用。下次尝试时间：",
+  "Continued after an interruption": "中断后已继续",
+  "Waiting to try again": "等待重试",
+  "Judging the evidence": "判断依据是否回答问题"
 }

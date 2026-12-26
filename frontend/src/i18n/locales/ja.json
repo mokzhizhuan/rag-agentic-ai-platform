@@ -1542,5 +1542,9 @@
   "Stopped at the time limit.": "制限時間に達したため停止しました。",
   "The time to finish or approve this ran out.": "完了または承認の期限が切れました。",
   "A source changed or is no longer available, so the result was not kept.": "出典が変更されたか利用できなくなったため、結果は保存されませんでした。",
-  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "アカウントにまだ役割がありません。管理者に rag-user の役割を依頼し、もう一度サインインしてください。"
+  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "アカウントにまだ役割がありません。管理者に rag-user の役割を依頼し、もう一度サインインしてください。",
+  "Search or the model was not available. Next attempt:": "検索またはモデルを利用できませんでした。次の試行：",
+  "Continued after an interruption": "中断後に再開しました",
+  "Waiting to try again": "再試行を待っています",
+  "Judging the evidence": "根拠の判定"
 }

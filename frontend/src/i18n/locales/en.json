@@ -1542,5 +1542,9 @@
   "Stopped at the time limit.": "Stopped at the time limit.",
   "The time to finish or approve this ran out.": "The time to finish or approve this ran out.",
   "A source changed or is no longer available, so the result was not kept.": "A source changed or is no longer available, so the result was not kept.",
-  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again."
+  "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.": "Your account has no role yet. Ask an administrator for the role rag-user, then sign in again.",
+  "Search or the model was not available. Next attempt:": "Search or the model was not available. Next attempt:",
+  "Continued after an interruption": "Continued after an interruption",
+  "Waiting to try again": "Waiting to try again",
+  "Judging the evidence": "Judging the evidence"
 }
