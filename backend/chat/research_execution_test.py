@@ -284,6 +284,36 @@ class JudgedRunTests(ResearchCase):
         self.assertEqual((run.status, run.error_code, self.asked), ("failed", "access_revoked", []))
 
 
+class RoutedRunTests(JudgedRunTests):
+    """A crash, a lost lease, waiting and revoked access, with the evidence route on."""
+    def setUp(self):
+        self.close = lambda question, texts: [.8 if "41" in t and "Corbin" in t else .5 for t in texts]
+        for p in (patch.dict("os.environ", RAG_RESEARCH_ROUTING="1"), patch("knowledge.evidence_routing.likely", side_effect=lambda options, said, n: said[n]),
+                  patch("knowledge.evidence_reader.Reader.closest", lambda reader, question, texts: self.close(question, texts))):
+            p.start(); self.addCleanup(p.stop)
+        super().setUp()
+
+    def test_a_second_embedding_model_that_is_away_postpones_the_run(self):
+        from knowledge.retrieval import RetrievalError
+        there = self.close
+
+        def away(question, texts):
+            raise RetrievalError("The evidence could not be compared.")
+        self.close = away
+        self.assertEqual(self.run_once().status, "queued")
+        AgentRun.objects.update(retry_at="2020-01-01T00:00:00Z")
+        self.close = there
+        self.assertIn("41 people", self.run_once().answer)
+
+    def test_a_cancelled_run_keeps_nothing(self):
+        def cancel(prompt):
+            AgentRun.objects.update(cancel_requested=True)
+            return .95
+        self.says = cancel
+        run = self.run_once()
+        self.assertEqual((run.status, run.answer, run.sources), ("cancelled", "", []))
+
+
 class TogetherTests(TransactionTestCase):
     def test_parts_are_searched_at_the_same_time_and_merged_in_order(self):
         from knowledge.adaptive_agent import _together
