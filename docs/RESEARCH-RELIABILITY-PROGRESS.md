@@ -25,4 +25,4 @@ None. Not available here: a graphics card, real provider keys, a real domain, IP
 
 ## Next action
 
-Record the answer measurement in `docs/MEASURED-RELIABILITY.md`, run every test group, review the final diff.
+Open a pull request when asked. Optional: have two people review the answers.

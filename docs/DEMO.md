@@ -18,7 +18,7 @@ Ubuntu staging server:
 docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec backend python manage.py measure_reliability
 ```
 
-4. Ask one question first so the model is loaded. Without a graphics card a research answer takes 20–40 seconds, so talk while it runs.
+4. Ask one question first so the model is loaded. Without a graphics card a research answer takes 20–50 seconds, so talk while it runs.
 
 ## The demo
 

@@ -37,12 +37,13 @@ const checks: Record<string, string> = {
 
 const percent = (r: Rate) => r.value === null ? '–' : `${Math.round(r.value * 100)}% (${r.n})`;
 const time = (ms: number | null) => ms === null ? '–' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+const inOrder = <T,>(measured: Record<string, T>) => Object.keys(systems).filter(name => name in measured).map(name => [name, measured[name]] as [string, T]);
 const total = (errors: Record<string, number>) => Object.values(errors).reduce((a, b) => a + b, 0);
 
 function Table({ caption, columns, rows, selected, onSelect }: {
     caption: string; columns: string[]; rows: [string, ...(string | number)[]][]; selected: string; onSelect: (name: string) => void;
 }) {
-    return <div className="benchmark-table-wrapper">
+    return <div className="benchmark-table-wrapper" role="region" aria-label={ragText(caption)} tabIndex={0}>
         <table className="benchmark-table">
             <caption>{ragText(caption)}</caption>
             <thead><tr><th scope="col">{ragText('Method')}</th>{columns.map(c => <th scope="col" key={c}>{ragText(c)}</th>)}</tr></thead>
@@ -77,7 +78,7 @@ export function ReliabilityReport({ api }: { api: ReturnType<typeof createApi> }
     }, [api]);
 
     const { live, human } = data ?? { live: null, human: null };
-    const answers = Object.entries(live?.answers ?? {});
+    const answers = inOrder(live?.answers ?? {});
     return <article className="benchmark-card reliability">
         <h3>{ragText('Measured reliability')}</h3>
         <p className="muted">{ragText('Every method answers the same questions over the same documents. The questions and expected answers are generated, and no person has reviewed them.')}</p>
@@ -92,11 +93,11 @@ export function ReliabilityReport({ api }: { api: ReturnType<typeof createApi> }
             <ul className="reliability-checks">{live.gates.map(g => <li key={g.name} data-passed={g.passed}>
                 <span aria-hidden="true">{g.passed ? '✓' : '✕'}</span>
                 <span>{ragText(checks[g.name] ?? g.name)}</span>
-                <strong>{g.passed ? ragText('Met') : ragText('Not met')}: {g.value}</strong>
+                <strong>{g.passed ? ragText('Met') : ragText('Not met')}: {g.name.endsWith('_recall') ? `${Math.round(g.value * 100)}%` : g.value}</strong>
             </li>)}</ul>
             <Table caption="Finding the right passages" selected={system} onSelect={setSystem}
                 columns={['Found', 'First hit', 'Ranking quality', 'Typical time', 'Slowest 5%', 'Slowest 5%, first use', 'Questions per second', 'Errors']}
-                rows={Object.entries(live.retrieval).map(([name, r]) => [name, percent(r.recall), r.mrr.value?.toFixed(2) ?? '–', r.ndcg.value?.toFixed(2) ?? '–',
+                rows={inOrder(live.retrieval).map(([name, r]) => [name, percent(r.recall), r.mrr.value?.toFixed(2) ?? '–', r.ndcg.value?.toFixed(2) ?? '–',
                     time(r.warm.p50_ms), time(r.warm.p95_ms), time(r.cold.p95_ms), r.questions_per_second ?? '–', total(r.errors)])} />
             {live.retrieval[system] && <Breakdown title="Found" name={system} split={live.retrieval[system]} />}
             {answers.length > 0 && <Table caption="Answers from the local model" selected={profile} onSelect={setProfile}
