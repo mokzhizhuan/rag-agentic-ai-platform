@@ -19,6 +19,8 @@ ADVANCED_AI_TESTS = [
     'knowledge.ai_observability_integration_test',
     'knowledge.answer_access_test',
     'knowledge.answer_planner_test',
+    'knowledge.case_review_test',
+    'knowledge.judge_comparison_test',
     'knowledge.evidence_time_test',
     'knowledge.shared_work_test',
     'knowledge.ai_search_api_test',
