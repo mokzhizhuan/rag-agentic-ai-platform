@@ -633,6 +633,8 @@ def _opening(first, second, given):
 
 def _join(need, first, second):
     """The name that connects two statements: new in the first one, and what the second one is about."""
+    if first.codes & second.codes & need.codes:
+        return ""  # Both are about the thing that was asked about; neither leads to the other.
     asked = fold(need.text).casefold()
     given = f"{first.given}\n{first.label}" if first.header else first.given  # A row found by one of its values also names its first column.
     if second.header:
@@ -766,7 +768,7 @@ def unexplained(need, chain, pool):
     of a company that another document names for the lunches. The step that names it has to be shown.
     """
     first = chain[0]
-    if first.header or first.before or need.kind == "person" or not need.kind and need.target <= {"date"}:
+    if first.header or first.before or first.codes & need.codes or need.kind == "person" or not need.kind and need.target <= {"date"}:
         return ""  # When a name is asked for, the statement about it is the answer.
     return next((name for s in pool if s.text != first.text and len(name := _join(need, s, first)) > 2 and re.match(rf"(?:the )?{re.escape(name)}", first.folded, re.I)), "")
 

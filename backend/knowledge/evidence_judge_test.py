@@ -158,6 +158,13 @@ class RewordedTests(JudgeCase):
             result = self.judged(question, lambda facts: .9 if naming not in facts else .2)
             self.assertEqual(result["status"], "abstained", question)
 
+    def test_a_link_can_start_at_the_code_that_was_asked_for(self):
+        self.add("The price of the Harbour pump HP-200 is SGD 1,250. The Harbour pump HP-200 is made by Tanaka Industrial.")
+        self.add("The price of the Harbour pump HP-200 is SGD 1,400."); self.add("Tanaka Industrial answers service requests within 6 hours.")
+        result = self.judged("HP-200のメーカーは何時間以内に修理依頼に対応しますか？", lambda facts: .9 if "made by" in facts and "6 hours" in facts else .2)
+        self.assertIn("within 6 hours", result["text"])
+        self.assertFalse([a for a in result["asked"] if "price" in a and "made by" in a])   # Two facts about one pump are no link.
+
     def test_the_date_of_a_question_picks_the_version(self):
         self.add("From 1 May 2021 a locker costs EUR 3."); self.add("From 1 May 2024 a locker costs EUR 5.")
         for question, shown, hidden in (("What did a locker cost in 2022?", "EUR 3", "EUR 5"), ("What does a locker cost now?", "EUR 5", None)):

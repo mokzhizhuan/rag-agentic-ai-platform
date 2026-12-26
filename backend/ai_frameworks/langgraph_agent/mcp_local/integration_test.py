@@ -4,6 +4,7 @@ TransactionTestCase is required because the child uses its own DB connection.
 The child receives the active test database name rather than POSTGRES_DB.
 No real Ollama model or paid API is required by these tests.
 """
+import gc
 import json
 import os
 import subprocess
@@ -482,6 +483,7 @@ class MCPDatabaseTests(TransactionTestCase):
         self.assertFalse(process_one())
 
     def test_system_five_framework_rag_api_routes(self):
+        self.addCleanup(gc.collect)  # A framework searches in a thread of its own; its database session ends when the thread object is collected.
         """Same owner/corpus through all five APIs; real SQL and graph, synthetic inference."""
         from contextlib import ExitStack
         from psycopg.conninfo import conninfo_to_dict
