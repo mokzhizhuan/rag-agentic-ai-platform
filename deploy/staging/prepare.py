@@ -35,7 +35,7 @@ def setup(host):
     client["attributes"]["post.logout.redirect.uris"] = f"https://{host}/"
     target = PRIVATE / "realm.json"
     target.write_text(json.dumps(realm, indent=2) + "\n", "utf-8")
-    target.chmod(0o444)
+    target.chmod(0o644)  # Written again by every setup, so its owner must be able to change it.
     if not ENV.exists():
         ENV.write_text(f"RAG_HOST={host}\nCOMPOSE_PROFILES=bundled-ollama\n", "ascii")
     elif f"RAG_HOST={host}\n" not in ENV.read_text("ascii"):
