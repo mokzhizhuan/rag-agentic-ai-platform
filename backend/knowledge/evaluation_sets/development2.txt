@@ -1,0 +1,104 @@
+# A second set used while building: warehouse, restaurant and events. Same line format as development.txt.
+[en]
+doc | cold | Cold room CR-4 is kept at minus 18 degrees Celsius.
+doc | cold_2 | Cold room CR-5 is kept at 4 degrees Celsius.
+doc | truck | The delivery truck Marigold holds up to 12 pallets.
+doc | truck_2 | The delivery truck Juniper holds up to 20 pallets.
+doc | driver | Tomas Reyes drives the truck Marigold.
+doc | licence | Tomas Reyes renews his licence in October.
+doc | chef | The head chef at Lantern Bistro is Aiko Mori.
+doc | menu | Lantern Bistro changes its menu every 6 weeks.
+doc | concert | The spring concert takes place at Willow Hall on 9 May 2026.
+doc | hall | Willow Hall was built in 1928.
+doc | glue | The glue AX-9 dries in 45 minutes. It must not be used below 10 degrees Celsius.
+doc | forklift | Forklift FL-2 can lift 2,500 kg.
+doc | shift_old | Policy of 3 January 2023: the night shift bonus is USD 12 per hour.
+doc | shift_new | Policy of 3 January 2025: the night shift bonus is USD 15 per hour.
+table | stock | Item,Bin,Quantity,Unit weight (kg) / Copper pipe,B14,320,1.2 / Steel bracket,C07,85,0.4 / Rubber seal,A22,1400,0.1
+private | The alarm code of the warehouse is 30917.
+q | paraphrase | How cold is it inside CR-4? | cold | 18
+q | paraphrase | How many pallets fit in the Marigold? | truck | 12
+q | paraphrase | How much can FL-2 carry? | forklift | 2500
+q | linked | When does the driver of the Marigold have to renew the licence? | driver licence | October
+q | linked | In which year was the venue of the spring concert built? | concert hall | 1928
+q | lookup | How long does the glue AX-9 take to dry? | glue | 45
+q | lookup | How often does Lantern Bistro change its menu? | menu | 6
+q | table | In which bin are the steel brackets? | stock | C07
+q | table | How many rubber seals do we have in stock? | stock | 1400
+q | temporal | What is the night shift bonus per hour? | shift_old shift_new | 15 | 12
+q | unanswerable | How many pallets fit in the truck Bluebell? | |
+q | unanswerable | Who founded Lantern Bistro? | |
+q | unanswerable | How much does the forklift FL-2 cost? | |
+q | broken_link | How old is the head chef of Lantern Bistro? | |
+[zh]
+doc | cold | 冷库CR-14的温度保持在零下20度。
+doc | truck | 货车金盏花最多可装14个托盘。
+doc | truck_2 | 货车杜松最多可装22个托盘。
+doc | driver | 货车金盏花的司机是马超群。
+doc | licence | 马超群的驾照在11月到期。
+doc | chef | 灯笼小馆的主厨是宋佳。
+doc | menu | 灯笼小馆每8周更换一次菜单。
+doc | glue | 胶水AX-19需要50分钟才能干。
+doc | shift_old | 2023年1月3日的规定：夜班补贴为每小时20元。
+doc | shift_new | 2025年1月3日的规定：夜班补贴为每小时28元。
+table | stock | 物品,货位,数量,单重（公斤） / 铜管,B24,330,1.3 / 钢支架,C17,95,0.5
+private | 仓库的报警密码是40826。
+q | paraphrase | CR-14里面有多冷？ | cold | 20
+q | paraphrase | 金盏花能装几个托盘？ | truck | 14
+q | linked | 金盏花司机的驾照几月到期？ | driver licence | 11
+q | lookup | 胶水AX-19多久能干？ | glue | 50
+q | lookup | 灯笼小馆多久换一次菜单？ | menu | 8
+q | table | 钢支架放在哪个货位？ | stock | C17
+q | table | 铜管还有多少？ | stock | 330
+q | temporal | 夜班补贴每小时多少钱？ | shift_old shift_new | 28 | 20
+q | unanswerable | 灯笼小馆是谁创办的？ | |
+q | unanswerable | 货车风信子最多可装多少个托盘？ | |
+q | broken_link | 灯笼小馆主厨今年多大？ | |
+[ja]
+doc | cold | 冷凍庫CR-24はマイナス22度に保たれています。
+doc | truck | トラック「きんせんか」はパレットを16枚積めます。
+doc | truck_2 | トラック「ねず」はパレットを24枚積めます。
+doc | driver | トラック「きんせんか」の運転手は石井翔太です。
+doc | licence | 石井翔太の免許は12月に切れます。
+doc | chef | ちょうちん亭の料理長は原田美咲です。
+doc | menu | ちょうちん亭は10週間ごとにメニューを変えます。
+doc | glue | 接着剤AX-29は55分で乾きます。
+doc | shift_old | 2023年1月3日の規定では、夜勤手当は1時間300円です。
+doc | shift_new | 2025年1月3日の規定では、夜勤手当は1時間450円です。
+table | stock | 品名,棚番号,数量,単体重量（kg） / 銅管,B34,340,1.4 / 鋼ブラケット,C27,105,0.6
+private | 倉庫の警報の暗証番号は51735です。
+q | paraphrase | CR-24の中は何度ですか？ | cold | 22
+q | paraphrase | 「きんせんか」にはパレットが何枚載りますか？ | truck | 16
+q | linked | 「きんせんか」の運転手の免許はいつ切れますか？ | driver licence | 12
+q | lookup | 接着剤AX-29はどのくらいで乾きますか？ | glue | 55
+q | lookup | ちょうちん亭はどのくらいの頻度でメニューを変えますか？ | menu | 10
+q | table | 鋼ブラケットの棚番号は何ですか？ | stock | C27
+q | table | 銅管はいくつありますか？ | stock | 340
+q | temporal | 夜勤手当は1時間いくらですか？ | shift_old shift_new | 450 | 300
+q | unanswerable | ちょうちん亭を創業したのは誰ですか？ | |
+q | unanswerable | トラック「ひなげし」はパレットを何枚積めますか？ | |
+q | broken_link | ちょうちん亭の料理長は何歳ですか？ | |
+[ko]
+doc | cold | 냉동고 CR-34는 영하 24도로 유지됩니다.
+doc | truck | 트럭 금잔화는 팔레트를 18개까지 싣습니다.
+doc | truck_2 | 트럭 노간주는 팔레트를 26개까지 싣습니다.
+doc | driver | 트럭 금잔화의 운전기사는 오세훈입니다.
+doc | licence | 오세훈의 면허는 9월에 만료됩니다.
+doc | chef | 등불식당의 주방장은 한지민입니다.
+doc | menu | 등불식당은 12주마다 메뉴를 바꿉니다.
+doc | glue | 접착제 AX-39는 65분이면 마릅니다.
+doc | shift_old | 2023년 1월 3일 규정: 야간 수당은 시간당 4,000원입니다.
+doc | shift_new | 2025년 1월 3일 규정: 야간 수당은 시간당 5,500원입니다.
+table | stock | 품목,선반 번호,수량,개당 무게(kg) / 구리관,B44,350,1.5 / 강철 받침대,C37,115,0.7
+private | 창고 경보 비밀번호는 62644입니다.
+q | paraphrase | CR-34 안은 몇 도입니까? | cold | 24
+q | paraphrase | 금잔화에는 팔레트가 몇 개 들어갑니까? | truck | 18
+q | linked | 금잔화 운전기사의 면허는 언제 만료됩니까? | driver licence | 9
+q | lookup | 접착제 AX-39는 마르는 데 얼마나 걸립니까? | glue | 65
+q | lookup | 등불식당은 얼마나 자주 메뉴를 바꿉니까? | menu | 12
+q | table | 강철 받침대의 선반 번호는 무엇입니까? | stock | C37
+q | table | 구리관은 몇 개 있습니까? | stock | 350
+q | temporal | 야간 수당은 시간당 얼마입니까? | shift_old shift_new | 5500 | 4000
+q | unanswerable | 등불식당은 누가 창업했습니까? | |
+q | unanswerable | 트럭 수선화는 팔레트를 몇 개까지 싣습니까? | |
+q | broken_link | 등불식당 주방장의 나이는 몇 살입니까? | |

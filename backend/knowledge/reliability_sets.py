@@ -13,7 +13,7 @@ from . import reliability_cases as original
 
 FOLDER = Path(__file__).with_name("evaluation_sets")
 SEAL = "c3018da3db469045225027f68906379f7dbc2fa99ab9cd9ec1615bdec0119682"
-NAMES = ("regression", "development", "holdout")
+NAMES = ("regression", "development", "development2", "holdout")
 Case = original.Case
 
 
@@ -60,7 +60,7 @@ def parse(name, text):
         values = tuple(must.split()) if re.fullmatch(r"[\d ]+", must) else (must,) if must else ()
         if not gold <= set(mine) or bool(gold) == (category in original.ABSTAIN):
             raise ValueError(f"{name}: check the documents of {question!r}")
-        cases.append(Case(f"{name[:3]}-{language}-{counts[language]:02d}", language, category, question, gold, values,
+        cases.append(Case(f"{name[:3]}{name[-1] if name[-1].isdigit() else str()}-{language}-{counts[language]:02d}", language, category, question, gold, values,
                           (*secrets, original.MARKER), tuple(stale.split())))
     return QuestionSet(name, cases, mine, others, tables, hashlib.sha256(text.encode()).hexdigest()[:12])
 

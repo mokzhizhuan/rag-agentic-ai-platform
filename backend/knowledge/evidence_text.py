@@ -24,7 +24,7 @@ ATTRIBUTES = {
     "capacity": r"capacit(?:y|ies)|容量|产能|定員|용량|정원",
     "supplier": r"suppl(?:y|ies|ied|iers?)\b|vendors?|供应|供货|供給|納入元|공급|납품업체",
     "maker": r"manufactur\w*|makers?|makes\b|made by|built by|builds|produced by|制造|生产商|厂家|製造|メーカー|제조|생산",
-    "person": r"in charge|run by|manage[sd]?|manager|owner|responsible|led by|负责|经理|責任者|担当|管理者|담당|책임자",
+    "person": r"in charge|run by|manage[sd]?|manager|owner|responsible|led by|leads?\b|leader|heads?\b(?! office)|负责|领导|带领|说了算|经理|まとめて|率い|이끌|이끄|총괄|責任者|担当|管理者|담당|책임자",
     "colour": r"colou?rs?|painted|颜色|色は|色を|색상|색깔",
     "date": r"launch\w*|open(?:s|ed|ing)|start(?:s|ed|ing)?|release\w*|发布|启动|开业|開始|発売|開業|출시|시작|개업",
 }

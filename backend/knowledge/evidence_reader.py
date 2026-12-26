@@ -13,7 +13,7 @@ from .document_scope import apply_document_scope
 from .models import KnowledgeChunk
 
 MAX_EXACT = 40       # Passages looked up by an exact product code or name.
-MAX_COMPARED = 48    # Statements compared by meaning for one part of a question.
+MAX_COMPARED = 48    # Phrase pairs compared by meaning for one part of a question.
 SOLVED = ("direct", "linked", "contradiction")
 
 
@@ -47,16 +47,16 @@ class Reader:
         for chunk in self.base.filter(query).order_by("-pk")[:MAX_EXACT]:
             self.rows.setdefault(chunk.pk, _row(chunk, .5))
 
-    def similar(self, text, found):
-        chosen = found if len(found) <= MAX_COMPARED else sorted(
-            found, key=lambda s: -len(s.terms & answer_planner.terms(text)))[:MAX_COMPARED]
+    def similar(self, pairs):
+        """How close the meaning of two short phrases is, for each pair."""
+        pairs = pairs[:MAX_COMPARED]
+        phrases = list(dict.fromkeys(text for pair in pairs for text in pair))
         try:
-            vectors = ml_search.vectors.get_many(self.owner, *ml_search.config(), [text, *(s.text for s in chosen)], ml_search.embed)
+            vectors = ml_search.vectors.get_many(self.owner, *ml_search.config(), phrases, ml_search.embed)
         except (ValidationError, ValueError):
-            return [0.0] * len(found)  # Without a comparison only literally matching statements are accepted.
-        unit = [[x / (math.hypot(*v) or 1) for x in v] for v in vectors]
-        scores = {id(s): sum(a * b for a, b in zip(unit[0], u)) for s, u in zip(chosen, unit[1:])}
-        return [scores.get(id(s), 0.0) for s in found]
+            return [0.0] * len(pairs)  # Without a comparison only statements that repeat the wording are accepted.
+        unit = {text: [x / (math.hypot(*v) or 1) for x in v] for text, v in zip(phrases, vectors)}
+        return [sum(a * b for a, b in zip(unit[x], unit[y])) for x, y in pairs]
 
     def related(self, text):
         return self.add(ml_search.search(text[:1000], self.owner, document_ids=self.ids)["evidence"])
