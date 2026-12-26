@@ -290,7 +290,7 @@ def _fits(need, s, similarity, done=frozenset(), settled=frozenset()):
         return .8 + shared + similarity
     if s.attributes - settled and not s.attributes & _IMPLIED.get(need.kind, set()):
         return 0.0  # It states a known property that was not asked for.
-    if need.kind in _KIND_WORDS and need.kind != "number" and similarity >= CLOSE and explained:
+    if need.kind in _KIND_WORDS and need.kind != "number" and explained and (similarity >= CLOSE or need.kind == "place" and not left):
         return similarity
     return 0.0
 
