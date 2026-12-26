@@ -51,7 +51,7 @@ Standard path with roles enforced and a stand-in model, both versions in turn (1
 
 All opened, and used while building. They do not predict new questions:
 
-| Set | Right |
+| Set, with `RAG_RESEARCH_REWORDED=1` | Right |
 |---|---:|
 | `regression` | 48 of 48 |
 | `development` to `development4` | 39 of 40, 46 of 47, 70 of 73, 58 of 64 |
@@ -81,9 +81,19 @@ Ubuntu:
 docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec backend python manage.py measure_reliability --questions development5 --systems standard research --answers research --users 1 2 4
 ```
 
-### Go back to the earlier behaviour
+### The default now
 
-Set `RAG_RESEARCH_REWORDED=0` in the environment file and start the containers again. Evidence is then chosen and judged as before; date rules, statement checks and turns stay. This mix was not measured on the sealed set. No migration was added, so the previous image also works with the current database.
+"Research now" above was measured with `RAG_RESEARCH_REWORDED=1`. Because of the hold, the default is `0`: evidence is chosen and judged much as before, and date rules, statement checks and turns stay. **This mix was not measured on a sealed set.** On the opened sets:
+
+| Set | Default (`0`) | With `1` |
+|---|---:|---:|
+| `regression` | 48 of 48 | 48 |
+| `development` to `development4` | 39 of 40, 46 of 47, 71 of 73, 53 of 64 | 39, 46, 70, 58 |
+| `development5` | 34 of 79 (before 29) | 53 |
+| `holdout` | 80 of 88 | 84 |
+| Must be refused, all sets | all refused | 3 answered |
+
+To use the measured version, set `RAG_RESEARCH_REWORDED=1` in the environment file and start the containers again. No migration was added, so the previous image also works with the current database.
 
 ## Measure
 

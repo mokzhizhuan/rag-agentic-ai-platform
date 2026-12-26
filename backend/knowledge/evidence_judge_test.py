@@ -1,5 +1,6 @@
 """Links across documents and the model that judges them, on real PostgreSQL. The model and embeddings are fakes."""
 import json
+import os
 import tempfile
 from io import StringIO
 from unittest.mock import patch
@@ -14,9 +15,12 @@ from .research_integration_test import ResearchCase, vector
 
 
 class JudgeCase(ResearchCase):
+    reworded = "1"
+
     def setUp(self):
         super().setUp()
-        for p in (patch("knowledge.evidence_reader.calibrated", return_value=True),
+        for p in (patch.dict("os.environ", RAG_RESEARCH_REWORDED=self.reworded), patch("knowledge.evidence_reader.calibrated", return_value=True),
+                  patch("knowledge.evidence_reader.score", side_effect=lambda said, *_: said),
                   # Hashed word counts are further apart than real embeddings, so only the model's reply decides here.
                   patch("knowledge.evidence_reader.likely", side_effect=lambda options, said, n: said[n])):
             p.start(); self.addCleanup(p.stop)
@@ -132,6 +136,16 @@ class JudgeTests(JudgeCase):
         self.assertEqual(self.judged("What is the price of SKU-42?", lambda facts: 0.0)["asked"], [])
 
 
+class DefaultTests(JudgeTests):
+    """The same promises with support for other words switched off, which is the default."""
+    reworded = "0"
+
+    def test_it_is_the_default(self):
+        with patch.dict("os.environ"):
+            del os.environ["RAG_RESEARCH_REWORDED"]
+            self.assertFalse(evidence_reader.reworded())
+
+
 class RewordedTests(JudgeCase):
     """Other words, next to facts that look alike. The model agrees with everything here; code has to hold the line."""
     CASES = (
@@ -198,6 +212,7 @@ class CalibrationTests(ResearchCase):
         rival = [near, option(facts=["b"])]
         self.assertLess(evidence_reader.likely(rival, [.5, .9], 0), evidence_reader.likely(rival, [.5, .1], 0))  # A better rival counts against it.
 
+    @patch.dict("os.environ", RAG_RESEARCH_REWORDED="1")
     def test_the_strict_question_has_the_last_word(self):
         self.add("The lantern cafe is led by chef Mira Solano.")
         replies = lambda first, strict: (lambda prompt, scored=False: strict if prompt.startswith("Facts:") else first)
@@ -237,6 +252,7 @@ class CalibrationTests(ResearchCase):
             self.assertIsNone(router.generate("Explain it. " * 900, "a", difficulty=1)["probability"])
             self.assertEqual(post.call_args.kwargs["json"]["options"]["num_ctx"], 8192)
 
+    @patch.dict("os.environ", RAG_RESEARCH_REWORDED="1")
     def test_calibration_runs_on_opened_sets_and_cleans_up(self):
         def generator(question, owner, ids):
             return (lambda prompt, scored=False: .9 if "price" in prompt else .2), {}

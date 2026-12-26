@@ -46,8 +46,8 @@ def calibrated():
 
 
 def reworded():
-    """Off: evidence is chosen and judged as before questions in other words were supported."""
-    return os.getenv("RAG_RESEARCH_REWORDED", "1") == "1"
+    """Support for questions in other words than the document. Off by default: on the sealed set it refused too little."""
+    return os.getenv("RAG_RESEARCH_REWORDED", "0") == "1"
 
 
 def _odds(probability):

@@ -56,6 +56,8 @@ class Command(BaseCommand):
         parser.add_argument("--save", type=Path, help="Write the weights here. Review them before replacing knowledge/judge_calibration.json")
 
     def handle(self, sets, save, **options):
+        if not evidence_reader.reworded():
+            raise CommandError("These weights are for questions in other words. Set RAG_RESEARCH_REWORDED=1 for this command.")
         collected = {name: self.collect(name) for name in sets}
         for held in sets if len(sets) > 1 else ():
             w = fit([q for n in sets if n != held for q in collected[n]])

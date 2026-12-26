@@ -26,7 +26,7 @@ In **AI Assistant**, choose **Standard RAG** as the mode, **Ollama** as the prov
 
 | Time | Do this | What the reviewer should see |
 |---|---|---|
-| 0:00 | Ask `Where do I get rid of an old pump?` | A question in other words than the document: "Used pumps can be handed in at the yard gate, free of charge." with its source |
+| 0:00 | Ask `Where do I get rid of an old pump?` | A question in other words than the document: "Used pumps can be handed in at the yard gate, free of charge." with its source. This needs `RAG_RESEARCH_REWORDED=1`, which is off by default. Without it, a refusal appears |
 | 0:25 | Ask in Japanese: `HP-200のメーカーは何時間以内に修理依頼に対応しますか？` ("Within how many hours does the maker of the HP-200 answer repair requests?") | Two sentences from two English files: Tanaka Industrial makes the pump, and Tanaka Industrial answers within 6 hours. Open **Sources**: **Found through** names the link |
 | 1:00 | Ask `When does the service counter close?` | No choice is made between two equal documents: 17:30 and 18:00 are both shown, each with its source, under "Your documents disagree" |
 | 1:25 | Ask `How many people work for the maker of the HP-200?` | A refusal: "One step is documented, but the document that completes it is missing." Nothing is guessed |
@@ -53,7 +53,7 @@ On Windows, use `--env-file .env.network -f compose.self-hosted.yml` instead.
 ## Say these limits before being asked
 
 - The questions are synthetic and written by the same AI agent as the code. No person has reviewed the answers.
-- On 160 sealed questions, Research answered 74% correctly and the goal was 80%. It handles reworded questions much better than before (27 of 48 instead of 2), but three times it answered with a neighbouring fact instead of refusing. That is why this version is on hold. Details: [Measured reliability](MEASURED-RELIABILITY.md).
+- On 160 sealed questions, Research answered 74% correctly and the goal was 80%. It handles reworded questions much better than before (27 of 48 instead of 2) when `RAG_RESEARCH_REWORDED=1`, but three times it answered with a neighbouring fact instead of refusing. That is why it is off by default. Details: [Measured reliability](MEASURED-RELIABILITY.md).
 - One local model judges the evidence for everyone, so four people at once can wait about 11 seconds.
 - Research answers facts by quoting. It does not summarise well with a small local model.
 - Charts and photos are not interpreted, only text and ruled tables.
