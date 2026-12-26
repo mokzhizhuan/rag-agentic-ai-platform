@@ -1,15 +1,15 @@
 from django.test import TestCase
 from django.contrib.auth.models import AnonymousUser
 
-from core.authentication import TokenUser
+from core.test_people import signed_in
 from chat.models import Conversation
 from .owner_context import create_authorized_state, require_state_owner, OwnerAccessDenied
 
 
 class OwnerContextIntegrationTests(TestCase):
     def setUp(self):
-        self.a = TokenUser({'sub': 'owner-a'})
-        self.b = TokenUser({'sub': 'owner-b'})
+        self.a = signed_in('owner-a')
+        self.b = signed_in('owner-b')
         self.ca = Conversation.objects.create(owner_sub='owner-a', title='Synthetic A')
         self.cb = Conversation.objects.create(owner_sub='owner-b', title='Synthetic B')
 

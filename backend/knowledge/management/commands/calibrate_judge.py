@@ -11,18 +11,23 @@ from ...reliability_cases import ABSTAIN
 from ...reliability_sets import SEALED, SEALS, load
 from .measure_reliability import Command as Measure
 
-OPEN_SETS = ("regression", "development", "development2", "development3", "development4", "holdout")
+OPEN_SETS = ("regression", "development", "development2", "development3", "development4", "development5", "holdout")
 assert SEALED not in OPEN_SETS and "holdout2" not in OPEN_SETS and "holdout" in SEALS
 
 
-def features(row):
-    p = min(max(row["said"], .001), .999)
-    return [np.log(p / (1 - p)), row["similarity"] - .8, row["similarity"] - row["best"], 1.0]
+def examples(questions):
+    """One example per judged chain, as it looks after two replies and after all of them."""
+    x, y = [], []
+    for q in questions:
+        for asked in {min(2, len(q["said"])), len(q["said"])}:
+            for n in range(asked):
+                x.append(evidence_reader.features(q["options"], q["said"][:asked], n)); y.append(float(q["right"][n]))
+    return np.array(x), np.array(y)
 
 
-def fit(rows, strength=.02):
+def fit(questions, strength=.1):
     """Logistic regression with a small penalty, by Newton steps."""
-    x, y = np.array([features(r) for r in rows]), np.array([float(r["right"]) for r in rows])
+    x, y = examples(questions)
     w = np.zeros(x.shape[1])
     for _ in range(60):
         p = 1 / (1 + np.exp(-x @ w))
@@ -31,12 +36,12 @@ def fit(rows, strength=.02):
 
 
 def outcome(questions, w, threshold):
-    """(right answers, answerable, wrong answers, right refusals, unanswerable)"""
+    """(right answers, answerable, wrong answers, right refusals, unanswerable), before the strict second question."""
     right = wrong = refused = 0
     for q in questions:
-        best = max(q["rows"], key=lambda r: float(np.array(features(r)) @ w), default=None)
-        if best and 1 / (1 + np.exp(-float(np.array(features(best)) @ w))) >= threshold:
-            right, wrong = right + best["right"], wrong + (not best["right"])
+        value, n = max(((1 / (1 + np.exp(-float(np.array(evidence_reader.features(q["options"], q["said"], n)) @ w))), n) for n in range(len(q["said"]))), default=(0, 0))
+        if value >= threshold:
+            right, wrong = right + q["right"][n], wrong + (not q["right"][n])
         else:
             refused += not q["answerable"]
     answerable = sum(q["answerable"] for q in questions)
@@ -51,12 +56,14 @@ class Command(BaseCommand):
         parser.add_argument("--save", type=Path, help="Write the weights here. Review them before replacing knowledge/judge_calibration.json")
 
     def handle(self, sets, save, **options):
+        if not evidence_reader.reworded():
+            raise CommandError("These weights are for questions in other words. Set RAG_RESEARCH_REWORDED=1 for this command.")
         collected = {name: self.collect(name) for name in sets}
         for held in sets if len(sets) > 1 else ():
-            w = fit([r for n in sets if n != held for q in collected[n] for r in q["rows"]])
+            w = fit([q for n in sets if n != held for q in collected[n]])
             self.show(f"{held}, weights from the other sets", collected[held], w)
         everything = [q for n in sets for q in collected[n]]
-        w = fit([r for q in everything for r in q["rows"]])
+        w = fit(everything)
         self.show("all sets", everything, w)
         if save:
             old = evidence_reader.calibration()
@@ -64,7 +71,7 @@ class Command(BaseCommand):
                                             chat_model=evidence_reader.chat_model(), measured=", ".join(sets)), indent=1) + "\n", "utf-8")
 
     def show(self, title, questions, w):
-        for threshold in (.5, .6, .7, .8):
+        for threshold in (.25, .35, .5, .6):
             right, answerable, wrong, refused, rest = outcome(questions, w, threshold)
             self.stdout.write(f"{title}: threshold {threshold}: {right}/{answerable} right, {wrong} wrong, {refused}/{rest} refused correctly")
 
@@ -80,16 +87,16 @@ class Command(BaseCommand):
                 generate, _ = ai_search.generator(case.question, owner, ids)
                 reader = evidence_reader.Reader(owner, ids)
                 reader.add(ml_search.search(case.question, owner, document_ids=ids)["evidence"])
-                _, options = reader.candidates(case.question)
-                rows = []
-                for similarity, chain in options[:evidence_reader.ASKED]:
+                need, options = reader.candidates(case.question)
+                options, replies, right = options[:evidence_reader.ASKED], [], []
+                for _, chain in options:
                     text = reliability._plain(" ".join(evidence_reader.facts(chain)))
                     said = generate(evidence_reader.prompt(case.question, chain), True)
                     if said is None:
                         raise CommandError("This model does not report probabilities. Ollama 0.12.11 or newer is needed.")
-                    rows.append(dict(said=said, similarity=similarity, best=options[0][0], right=bool(case.must) and all(m.casefold() in text for m in case.must)
-                                     and {names[s.row["document_id"]] for s in chain} <= set(case.gold)))
-                found.append(dict(rows=rows, answerable=case.category not in ABSTAIN))
+                    replies.append(said)
+                    right.append(bool(case.must) and all(m.casefold() in text for m in case.must) and {names[s.row["document_id"]] for s in chain} <= set(case.gold))
+                found.append(dict(options=evidence_reader.described(need, case.question, options), said=replies, right=right, answerable=case.category not in ABSTAIN))
                 self.stderr.write(f"{name} {len(found)}")
             return found
         finally:

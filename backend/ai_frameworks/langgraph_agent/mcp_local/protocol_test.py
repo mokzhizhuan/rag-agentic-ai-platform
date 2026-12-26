@@ -17,7 +17,7 @@ from . import client, server
 from .protocol import (VERSION, MAX_FRAME, MCPError, decode, encode,
                        tool_list, tool_result, unpack_result, public_diagnostics)
 
-USER = SimpleNamespace(is_authenticated=True, sub='mcp-owner-a')
+USER = SimpleNamespace(is_authenticated=True, sub='mcp-owner-a', roles=['rag-user'])
 PASSAGE = dict(document_id=9, chunk_index=0, page=None, similarity=0.8,
                filename='test.txt', text='Project Atlas. Each equipment unit costs 120 Singapore dollars.')
 

@@ -12,16 +12,21 @@ from pathlib import Path
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
-from . import answer_planner, ml_search, query_planner
+from . import answer_planner, evidence_time, ml_search, query_planner
 from .document_scope import apply_document_scope
 from .models import KnowledgeChunk
 
 MAX_EXACT = 40       # Passages looked up by an exact product code or name.
 MAX_COMPARED = 48    # Phrase pairs compared by meaning for one part of a question.
 SOLVED = ("direct", "linked", "contradiction")
-ASKED = 4            # Chains a model is asked about for one part of a question.
+ASKED = 5            # Chains a model is asked about for one part of a question.
 STARTS = 8
-PROMPT = "Facts:\n{facts}\n\nQuestion: {question}\n\nDo these facts state the answer to exactly this question, about the same thing? Reply yes or no."
+DEEPER = 10          # Passages read when the first search did not settle a question.
+SAME_LANGUAGE = .06  # Added to the similarity when choosing what to ask about: statements in another language look closer than they are.
+FITTING = .03        # The same for a statement with the asked kind of value.
+PROMPT = "Question: {question}\n\nDoes this text answer the question? It may use other words. Reply yes or no.\n\nText: {facts}"
+# Asked about the chosen chain only, when the first reply was not certain. It is stricter about who and what is meant.
+STRICT = "Facts:\n{facts}\n\nQuestion: {question}\n\nDo these facts state the answer to exactly this question, about the same thing? Reply yes or no."
 
 
 @lru_cache
@@ -40,19 +45,49 @@ def calibrated():
             and same(chat_model(), calibration()["chat_model"]) and not os.getenv("RAG_MODEL_ROUTES", "").strip())
 
 
-def score(probability, similarity, best):
-    """How likely a chain answers the question, from what the model said and how close the meaning is."""
+def reworded():
+    """Support for questions in other words than the document. Off by default: on the sealed set it refused too little."""
+    return os.getenv("RAG_RESEARCH_REWORDED", "0") == "1"
+
+
+def _odds(probability):
     p = min(max(probability, .001), .999)
-    w = calibration()["weights"]
-    return 1 / (1 + math.exp(-(w[0] * math.log(p / (1 - p)) + w[1] * (similarity - .8) + w[2] * (similarity - best) + w[3])))
+    return math.log(p / (1 - p))
 
 
-def prompt(question, chain):
-    return PROMPT.format(facts="\n".join("- " + f for f in facts(chain)), question=question)
+def score(probability, similarity, best):
+    """The earlier measure: what the model said and how close the meaning is."""
+    w = calibration()["earlier"]["weights"]
+    return 1 / (1 + math.exp(-(w[0] * _odds(probability) + w[1] * (similarity - .8) + w[2] * (similarity - best) + w[3])))
+
+
+def features(options, said, n):
+    """What tells the chain that answers from the others. ``said`` holds the replies so far, in the order of ``options``."""
+    chain, mine = options[n], set(options[n]["facts"])
+    others = [i for i, o in enumerate(options) if i != n and not mine & set(o["facts"])]
+    return (_odds(said[n]), _odds(said[n]) - max((_odds(said[i]) for i in others if i < len(said)), default=-3.0),
+            chain["similarity"] - .8, chain["similarity"] - max((options[i]["similarity"] for i in others), default=.5),
+            float(chain["same_language"]), float(chain["fits"]), len(chain["facts"]) - 1, 1.0)
+
+
+def likely(options, said, n):
+    """How likely a chain answers the question."""
+    return 1 / (1 + math.exp(-sum(w * f for w, f in zip(calibration()["weights"], features(options, said, n)))))
+
+
+def described(need, target, options):
+    return [dict(similarity=similarity, facts=facts(chain), fits=answer_planner.fits(need, chain[-1]),
+                 same_language=answer_planner.script(chain[-1].text) == answer_planner.script(target)) for similarity, chain in options]
+
+
+def prompt(question, chain, strict=False):
+    said, question = facts(chain), evidence_time.timeless(question)
+    return STRICT.format(facts="\n".join("- " + f for f in said), question=question) if strict else PROMPT.format(facts=" ".join(said), question=question)
 
 
 def facts(chain):
-    return list(dict.fromkeys(part for s in chain for part in s.parts))
+    """What the statements say, without the clauses that only date them. Code compares the dates."""
+    return list(dict.fromkeys(evidence_time.plain(part) for s in chain for part in s.parts))
 
 
 def _row(chunk, score):
@@ -99,15 +134,23 @@ class Reader:
 
     def candidates(self, target):
         """Chains of statements that could answer this, closest in meaning first: [(similarity, chain)]."""
-        need = answer_planner.understand(target)
+        need, target = answer_planner.understand(target), evidence_time.timeless(target)
         self.exact(need)
+        if reworded():  # Without its date words, and deeper: other wording ranks lower. The scope is the same.
+            self.add(ml_search.search(target[:1000], self.owner, document_ids=self.ids, top_k=DEEPER)["evidence"])
         read = lambda rows: answer_planner.statements(rows, loose=True)
         pool = read(self.rows.values())
         words = lambda chain: "\n".join(facts(chain))
         near = dict(zip(map(id, pool), self.similar([(target, words([s])) for s in pool[:MAX_COMPARED]])))
-        starts = sorted((s for s in pool if id(s) in near), key=lambda s: (-answer_planner.is_about(need, s), -near[id(s)]))[:STARTS]
+        ranked = sorted((s for s in pool if id(s) in near), key=lambda s: -near[id(s)] - SAME_LANGUAGE * (answer_planner.script(s.text) == answer_planner.script(target)))
+        about = [s for s in ranked if answer_planner.is_about(need, s)][:STARTS]
+        starts = about + [s for s in ranked if not any(s is a for a in about)][:STARTS // 2]
         found = answer_planner.chains(need, pool, starts, lambda text: read(self.related(text)))
-        return need, sorted(zip(self.similar([(target, words(c)) for c in found]), found), key=lambda pair: -pair[0])
+        if reworded():
+            pool = read(self.rows.values())  # Following a name may have found more.
+            found = [c for c in found if not answer_planner.unexplained(need, c, pool)]
+        order = lambda pair: -pair[0] - SAME_LANGUAGE * (answer_planner.script(pair[1][-1].text) == answer_planner.script(target)) - FITTING * answer_planner.fits(need, pair[1][-1])
+        return need, sorted(zip(self.similar([(target, words(c)) for c in found]), found), key=order)
 
     def related(self, text):
         return self.add(ml_search.search(text[:1000], self.owner, document_ids=self.ids)["evidence"])
@@ -117,30 +160,61 @@ class Reader:
         self.exact(need)
         found = answer_planner.resolve(need, answer_planner.statements(self.rows.values()), self.similar, self.related)
         is_open = answer_planner.is_open(target)
-        if self.ask and not found.get("sure") and not is_open and found["status"] != "uncertain":
+        if self.ask and not found.get("sure") and (reworded() or not is_open) and found["status"] != "uncertain":
             found = self.judge(target, found)
         return dict(found, open=is_open)
 
     def judge(self, target, found):
         """Let the model say which chain of source statements answers the question. It writes nothing itself."""
         need, options = self.candidates(target)
-        best, threshold, judged = options[0][0] if options else 0.0, calibration()["threshold"], []
-        for similarity, chain in options[:ASKED]:
-            if score(.97, similarity, best) < threshold:
-                break  # Too far from the question for any reply to change the outcome.
+        if reworded():
+            return self.choose(target, need, options, found)
+        return self.choose_earlier(target, need, options, found)
+
+    def choose(self, target, need, options, found):
+        limits, replies, best, value = calibration(), [], None, 0.0
+        shown = described(need, target, options[:ASKED])
+        for _, chain in options[:ASKED]:
             said = self.ask(prompt(target, chain))
             if said is None:
                 return found  # No judge right now: keep what the rules found.
+            replies.append(said)
+            value, best = max((likely(shown, replies, n), -n) for n in range(len(replies)))
+            if value >= limits["enough"] or len(replies) >= 2 and max(replies) < limits["hopeless"]:
+                break  # Clear enough, or the closest statements are not even about it.
+        if best is not None and value >= limits["threshold"] and replies[-best] >= limits["least"]:
+            chain, said = options[-best][1], replies[-best]
+            strict = self.ask(prompt(target, chain, strict=True)) if said < limits["certain"] else 1.0
+            if strict is None:
+                return found
+            if strict >= limits["strict"]:
+                return dict(answer_planner.newest(need, chain, [c for _, c in options]), judged=True)
+        return self.unsettled(found)
+
+    def unsettled(self, found):
+        status = found["status"] if found["status"] not in SOLVED else "broken_link" if found["status"] == "linked" else "attribute_missing"
+        return dict(use=[], older=[], status=status, judged=True, choices=found.get("choices", []))
+
+    def choose_earlier(self, target, need, options, found):
+        limits = calibration()["earlier"]
+        options = sorted((o for o in options if answer_planner.fits(need, o[1][-1])), key=lambda o: -o[0])
+        ask = lambda chain: self.ask(prompt(target, chain, strict=True))
+        best, threshold, judged = options[0][0] if options else 0.0, limits["threshold"], []
+        for similarity, chain in options[:4]:
+            if score(.97, similarity, best) < threshold:
+                break  # Too far from the question for any reply to change the outcome.
+            said = ask(chain)
+            if said is None:
+                return found
             judged.append((score(said, similarity, best), chain))
-            if judged[-1][0] >= calibration()["enough"]:
+            if judged[-1][0] >= limits["enough"]:
                 break
         value, chain = max(judged, key=lambda j: j[0], default=(0.0, None))
         # A longer chain that is hardly better only adds what was not asked.
         value, chain = next(((v, c) for v, c in sorted(judged, key=lambda j: len(j[1])) if v >= max(threshold, value - .1)), (value, chain))
         if value >= threshold:
             return dict(answer_planner.newest(need, chain, [c for _, c in options]), judged=True)
-        status = found["status"] if found["status"] not in SOLVED else "broken_link" if found["status"] == "linked" else "attribute_missing"
-        return dict(use=[], older=[], status=status, judged=True, choices=found.get("choices", []))
+        return self.unsettled(found)
 
     def settle_each(self, question):
         """One answer per thing when a question asks the same about several."""

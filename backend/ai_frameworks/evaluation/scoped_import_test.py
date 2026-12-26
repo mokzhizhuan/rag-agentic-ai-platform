@@ -11,7 +11,6 @@ from django.core.management.base import CommandError
 from django.test import TestCase
 
 from rest_framework.test import APIClient
-from core.authentication import TokenUser
 
 from ai_frameworks.evaluation.models import (
     EvaluationRun,
@@ -35,8 +34,10 @@ from ai_frameworks.evaluation.scope_metadata import (
 from ai_frameworks.evaluation.management.commands.import_evaluation import (
     database_capture_fingerprint,
 )
+from core.test_people import ENGINEER, people, signed_in
 
 
+@people()
 class ScopedEvaluationImportTests(TestCase):
 
     def setUp(self):
@@ -315,9 +316,7 @@ class ScopedEvaluationImportTests(TestCase):
         client = APIClient()
 
         client.force_authenticate(
-            user=TokenUser({
-                "sub": self.owner,
-            }),
+            user=signed_in(self.owner, ENGINEER),
         )
 
         response = client.get(
@@ -357,9 +356,7 @@ class ScopedEvaluationImportTests(TestCase):
         client = APIClient()
 
         client.force_authenticate(
-            user=TokenUser({
-                "sub": "different-owner",
-            }),
+            user=signed_in("different-owner", ENGINEER),
         )
 
         response = client.get(
@@ -384,9 +381,7 @@ class ScopedEvaluationImportTests(TestCase):
         client = APIClient()
 
         client.force_authenticate(
-            user=TokenUser({
-                "sub": self.owner,
-            }),
+            user=signed_in(self.owner, ENGINEER),
         )
 
         response = client.get(

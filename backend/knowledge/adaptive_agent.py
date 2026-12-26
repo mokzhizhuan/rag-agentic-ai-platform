@@ -16,7 +16,7 @@ from typing import TypedDict
 
 from core.ai_resources import queued
 
-from . import conflicts, query_planner
+from . import claim_check, conflicts, query_planner
 from .chat_grounding import fallback_excerpts
 from .evidence_text import SENTENCE, attributes, codes, coverage, supports
 from .governance import suspicious
@@ -157,7 +157,8 @@ def _entailed(claims, registry, verifier):
     """Every claim must be literal or independently labelled "supported" by the verifier."""
     texts = {r["citation_id"]: "\n".join(r["excerpts"]) for r in registry}
     return bool(claims) and all(c["citation_valid"] and (c["literal_support"] or verifier.check(
-        c["text"], "\n".join(texts[n] for n in c["citations"])) == "supported") for c in claims)
+        c["text"], "\n".join(texts[n] for n in c["citations"])) == "supported"
+        and not claim_check.problem(c["text"], "\n".join(texts[n] for n in c["citations"]))) for c in claims)
 
 
 def checkpoint(state):
@@ -502,6 +503,12 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
         except ValueError:
             state = dict(state, status="withdrawn", answer="", evidence={}, links=[], registry=[], conflicts=[], confidence=0.0)
     text = state["answer"] if state["status"] in FINISHED else None
+    support = None
+    if research and text and text != ABSTENTION:
+        # The last look at every statement. One that does not hold takes the whole answer with it: nothing is shown half checked.
+        support = claim_check.summary(claim_check.review(validate_grounded_answer(text, state["registry"])["claims"], state["registry"], state["evidence"]), state["unanswered"])
+        if support["supported"] < support["claims"]:
+            state, text = dict(state, status="abstained", answer=ABSTENTION, conflicts=[], older=[], unanswered=list(state["targets"]), verification=""), ABSTENTION
     cited = {int(n) for n in re.findall(r"\[(\d+)\]", text or "")}
     kept = set(state["evidence"])
     result = dict(status=state["status"], answer=text, rounds=state["rounds"], confidence=state["confidence"],
@@ -511,7 +518,7 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
                              for r in state["registry"] if r["citation_id"] in cited],
                   trace=state["trace"])
     if research:
-        result.update(questions=state["queries"], conflicts=state["conflicts"], unanswered=state["unanswered"],
+        result.update(support=support, questions=state["queries"], conflicts=state["conflicts"], unanswered=state["unanswered"],
                       verification=state["verification"], reasons=state["reasons"] if state["status"] != "answered" or state["unanswered"] else [],
                       older=state["older"], timings={k: round(v, 2) for k, v in dict(
                           spent, queue=queued.get() - waited, total=(monotonic() - began) * 1000).items()})

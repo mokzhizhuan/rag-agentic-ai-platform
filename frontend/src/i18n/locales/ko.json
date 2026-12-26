@@ -1554,5 +1554,10 @@
   "Second sealed set, measured once": "두 번째 봉인 질문, 한 번만 측정",
   "Third development set": "세 번째 개발 질문",
   "Fourth development set": "네 번째 개발 질문",
-  "Wrong among the answers": "답변 중 오답"
+  "Wrong among the answers": "답변 중 오답",
+  "Stated only for another time": "다른 시기에 대해서만 적혀 있음",
+  "This document is no longer available to you": "이 문서를 더 이상 볼 수 없습니다",
+  "This document changed after the answer was written": "답변이 작성된 후 이 문서가 변경되었습니다",
+  "Third sealed set, measured once": "세 번째 봉인 질문 모음, 한 번만 측정함",
+  "Fifth development set": "다섯 번째 개발용 질문 모음"
 }

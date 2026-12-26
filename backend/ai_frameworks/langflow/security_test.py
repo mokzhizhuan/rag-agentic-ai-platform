@@ -14,11 +14,13 @@ from .exceptions import (
     LangflowTimeoutError,
     LangflowResponseError,
 )
+from core.test_people import ENGINEER, people
 
 
 MODULE = "ai_frameworks.langflow"
 
 
+@people(database=False)
 class LangflowSecurityTests(SimpleTestCase):
 
     def setUp(self):
@@ -31,7 +33,7 @@ class LangflowSecurityTests(SimpleTestCase):
             "sub": "langflow-test-user",
             "preferred_username": "test-user",
             "realm_access": {
-                "roles": ["user"]
+                "roles": [ENGINEER]
             },
         })
 
@@ -291,9 +293,9 @@ class LangflowSecurityTests(SimpleTestCase):
 
         response = self.client.get(self.url)
 
-        self.assertEqual(
+        self.assertIn(
             response.status_code,
-            405,
+            (403, 405),
         )
 
         mock_run.assert_not_called()

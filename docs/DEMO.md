@@ -1,6 +1,6 @@
 # Three-minute demo
 
-Shows an answer linked across two documents and two languages, a value read from a scanned table, a refusal, a denied access, a background run that survives a killed worker, and measured results. Everything runs on one computer with local models. The documents are invented.
+Shows a question in other words than the document, an answer linked across two documents and two languages, a conflict that is not hidden, a refusal, a denied access, and measured results. Everything runs on one computer with local models. The documents are invented.
 
 ## Before the interview (about 10 minutes)
 
@@ -26,15 +26,19 @@ In **AI Assistant**, choose **Standard RAG** as the mode, **Ollama** as the prov
 
 | Time | Do this | What the reviewer should see |
 |---|---|---|
-| 0:00 | Ask in Japanese: `HP-200のメーカーは何時間以内に修理依頼に対応しますか？` ("Within how many hours does the maker of the HP-200 answer repair requests?") | Two sentences from two English files: Tanaka Industrial makes the pump, and Tanaka Industrial answers within 6 hours. Open **Sources**: **Found through** names the link |
-| 0:35 | Ask `What is the pressure of the boiler BX-46?`, open **Sources**, then **Show in document** | 13 bar, the table row with its column names, and the scanned page with the row outlined in red |
-| 0:55 | Ask `How many people work for the maker of the HP-200?` | A refusal: "One step is documented, but the document that completes it is missing." Nothing is guessed |
-| 1:10 | Open `/evaluation` in the address bar | The dashboard opens instead, and the page is not in the menu. Hiding it is only a convenience: the server answers 403 as well, which `core.access_enforcement_test` checks for every route |
-| 1:25 | Set the framework to **LangGraph** and the mode to **Advanced Agent · Experimental**. Below, choose the execution mode **Research**, start `How long is the warranty on products from the maker of the HP-200?`, and stop the worker at once (below). Start it again | The run stays **running**, then **Continued after an interruption** appears and it completes. Finished steps are not repeated |
-| 2:15 | End the person's access (below), then ask anything | "Your account does not have the role …" or a request to sign in again. An administrator cannot open the documents either |
-| 2:35 | Sign in as `bob`, open **Benchmarks**, then **Measured reliability** | Results by language and kind of question, wrong answers, time per step, several people at once, and which question sets were used while building |
+| 0:00 | Ask `Where do I get rid of an old pump?` | A question in other words than the document: "Used pumps can be handed in at the yard gate, free of charge." with its source. This needs `RAG_RESEARCH_REWORDED=1`, which is off by default. Without it, a refusal appears |
+| 0:25 | Ask in Japanese: `HP-200のメーカーは何時間以内に修理依頼に対応しますか？` ("Within how many hours does the maker of the HP-200 answer repair requests?") | Two sentences from two English files: Tanaka Industrial makes the pump, and Tanaka Industrial answers within 6 hours. Open **Sources**: **Found through** names the link |
+| 1:00 | Ask `When does the service counter close?` | No choice is made between two equal documents: 17:30 and 18:00 are both shown, each with its source, under "Your documents disagree" |
+| 1:25 | Ask `How many people work for the maker of the HP-200?` | A refusal: "One step is documented, but the document that completes it is missing." Nothing is guessed |
+| 1:45 | Sign in as `bob` in a private window and ask `When does the service counter close?` | Nothing is found: Alice's documents do not exist for Bob. The server answers the same for her document's address, which `core.owner_isolation_test` checks for every route |
+| 2:10 | As `alice`, delete `returns.txt`, then open the first conversation again | The answer is hidden, because the document it quotes is gone |
+| 2:35 | Open **Benchmarks**, then **Measured reliability** | Results by language and kind of question, wrong answers, time per step, several people at once, and which question sets were used while building |
 
-Stop the worker, then start it again. If the run finished first, start another one.
+### If there is more time
+
+- Ask `What is the pressure of the boiler BX-46?`, open **Sources**, then **Show in document**: 13 bar, and the scanned page with the row outlined in red.
+- Set the framework to **LangGraph** and the mode to **Advanced Agent · Experimental**, choose the execution mode **Research**, start a question and kill the worker (below). The run continues after the restart, and finished steps are not repeated.
+- End a person's access with `network.ps1 -Mode RemoveRole -User alice`, or the two commands for Ubuntu in [Roles and access](operations/ACCESS-ROLES.md#end-someones-access), then ask anything.
 
 ```bash
 docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml kill -s SIGKILL celery-worker
@@ -44,13 +48,13 @@ docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.sta
 docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml up -d celery-worker
 ```
 
-On Windows, use `--env-file .env.network -f compose.self-hosted.yml` instead. End access with `network.ps1 -Mode RemoveRole -User alice`, or the two commands for Ubuntu in [Roles and access](operations/ACCESS-ROLES.md#end-someones-access).
+On Windows, use `--env-file .env.network -f compose.self-hosted.yml` instead.
 
 ## Say these limits before being asked
 
 - The questions are synthetic and written by the same AI agent as the code. No person has reviewed the answers.
-- On 120 sealed questions, Research answered 75% correctly and the goal was 80%. It gave no wrong answer but refused 24 questions it could have answered. Reworded questions are weakest. Details: [Measured reliability](MEASURED-RELIABILITY.md).
-- One local model judges the evidence for everyone, so four people at once can wait up to 20 seconds.
+- On 160 sealed questions, Research answered 74% correctly and the goal was 80%. It handles reworded questions much better than before (27 of 48 instead of 2) when `RAG_RESEARCH_REWORDED=1`, but three times it answered with a neighbouring fact instead of refusing. That is why it is off by default. Details: [Measured reliability](MEASURED-RELIABILITY.md).
+- One local model judges the evidence for everyone, so four people at once can wait about 11 seconds.
 - Research answers facts by quoting. It does not summarise well with a small local model.
 - Charts and photos are not interpreted, only text and ruled tables.
 

@@ -41,6 +41,7 @@ from rest_framework.decorators import api_view, permission_classes, renderer_cla
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from connectors.access import enforce
+from knowledge import answer_access
 from knowledge.models import KnowledgeChunk, KnowledgeDocument
 from knowledge.embeddings import embed,config
 from knowledge.standard_search import search as standard_search
@@ -74,7 +75,7 @@ def conversation_detail(request,pk):
         except ThreadBusy as exc:
             return Response({'detail':str(exc)},status=409)
         return Response(status=204)
-    return Response({'conversation':serialize_conversation(c),'messages':[serialize_message(m) for m in c.messages.all()[:200]]})
+    return Response({'conversation':serialize_conversation(c),'messages':[serialize_message(m) for m in answer_access.messages(request.user.sub,c.messages.all()[:200])]})
 
 @api_view(['GET', 'DELETE'])
 @permission_classes([IsAuthenticated])
@@ -125,7 +126,7 @@ def ask(request):
             if similarity < threshold:continue
             passages.append({'document_id':ch.document_id,'filename':ch.document.filename,
                 'page':ch.page,'chunk_index':ch.index,'text':ch.text,'similarity':round(similarity,4)})
-        history=list(c.messages.order_by('-id')[:6])[::-1] if c else []
+        history=answer_access.messages(request.user.sub,c.messages.order_by('-id')[:6])[::-1] if c else []
         if not passages:
             answer='I could not find enough information in your uploaded documents to answer that.'
             model='retrieval-only';sources=[]
@@ -228,7 +229,7 @@ def _contextual_document_question(question, conversation, *, before_message_id=N
     messages = conversation.messages.order_by('-id')
     if before_message_id is not None:
         messages = messages.filter(pk__lt=before_message_id)
-    recent = list(messages[:20])
+    recent = answer_access.messages(conversation.owner_sub, messages[:20])
     grounded_idx = next(
         (i for i, m in enumerate(recent)
          if m.role == 'assistant' and bool(m.sources)), None

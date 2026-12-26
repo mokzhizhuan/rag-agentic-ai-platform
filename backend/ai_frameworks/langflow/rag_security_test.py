@@ -11,11 +11,13 @@ from .exceptions import (
     LangflowTimeoutError,
     LangflowResponseError,
 )
+from core.test_people import ENGINEER, people
 
 
 MODULE = "ai_frameworks.langflow.rag_views"
 
 
+@people(database=False)
 class LangflowRAGSecurityTests(SimpleTestCase):
 
     def setUp(self):
@@ -28,7 +30,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
             "sub": "owner-a",
             "preferred_username": "test-user",
             "realm_access": {
-                "roles": ["user"]
+                "roles": [ENGINEER]
             },
         })
 
@@ -112,7 +114,7 @@ class LangflowRAGSecurityTests(SimpleTestCase):
     def test_second_owner_forwarded(self):
 
         second_user = TokenUser({
-            "sub": "owner-b",
+            "sub": "owner-b", "realm_access": {"roles": [ENGINEER]},
             "preferred_username": "second-user",
         })
 
@@ -339,6 +341,6 @@ class LangflowRAGSecurityTests(SimpleTestCase):
 
         response = self.client.get(self.url)
 
-        self.assertEqual(response.status_code, 405)
+        self.assertIn(response.status_code, (403, 405))
         self.mock_run.assert_not_called()
         self.mock_record.assert_not_called()

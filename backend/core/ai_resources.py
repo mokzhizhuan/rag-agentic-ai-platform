@@ -6,6 +6,7 @@ circuit breaker is process-local (not a distributed availability guarantee).
 import os
 import threading
 import time
+from collections import deque
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -120,18 +121,17 @@ def inference_slot(cfg):
     except psycopg.Error:
         raise ResourceError('Local AI admission unavailable.') from None
     with conn:
-        deadline = time.monotonic() + cfg['wait']
-        while True:
-            try:
-                acquired = conn.execute('SELECT pg_try_advisory_lock(%s,%s)', (1101003, 90)).fetchone()[0]
-            except psycopg.Error:
-                raise ResourceError('Local AI admission unavailable.') from None
-            if acquired:
-                break
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise ResourceError('Local AI capacity is busy; try again later.')
-            time.sleep(min(.1, remaining))
+        try:
+            if not conn.execute('SELECT pg_try_advisory_lock(%s,%s)', (1101003, 90)).fetchone()[0]:
+                if not cfg['wait']:
+                    raise ResourceError('Local AI capacity is busy; try again later.')
+                # PostgreSQL serves waiting sessions in the order they came, so nobody is overtaken.
+                conn.execute(f"SET statement_timeout = 0; SET lock_timeout = '{int(cfg['wait'])}s'")
+                conn.execute('SELECT pg_advisory_lock(%s,%s)', (1101003, 90))
+        except psycopg.errors.LockNotAvailable:
+            raise ResourceError('Local AI capacity is busy; try again later.') from None
+        except psycopg.Error:
+            raise ResourceError('Local AI admission unavailable.') from None
         yield  # physical connection close releases lock, including exceptions
 
 
@@ -157,6 +157,63 @@ def local_call(provider='ollama'):
             raise
         finally:
             _finish(cfg, probe, outcome)
+
+
+class Turns:
+    """One at a time, in the order they came."""
+    def __init__(self):
+        self.lock, self.waiting, self.busy = threading.Lock(), deque(), False
+
+    @contextmanager
+    def __call__(self):
+        with self.lock:
+            turn = None
+            if self.busy:
+                turn = threading.Event()
+                self.waiting.append(turn)
+            self.busy = True
+        try:
+            if turn:
+                turn.wait()
+        except BaseException:  # Interrupted while waiting: leave the queue, or pass on a turn that just came.
+            with self.lock:
+                if turn in self.waiting:
+                    self.waiting.remove(turn)
+                    raise
+            self._next()
+            raise
+        try:
+            yield
+        finally:
+            self._next()
+
+    def _next(self):
+        with self.lock:
+            if self.waiting:
+                self.waiting.popleft().set()
+            else:
+                self.busy = False
+
+
+_short = Turns()
+
+
+@contextmanager
+def short_call(provider='ollama'):
+    """For calls of a second or less: embeddings and yes/no questions.
+
+    Two of them at once compete for the same processor cores and each takes many times as long.
+    Written answers do not take a turn here, so nobody waits for a long one. With admission
+    control on, its queue already does this across processes.
+    """
+    if provider != 'ollama' or enabled() or os.getenv('RAG_SHORT_CALL_TURNS', '1') != '1':
+        with local_call(provider):
+            yield
+        return
+    asked = time.monotonic()
+    with _short():
+        queued.set(queued.get() + (time.monotonic() - asked) * 1000)
+        yield
 
 
 def local_post(post, url, **kwargs):

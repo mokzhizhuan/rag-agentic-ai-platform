@@ -3,19 +3,20 @@ from unittest.mock import patch
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from core.authentication import TokenUser
 from core.rbac_policy import ROUTES
 from . import ml_search, model_router
 from .models import AiAuditEvent, KnowledgeChunk, KnowledgeDocument
+from core.test_people import ENGINEER, people, signed_in
 
 URL = "/api/knowledge/ai-search/"
 
 
+@people()
 class AiSearchApiTests(TestCase):
     def setUp(self):
         ml_search.reset()
         self.client = APIClient()
-        self.client.force_authenticate(user=TokenUser({"sub": "a"}))
+        self.client.force_authenticate(user=signed_in("a", ENGINEER))
         for target in ("knowledge.hybrid.config", "knowledge.ml_search.config",
                        "knowledge.graph_store.config", "knowledge.ai_search.config"):
             p = patch(target, return_value=("ollama", "test")); setattr(self, target.split(".")[1], p.start())

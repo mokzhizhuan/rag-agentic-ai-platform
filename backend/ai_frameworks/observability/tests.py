@@ -6,8 +6,10 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 from .models import Execution
 from .privacy import sanitize_metadata
 from .views import overview, export_run
+from core.test_people import ADMIN, people
 
 
+@people()
 class ObservabilityTests(TestCase):
     def setUp(self):
         self.factory = APIRequestFactory()
@@ -17,7 +19,7 @@ class ObservabilityTests(TestCase):
 
     def request(self, method, owner, data=None):
         req = getattr(self.factory, method)('/api/observability/', data or {}, format='json')
-        force_authenticate(req, user=SimpleNamespace(sub=owner, is_authenticated=True))
+        force_authenticate(req, user=SimpleNamespace(sub=owner, is_authenticated=True, roles=[ADMIN]))
         return req
 
     def test_privacy(self):

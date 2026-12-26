@@ -6,10 +6,10 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.authentication import TokenUser
 from core.rbac_policy import ROUTES
 from . import ai_observability as obs
 from .models import AiRun, ModelUsage
+from core.test_people import ENGINEER, people, signed_in
 
 URL = "/api/knowledge/ai-metrics/"
 RESULT = dict(mode="agent", status="answered", confidence=.8, evidence=[dict(excerpt="private text")], rounds=2,
@@ -17,6 +17,7 @@ RESULT = dict(mode="agent", status="answered", confidence=.8, evidence=[dict(exc
               model=dict(route="local", input_tokens=3, output_tokens=4, cost_micros=0, calls=1, budget_reached=False))
 
 
+@people()
 class ObservabilityTests(TestCase):
     def record(self, owner="a", ms=20., **changes):
         obs.record(owner, "What is private?", dict(RESULT, **changes), ms)
@@ -57,7 +58,7 @@ class ObservabilityTests(TestCase):
     def test_api(self):
         client = APIClient()
         self.assertIn(client.get(URL).status_code, (401, 403))
-        client.force_authenticate(user=TokenUser({"sub": "a"}))
+        client.force_authenticate(user=signed_in("a", ENGINEER))
         self.record()
         self.assertEqual(client.get(URL).data["modes"]["agent"]["runs"], 1)
         for query in ("?days=0", "?days=91", "?days=x", "?days=" + "9"*5000, "?owner=b"):

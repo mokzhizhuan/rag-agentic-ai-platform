@@ -24,7 +24,7 @@ from .durable_models import AgentRun
 ROLES = dict(plan="planner", read="verifier", retrieve="retriever", grade="verifier", compare="verifier", generate="writer", verify="verifier")
 COUNTS = ("found", "queries", "conflicts", "attempt", "sufficient", "available", "elapsed_ms")
 WAITS = (30, 120, 600)      # Seconds before a run tries again when search or the model was away.
-SOURCE_FIELDS = ("document_id", "chunk_index", "page", "filename", "similarity", "citation_id", "conflict", "path")
+SOURCE_FIELDS = ("document_id", "chunk_index", "page", "filename", "similarity", "citation_id", "conflict", "path", "chunk_id", "retrieval_profile")
 
 
 class ServiceAway(Exception):

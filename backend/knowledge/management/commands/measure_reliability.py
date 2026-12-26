@@ -119,7 +119,7 @@ class Command(BaseCommand):
         from rest_framework.test import APIClient
         from core.authentication import TokenUser
         api = APIClient()
-        api.force_authenticate(user=TokenUser({"sub": owner}))
+        api.force_authenticate(user=TokenUser({"sub": owner, "realm_access": {"roles": ["rag-user"]}}))
         host = next((h for h in settings.ALLOWED_HOSTS if not h.startswith((".", "*"))), "localhost")
         rows = []
         for number, case in enumerate(self.questions.cases, 1):
@@ -141,7 +141,7 @@ class Command(BaseCommand):
     def load(self, users, owner):
         """The same questions from several simultaneous requests of one person."""
         from concurrent.futures import ThreadPoolExecutor
-        from ... import research_chat
+        from ... import ai_search, research_chat
         ids = [c.question for c in self.questions.cases]
 
         def one(question):
@@ -154,6 +154,7 @@ class Command(BaseCommand):
                 return (time.perf_counter() - start) * 1000, type(error).__name__
             finally:
                 connection.close()
+        ai_search.judgements.clear()  # The questions were just answered once; without this every level would only read kept replies.
         processor, start = time.process_time(), time.perf_counter()
         with ThreadPoolExecutor(users) as pool:
             rows = list(pool.map(one, ids))
@@ -165,7 +166,9 @@ class Command(BaseCommand):
 
     def clean(self, people):
         from chat.models import Conversation
+        from core.models import AccessGrant
         Conversation.objects.filter(owner_sub__in=people).delete()
+        AccessGrant.objects.filter(subject__in=people).delete()
         AiRun.objects.filter(owner_sub__in=people).delete()
         for doc in KnowledgeDocument.objects.filter(owner_sub__in=people):
             doc.file.delete(save=False)

@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from core.authentication import TokenUser
+from core.test_people import signed_in
 from . import adaptive_agent, ml_search, model_router, research_chat
 from .bm25 import tokenize
 from .entailment import Verifier
@@ -31,8 +31,8 @@ class ResearchCase(TestCase):
         p = patch("knowledge.ml_search.embed", side_effect=lambda texts: [vector(t) for t in texts]); p.start(); self.addCleanup(p.stop)
         self.client = APIClient(); self.login("a")
 
-    def login(self, owner):
-        self.client.force_authenticate(user=TokenUser({"sub": owner}))
+    def login(self, owner, *roles):
+        self.client.force_authenticate(user=signed_in(owner, *roles))
 
     def add(self, text, owner="a", name="f.txt"):
         doc = KnowledgeDocument.objects.create(owner_sub=owner, filename=name, byte_size=1, status="ready",
@@ -254,14 +254,14 @@ class ResearchApiTests(ResearchCase):
         model_router.default_router.cache_clear(); self.addCleanup(model_router.default_router.cache_clear)
 
     def test_retrieval_lab_mode(self):
-        self.model(copy_sentences("SGD"))
+        self.model(copy_sentences("SGD")); self.login("a", "rag-ai-engineer")
         doc = self.add("SKU-42 costs SGD 125.")
         body = dict(question="What is the price of SKU-42?", ids=[doc.pk], mode="research", answer=True)
         response = self.client.post("/api/knowledge/ai-search/", body, format="json")
         self.assertEqual((response.status_code, response.data["status"], response.data["verification"]), (200, "answered", "literal"))
         with patch.dict("os.environ", RAG_RESEARCH_MODE="0"):
             self.assertEqual(self.client.post("/api/knowledge/ai-search/", body, format="json").status_code, 400)
-        self.login("b")
+        self.login("b", "rag-ai-engineer")
         self.assertEqual(self.client.post("/api/knowledge/ai-search/", body, format="json").status_code, 400)
 
     def chat(self, question):

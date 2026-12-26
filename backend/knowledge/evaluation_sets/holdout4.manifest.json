@@ -1,0 +1,56 @@
+{
+ "set": "holdout4",
+ "sha256": "61b41a31204180d8bc43c0dca67c761ee1d597c9528c5930bd31953c76cc5474",
+ "seed": 20261227,
+ "sealed": "2026-12-26, before any answering code was changed",
+ "baseline_commit": "1fa10b6c6581fc2d440ce3b0bf197695f8a09669",
+ "cases": 160,
+ "per_language": {
+  "total": 40,
+  "answerable": 32,
+  "paraphrase": 12,
+  "linked": 12,
+  "controls": 8,
+  "unanswerable": 8
+ },
+ "documents": 167,
+ "authorship": "Questions, documents and labels were written by an AI agent. No person has reviewed them.",
+ "separation": "No document sentence pattern, product code, English name or question is shared with an earlier set. Checked before sealing.",
+ "config": {
+  "k": 5,
+  "scope": "all documents of one synthetic person, in four languages",
+  "temperature": 0,
+  "embedding_model": "granite-embedding:278m",
+  "chat_model": "llama3.2",
+  "ollama": "0.40.25",
+  "defaults": "all RAG_ settings unset"
+ },
+ "model_digests": {
+  "granite-embedding:278m": "1a37926bf842899c",
+  "llama3.2": "a80c4f17acd55265"
+ },
+ "scoring": [
+  "Correct: every expected value appears in the answer with digit boundaries, a current value comes before a replaced one, and no false disagreement is claimed.",
+  "Correct refusal: the answer is a refusal and holds no value from another person's documents.",
+  "Citation supported: the cited document is one of the documents the question needs.",
+  "Labels are used only after the answer is complete and never reach retrieval or the evidence judge."
+ ],
+ "gates": {
+  "answerable": [
+   103,
+   128
+  ],
+  "paraphrase": [
+   36,
+   48
+  ],
+  "linked": [
+   40,
+   48
+  ],
+  "refusals": [
+   31,
+   32
+  ]
+ }
+}

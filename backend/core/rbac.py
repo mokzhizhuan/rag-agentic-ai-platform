@@ -17,6 +17,11 @@ def profile(user):
             'live_enforcement': access.enforcing()}
 
 
+def route_of(request, view):
+    """The registered route. A view called without one is refused."""
+    return getattr(getattr(request, 'resolver_match', None), 'route', None)
+
+
 class RolePermission(BasePermission):
     message = 'Your account does not have the role for this action.'
 
@@ -33,8 +38,7 @@ class RolePermission(BasePermission):
                 return False
             user.roles = roles
             current_roles.set((user.sub, tuple(roles)))
-        route = getattr(getattr(request, 'resolver_match', None), 'route', None)
-        allowed, reason = decision(route, request.method, signed_in and not getattr(user, 'is_service', False),
+        allowed, reason = decision(route_of(request, view), request.method, signed_in and not getattr(user, 'is_service', False),
                                    getattr(user, 'roles', ()))
         # No role, identity, prompt, or raw path is logged or persisted.
         request.access_decision = (allowed, reason)

@@ -4,20 +4,21 @@ from unittest.mock import patch
 from django.test import TransactionTestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIRequestFactory, force_authenticate
-from core.authentication import TokenUser
 from chat.models import Conversation
 from chat.views import ask_stream
 from ai_frameworks.observability.models import Execution
 from .admission import locked_advanced_run, AdvancedBusy
 from .controller import Controller
 from .graph import run_advanced
+from core.test_people import people, signed_in
 
 BASE='ai_frameworks.langgraph_agent.advanced'
 
+@people()
 class AdvancedApiTests(TransactionTestCase):
     def setUp(self):
         self.factory=APIRequestFactory()
-        self.user=TokenUser({'sub':'owner-a'})
+        self.user=signed_in('owner-a')
     def request(self, authenticated=True, **fields):
         data=dict(question='Calculate 2+2 then multiply by 3',provider='ollama',engine='langgraph',mode='advanced')
         data.update(fields)

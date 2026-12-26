@@ -17,6 +17,7 @@ from knowledge.models import (
 from ai_frameworks.langflow.context import (
     NO_EVIDENCE_ANSWER,
 )
+from core.test_people import ENGINEER, people
 
 
 LANGFLOW = "ai_frameworks.langflow"
@@ -31,6 +32,7 @@ RAG_FLOW_ID = (
 )
 
 
+@people()
 class LangflowRAGIntegrationTests(TestCase):
 
     def setUp(self):
@@ -149,7 +151,7 @@ class LangflowRAGIntegrationTests(TestCase):
 
         self.client.force_authenticate(
             user=TokenUser({
-                "sub": owner,
+                "sub": owner, "realm_access": {"roles": [ENGINEER]},
                 "preferred_username": owner,
             })
         )

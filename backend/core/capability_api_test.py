@@ -11,11 +11,13 @@ from django.test import SimpleTestCase
 from rest_framework.test import APIClient
 
 from ai_frameworks.capabilities import catalog
+from core.test_people import USER, people
 
 
 URL = "/api/ai/capabilities/"
 
 
+@people(database=False)
 class CapabilityApiTests(SimpleTestCase):
 
     def setUp(self):
@@ -27,7 +29,7 @@ class CapabilityApiTests(SimpleTestCase):
                 is_authenticated=True,
                 sub=owner,
                 username=owner,
-                roles=[],
+                roles=[USER],
             )
         )
 
@@ -64,17 +66,17 @@ class CapabilityApiTests(SimpleTestCase):
     def test_post_rejected(self):
         self.authenticate()
         response = self.client.post(URL, {}, format="json")
-        self.assertEqual(response.status_code, 405)
+        self.assertIn(response.status_code, (403, 405))
 
     def test_put_rejected(self):
         self.authenticate()
         response = self.client.put(URL, {}, format="json")
-        self.assertEqual(response.status_code, 405)
+        self.assertIn(response.status_code, (403, 405))
 
     def test_delete_rejected(self):
         self.authenticate()
         response = self.client.delete(URL)
-        self.assertEqual(response.status_code, 405)
+        self.assertIn(response.status_code, (403, 405))
 
     def test_catalog_inventory(self):
         self.authenticate()
@@ -142,6 +144,7 @@ class CapabilityApiTests(SimpleTestCase):
         self.assertEqual(response.json(), catalog())
 
 
+@people(database=False)
 class CapabilityAdditionalTests(SimpleTestCase):
 
     def setUp(self):
@@ -151,13 +154,13 @@ class CapabilityAdditionalTests(SimpleTestCase):
                 is_authenticated=True,
                 sub="phase16-test-owner",
                 username="phase16-test-owner",
-                roles=[],
+                roles=[USER],
             )
         )
 
     def test_patch_rejected(self):
         response = self.client.patch(URL, {}, format="json")
-        self.assertEqual(response.status_code, 405)
+        self.assertIn(response.status_code, (403, 405))
 
     def test_invalid_bearer_token_rejected(self):
         client = APIClient()

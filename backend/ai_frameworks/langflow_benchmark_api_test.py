@@ -20,11 +20,13 @@ from ai_frameworks.benchmarks.runner import (
     BENCHMARK_ENGINES,
     DEFAULT_BENCHMARK_ENGINES,
 )
+from core.test_people import ENGINEER, people, shadow_only
 
 
 RUNNER = "ai_frameworks.benchmarks.runner"
 
 
+@people(database=False)
 class LangflowBenchmarkAPITests(SimpleTestCase):
 
     def setUp(self):
@@ -32,12 +34,12 @@ class LangflowBenchmarkAPITests(SimpleTestCase):
 
         self.owner_a = SimpleNamespace(
             sub="benchmark-owner-a",
-            is_authenticated=True,
+            is_authenticated=True, roles=[ENGINEER],
         )
 
         self.owner_b = SimpleNamespace(
             sub="benchmark-owner-b",
-            is_authenticated=True,
+            is_authenticated=True, roles=[ENGINEER],
         )
 
         env_patch = patch.dict(
@@ -447,11 +449,12 @@ class LangflowBenchmarkAPITests(SimpleTestCase):
                 self.assertEqual(compare_frameworks(request).status_code, 400)
                 mocked_run.assert_not_called()
 
+    @shadow_only
     @patch(f"{RUNNER}.run_benchmark")
     def test_invalid_authenticated_subject(self, mocked_run):
-        users = [SimpleNamespace(sub=sub, is_authenticated=True)
+        users = [SimpleNamespace(sub=sub, is_authenticated=True, roles=[ENGINEER])
                  for sub in ("", " ", None, 123, "x" * 121)]
-        users.append(SimpleNamespace(is_authenticated=True))
+        users.append(SimpleNamespace(is_authenticated=True, roles=[ENGINEER]))
         for user in users:
             with self.subTest(user=user):
                 response = self.submit({"question": "Test question"}, user)

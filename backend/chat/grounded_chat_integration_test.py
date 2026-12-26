@@ -2,7 +2,7 @@ import json
 from unittest.mock import patch
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
-from core.authentication import TokenUser
+from core.test_people import signed_in
 from knowledge.models import KnowledgeDocument, KnowledgeChunk
 from knowledge.grounding import ABSTENTION
 from chat.document_names import names_document
@@ -12,7 +12,7 @@ from chat.models import ChatMessage
 class GroundedChatIntegrationTests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.client.force_authenticate(user=TokenUser({'sub':'grounded-a'}))
+        self.client.force_authenticate(user=signed_in('grounded-a'))
         for owner, text in [('grounded-a','Project Atlas uses PostgreSQL. The authentication service is Keycloak.'), ('grounded-b','Project Atlas uses PRIVATE-B. The authentication service is PRIVATE-B.')]:
             doc = KnowledgeDocument.objects.create(owner_sub=owner,filename=owner+'.txt',byte_size=100,status='ready',embedding_provider='ollama',embedding_model='test')
             KnowledgeChunk.objects.create(document=doc,index=0,text=text,embedding=[1.,0.,0.])

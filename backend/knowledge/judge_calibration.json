@@ -1,13 +1,22 @@
 {
  "embedding_model": "granite-embedding:278m",
  "chat_model": "llama3.2",
- "weights": [
-  0.844,
-  16.51,
-  1.761,
-  -0.384
- ],
- "threshold": 0.6,
- "enough": 0.85,
- "measured": "regression, development, development2, development3, development4, holdout"
+ "weights": [0.566, 0.204, 3.641, 6.13, 1.314, 2.047, -0.337, -2.984],
+ "threshold": 0.35,
+ "enough": 0.7,
+ "hopeless": 0.12,
+ "least": 0.05,
+ "certain": 0.8,
+ "strict": 0.33,
+ "measured": "regression, development, development2, development3, development4, development5, holdout",
+ "earlier": {
+  "weights": [
+   0.844,
+   16.51,
+   1.761,
+   -0.384
+  ],
+  "threshold": 0.6,
+  "enough": 0.85
+ }
 }

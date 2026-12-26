@@ -10,6 +10,7 @@ from django.test import TransactionTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 from enterprise_workflows import schema_five_integration_test as five
 from ai_frameworks.evaluation import quality_integration_test as quality
+from core.test_people import ADMIN, signed_in
 from knowledge.models import KnowledgeDocument
 
 
@@ -23,7 +24,7 @@ class SignedRouteTests(TestCase):
         owner, other = 'phase1611-signed-a', 'phase1611-signed-b'
         job = GenerationJob.objects.create(owner_sub=owner, prompt='Synthetic', provider='ollama', output_format='text', status='completed')
         def client(sub):
-            token = jwt.encode(dict(sub=sub, iss='https://synthetic.example/realms/test', aud='synthetic-api', exp=int(time.time())+300),key,algorithm='RS256')
+            token = jwt.encode(dict(sub=sub, iat=int(time.time()), realm_access=dict(roles=[ADMIN]), iss='https://synthetic.example/realms/test', aud='synthetic-api', exp=int(time.time())+300),key,algorithm='RS256')
             c=APIClient(); c.credentials(HTTP_AUTHORIZATION='Bearer '+token); return c
         path='/api/artifacts/jobs/'+str(job.pk)+'/'
         life='/api/lifecycle/activities/generation/'+str(job.pk)+'/'
@@ -36,7 +37,10 @@ class SignedRouteTests(TestCase):
 
 class WorkflowSurfaceTests(TransactionTestCase):
     # Borrow fixture methods, not the original test methods.
-    setUp=five.SchemaFiveTests.setUp
+    def setUp(self):
+        five.SchemaFiveTests.setUp(self)
+        for client, owner in ((self.client, five.legacy.OWNER), (self.other, five.legacy.OTHER)):
+            client.force_authenticate(user=signed_in(owner, ADMIN))  # Quality records need more than an ordinary user.
     mock=five.SchemaFiveTests.mock
     document=five.SchemaFiveTests.document
     reference=five.SchemaFiveTests.reference
@@ -79,7 +83,10 @@ class WorkflowSurfaceTests(TransactionTestCase):
 
 
 class QualitySurfaceTests(TransactionTestCase):
-    setUp=quality.QualityIntegrationTests.setUp
+    def setUp(self):
+        quality.QualityIntegrationTests.setUp(self)
+        for client, owner in ((self.client, quality.OWNER), (self.other, quality.OTHER)):
+            client.force_authenticate(user=signed_in(owner, ADMIN))
     make_doc=quality.QualityIntegrationTests.make_doc
     make_case=quality.QualityIntegrationTests.make_case
     publish=quality.QualityIntegrationTests.publish

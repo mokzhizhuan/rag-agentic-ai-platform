@@ -59,7 +59,7 @@ type Result = {
     model?:{route:string|null;input_tokens:number;output_tokens:number;budget_reached:boolean}
 }
 type Metrics = {modes:Record<string,{runs:number;timed_runs:number;p50_ms:number;p95_ms:number;mean_confidence:number;statuses:Record<string,number>;reasons?:Record<string,number>;stopped_after?:Record<string,number>;stages:Record<string,{p50_ms:number;p95_ms:number;n:number}>}>}
-const why:Record<string,string>={subject_missing:'Your documents do not mention this',attribute_missing:'Mentioned, but this detail is not stated',broken_link:'The document that completes the link is missing',ambiguous:'More than one match is possible',uncertain:'A scanned value could not be read reliably'}
+const why:Record<string,string>={not_current:'Stated only for another time',subject_missing:'Your documents do not mention this',attribute_missing:'Mentioned, but this detail is not stated',broken_link:'The document that completes the link is missing',ambiguous:'More than one match is possible',uncertain:'A scanned value could not be read reliably'}
 const modeNames:Record<string,string>={assistant:'AI Assistant',background:'Background research'};
 const stopNames:Record<string,string>={start:'Start',plan:'Understanding the question',retrieve:'Searching',grade:'Checking',read:'Reading sources',compare:'Checking',generate:'Writing',verify:'Checking'};
 const stageNames:Record<string,string>={queue:'Waiting for the model',embedding:'Understanding the question',retrieval:'Searching',reranking:'Ranking',graph:'Following links',reading:'Reading sources',judging:'Judging the evidence',generation:'Writing',validation:'Checking',first_progress:'First progress shown',first_answer:'First checked words',total:'Whole answer'}

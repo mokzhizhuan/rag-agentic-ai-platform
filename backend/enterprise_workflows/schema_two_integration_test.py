@@ -8,13 +8,13 @@ from django.db import connection, transaction
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
-from core.authentication import TokenUser
 from knowledge.grounding import ABSTENTION
 
 from . import adapters, bindings, synthesis
 from .execution import claim, step, decide, cancel, process_one
 from .models import Workflow, WorkflowVersion, WorkflowRun
 from .validation import TEMPLATES
+from core.test_people import people, signed_in
 
 
 ROOT = '/api/workflows/'
@@ -54,6 +54,7 @@ ENGINES = (
 )
 
 
+@people(OWNER, OTHER)
 class SchemaTwoTests(TransactionTestCase):
 
     def setUp(self):
@@ -67,12 +68,12 @@ class SchemaTwoTests(TransactionTestCase):
 
         self.client = APIClient()
         self.client.force_authenticate(
-            user=TokenUser({'sub': OWNER})
+            user=signed_in(OWNER)
         )
 
         self.other = APIClient()
         self.other.force_authenticate(
-            user=TokenUser({'sub': OTHER})
+            user=signed_in(OTHER)
         )
 
         env = patch.dict('os.environ', {

@@ -11,8 +11,10 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from artifacts.jobs import GenerationJob
 from artifacts.job_views import generation_job_detail
+from core.test_people import USER, people
 
 
+@people()
 class WorkerConcurrencyTests(TransactionTestCase):
     owner = 'synthetic-concurrency-owner'
 
@@ -27,7 +29,7 @@ class WorkerConcurrencyTests(TransactionTestCase):
     def cancel(self, pk):
         request = APIRequestFactory().delete(f'/api/artifacts/jobs/{pk}/')
         force_authenticate(request, user=SimpleNamespace(
-            sub=self.owner, is_authenticated=True, is_active=True,
+            sub=self.owner, is_authenticated=True, roles=[USER], is_active=True,
         ))
         response = generation_job_detail(request, pk=pk)
         return response.status_code, response.data['job']

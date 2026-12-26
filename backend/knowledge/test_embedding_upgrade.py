@@ -9,7 +9,7 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
-from core.authentication import TokenUser
+from core.test_people import signed_in
 from core.rbac_policy import ROUTES
 from . import embeddings, reindex
 from .models import KnowledgeChunk, KnowledgeDocument, KnowledgeMention
@@ -63,7 +63,7 @@ class LongTextTests(SimpleTestCase):
 class ReindexTests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.client.force_authenticate(user=TokenUser({"sub": "a"}))
+        self.client.force_authenticate(user=signed_in("a"))
         self.embed = patch("knowledge.reindex.embed", side_effect=lambda t: [[0.0, 1.0]] * len(t)).start()
         self.addCleanup(patch.stopall)
 

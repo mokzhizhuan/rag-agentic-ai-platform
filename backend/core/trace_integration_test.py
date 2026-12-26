@@ -43,6 +43,7 @@ class TraceTests(ResearchCase):
         b"".join(reply.streaming_content)
         row = AiRun.objects.get()
         self.assertEqual((row.trace, row.reason), (reply["X-Request-ID"], "attribute_missing"))
+        self.login("a", "rag-ai-engineer")
         shown = self.client.get("/api/knowledge/ai-metrics/").data["modes"]["assistant"]
         self.assertEqual((shown["reasons"], shown["stopped_after"]), ({"attribute_missing": 1}, {}))
 

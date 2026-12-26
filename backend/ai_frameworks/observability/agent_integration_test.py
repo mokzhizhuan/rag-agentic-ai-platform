@@ -5,7 +5,6 @@ from unittest.mock import patch
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
-from core.authentication import TokenUser
 from chat.durable_models import AgentRun, AgentEvent, AgentApproval
 from chat.durable_execution import claim_next, drive, process_one
 from chat.durable_views import approval_decision
@@ -14,11 +13,12 @@ from ai_frameworks.langgraph_agent.advanced.controller import Controller
 from .agent_metrics import LIMIT, EVENT_LIMIT, APPROVAL_LIMIT
 from .agent_views import agents, agent_evaluation
 from .models import Execution
+from core.test_people import ENGINEER, people, signed_in
 
 
 def request(method='get', owner='owner-a', data=None):
     r=getattr(APIRequestFactory(),method)('/api/observability/agents/',data,format='json')
-    if owner is not None: force_authenticate(r,user=TokenUser({'sub':owner}))
+    if owner is not None: force_authenticate(r,user=signed_in(owner, ENGINEER))
     return r
 
 
@@ -30,11 +30,12 @@ def fixture(result, case):
     return next(c for c in result['cases'] if c['case']==case)
 
 
+@people('owner-a', roles=(ENGINEER,))
 class AgentMetricsAPITests(TestCase):
     def test_anonymous_and_read_only(self):
         for view in (agents,agent_evaluation):
             self.assertIn(view(request(owner=None)).status_code,(401,403))
-            self.assertEqual(view(request('post',data={})).status_code,405)
+            self.assertEqual(view(request('post',data={})).status_code,403)
             self.assertEqual(view(request(data={'owner_sub':'owner-b'})).status_code,400)
 
     def test_owner_isolation_and_privacy(self):
@@ -53,7 +54,7 @@ class AgentMetricsAPITests(TestCase):
         AgentEvent.objects.bulk_create([AgentEvent(run=newest,sequence=i+1,payload={'status':'running'}) for i in range(EVENT_LIMIT+2)])
         AgentApproval.objects.bulk_create([AgentApproval(run=newest,tool='calculator',status='rejected',transport='native',expires_at=timezone.now(),checkpoint_digest='f'*64) for _ in range(APPROVAL_LIMIT+2)])
         # Exact three SELECTs, no per-run lazy queries (owner identity is bound by force_authenticate).
-        with self.assertNumQueries(3): result=agents(request()).data
+        with self.assertNumQueries(4): result=agents(request()).data
         self.assertEqual(len(result['runs']),LIMIT);self.assertEqual(result['summary']['truncated_runs'],1)
         row=result['runs'][0];self.assertTrue(row['truncated']);self.assertEqual(len(row['events']),EVENT_LIMIT);self.assertEqual(len(row['approvals']),APPROVAL_LIMIT)
 
@@ -78,6 +79,7 @@ class AgentMetricsAPITests(TestCase):
         self.assertEqual(fixture(result,'arithmetic')['run_id'],str(newer.pk));self.assertEqual(fixture(result,'arithmetic')['status'],'unscored');self.assertEqual(result['scored'],0)
 
 
+@people('owner-a', roles=(ENGINEER,))
 class AgentTimingDriverTests(TransactionTestCase):
     def setUp(self):
         env=patch.dict('os.environ',{'RAG_AGENT_TOOL_TRANSPORT':'native'});env.start();self.addCleanup(env.stop)

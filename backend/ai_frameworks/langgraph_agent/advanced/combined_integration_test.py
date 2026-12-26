@@ -14,7 +14,7 @@ from .validation import validate_state, InvalidAgentState
 
 class CombinedIntegrationTests(TestCase):
     def setUp(self):
-        self.user = SimpleNamespace(is_authenticated=True, sub="owner-a")
+        self.user = SimpleNamespace(is_authenticated=True, sub="owner-a", roles=['rag-user'])
         self.lookup = lambda owner, cid: (owner, cid) == ("owner-a", 101)
         self.state = self.new_state()
 

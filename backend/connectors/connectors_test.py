@@ -25,6 +25,7 @@ from knowledge.retrieval_security import reauthorize_passages
 from . import access, sync
 from .models import Connection, SourceItem, SyncRun
 from .providers import Denied, Entry, Folder, Repository, SourceError, Temporary
+from core.test_people import people, shadow_only
 
 
 class GitHost(BaseHTTPRequestHandler):
@@ -63,6 +64,7 @@ class GitHost(BaseHTTPRequestHandler):
         pass
 
 
+@people("a", "b")
 class SourceCase(TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
@@ -217,7 +219,10 @@ class AccessTests(SourceCase):
     def search(self):
         return ml_search.search("When does SKU-42 open?", "a")["evidence"]
 
+    @shadow_only
     def test_a_removed_role_ends_access_everywhere_at_once(self):
+        from core.request_roles import current_roles
+        current_roles.set(None)  # The requests of the setup are over.
         rows = self.search(); self.assertTrue(rows)
         graph_store.retrieve("SKU-42", "a"); self.assertTrue(KnowledgeMention.objects.exists())
         access.enforce("a", ["something-else"])
@@ -229,6 +234,7 @@ class AccessTests(SourceCase):
         access.enforce("a", ["rag-user"]); self.assertEqual(self.search(), [])   # A sync has to confirm it first.
         self.assertEqual(self.sync(self.link).status, "completed"); self.assertTrue(self.search())
 
+    @shadow_only
     def test_the_roles_of_the_current_request_count_at_once(self):
         from core.request_roles import current_roles
         for asking, visible in ((("someone-else", ()), 1), (("a", ("rag-user",)), 1), (("a", ()), 0)):
@@ -252,6 +258,7 @@ class AccessTests(SourceCase):
             self.assertEqual(self.sync(self.link).error_code, "access_denied")
         self.assertEqual((self.search(), self.names()), ([], ["a.txt"]))   # Hidden, not destroyed.
 
+    @shadow_only
     def test_two_people_never_share_a_connection_or_its_documents(self):
         self.login("b")
         self.assertEqual(self.client.get("/api/connectors/").data["connections"], [])
@@ -282,6 +289,7 @@ class ApiTests(SourceCase):
         self.assertEqual(self.client.delete(path + "?documents=delete").status_code, 204)
         self.assertEqual((KnowledgeDocument.objects.count(), Connection.objects.count()), (0, 0))
 
+    @shadow_only
     def test_keeping_documents_needs_current_access(self):
         self.write("a.txt", "SKU-42 opens at 6 bar."); link = self.connect("a.txt"); self.sync(link)
         self.login("a", roles=())

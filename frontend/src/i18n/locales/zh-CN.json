@@ -1554,5 +1554,10 @@
   "Second sealed set, measured once": "第二个密封题集，仅测量过一次",
   "Third development set": "第三个开发题集",
   "Fourth development set": "第四个开发题集",
-  "Wrong among the answers": "已回答中的错误"
+  "Wrong among the answers": "已回答中的错误",
+  "Stated only for another time": "仅说明了其他时间的情况",
+  "This document is no longer available to you": "您已无法查看此文档",
+  "This document changed after the answer was written": "此文档在回答生成后已更改",
+  "Third sealed set, measured once": "第三个密封题集，只测量过一次",
+  "Fifth development set": "第五个开发题集"
 }

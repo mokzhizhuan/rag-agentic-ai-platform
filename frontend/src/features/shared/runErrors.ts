@@ -9,3 +9,7 @@ const words: Record<string, string> = {
   retrieval_evidence_changed: 'A source changed or is no longer available, so the result was not kept.',
 };
 export const runError = (code: string) => words[code] ? ragText(words[code]) : code;
+
+/** Why a source of a saved answer is no longer shown as it was. */
+export const sourceNote = (availability: 'removed' | 'changed') => ragText(availability === 'removed'
+  ? 'This document is no longer available to you' : 'This document changed after the answer was written');

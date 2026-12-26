@@ -10,7 +10,7 @@ class EngineTests(TestCase):
         def model(s,purpose):
             self.calls.append(purpose)
             return next(self.decisions) if purpose=='planning' else 'Final answer.'
-        self.c=Controller(SimpleNamespace(is_authenticated=True,sub='owner-a'), model=model,
+        self.c=Controller(SimpleNamespace(is_authenticated=True,sub='owner-a', roles=['rag-user']), model=model,
                           tool=tool or (lambda n,a,o:'4'),cancelled=cancelled)
         return self.c.initial('Calculate 2+2')
     def drive(self,s):

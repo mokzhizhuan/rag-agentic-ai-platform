@@ -203,7 +203,7 @@ class JudgedRunTests(ResearchCase):
         for p in (patch("knowledge.evidence_reader.calibrated", return_value=True), patch("knowledge.evidence_reader.score", side_effect=lambda said, *_: said),
                   patch("chat.research_execution.ai_search.generator", self.generator)):
             p.start(); self.addCleanup(p.stop)
-        self.asked, self.ids_used, self.says = [], [], lambda prompt: .9 if "Corbin" in prompt.split("Question")[0] and "41" in prompt else .1
+        self.asked, self.ids_used, self.says = [], [], lambda prompt: .9 if "Corbin" in prompt.split("Question")[0] and "41" in prompt else .2
         self.add("Corbin Mill grinds flour for Aldgate Bakery."); self.add("Aldgate Bakery employs 41 people."); self.add("Corbin Mill has 9 windows and Aldgate Bakery bakes there.")
         self.pk = self.client.post("/api/chat/agent-runs/", dict(objective="How many people work for the bakery that gets its flour from Corbin Mill?",
                                                                  request_id=str(uuid4()), mode="research"), format="json").data["id"]
@@ -247,7 +247,7 @@ class JudgedRunTests(ResearchCase):
         self.says = taken_over
         run = self.run_once()
         self.assertEqual((run.status, run.answer), ("running", ""))
-        self.says = lambda prompt: .9 if "41" in prompt else .1
+        self.says = lambda prompt: .9 if "41" in prompt else .2
         self.assertEqual(self.run_once().status, "completed")
 
     def test_a_model_that_is_away_postpones_the_run(self):

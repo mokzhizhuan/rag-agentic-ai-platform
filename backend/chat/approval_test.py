@@ -5,13 +5,14 @@ from unittest.mock import patch
 from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
-from core.authentication import TokenUser
 from ai_frameworks.langgraph_agent.advanced.controller import Controller
 from .durable_models import AgentRun
 from .durable_execution import claim_next, drive, cancel_run, process_one
 from .durable_views import approval_decision, run_detail, runs
 from .multi_execution import drive_multi
+from core.test_people import people, signed_in
 
+@people("owner-a", "owner-b")
 class ApprovalTests(TransactionTestCase):
     def setUp(self):
         self.env=patch.dict('os.environ',{'RAG_AGENT_TOOL_TRANSPORT':'native'}); self.env.start(); self.addCleanup(self.env.stop)
@@ -19,7 +20,7 @@ class ApprovalTests(TransactionTestCase):
         return AgentRun.objects.create(**{**dict(owner_sub='owner-a',request_id=uuid4(),objective='Calculate 2+2.',mode='multi',approval_policy='manual'),**kw})
     def request(self,method='post',body=None,owner='owner-a'):
         req=getattr(APIRequestFactory(),method)('/',body,format='json')
-        if owner: force_authenticate(req,user=TokenUser({'sub':owner}))
+        if owner: force_authenticate(req,user=signed_in(owner))
         return req
     def decide(self,r,a,decision='approve',owner='owner-a'):
         return approval_decision(self.request(body={'decision':decision},owner=owner),r.pk,a.pk)

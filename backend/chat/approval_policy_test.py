@@ -22,7 +22,7 @@ class ApprovalPolicyTests(TestCase):
         for extra in ({'tool':'shell'},{'arguments':{'expression':'2+2','owner':'owner-b'}},{'transport':'remote'}):
             with self.assertRaises(ValueError): operation_digest(**{**x,**extra})
     def test_prepare_then_execute_without_model_repeat(self):
-        user=SimpleNamespace(is_authenticated=True,sub='owner-a'); rid=uuid4(); objective='Calculate 2+2 for a report'
+        user=SimpleNamespace(is_authenticated=True,sub='owner-a', roles=['rag-user']); rid=uuid4(); objective='Calculate 2+2 for a report'
         responses=iter(['{"role":"calculation","task":"2+2"}','{"expression":"2+2"}']); calls=[]
         team=Team(user,rid,objective,model=lambda *_:next(responses),tool=lambda *a:calls.append(a) or '4')
         state=initial(user,objective,rid); node=team.step(state,'supervisor'); args=team.prepare_tool(state,node)

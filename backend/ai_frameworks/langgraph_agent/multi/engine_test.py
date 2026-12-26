@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from ..mcp_local.protocol import MCPError
 from .engine import Team, initial, validate, MultiError, ABSTAIN, ROLES, MAX_MODELS
 
-USER=SimpleNamespace(is_authenticated=True,sub='owner-a')
+USER=SimpleNamespace(is_authenticated=True,sub='owner-a', roles=['rag-user'])
 PASSAGE=dict(document_id=1,chunk_index=0,page=None,similarity=.9,filename='synthetic.txt',text='Unit cost is 120.')
 
 def accept_synthetic_evidence(test):

@@ -48,6 +48,15 @@ class PolicyTests(SimpleTestCase):
             with self.assertRaises(ImproperlyConfigured):
                 access.read_mode(env, public=public)
 
+    def test_only_these_tests_run_without_enforcement(self):
+        import re
+        from pathlib import Path
+        found = [name for file in Path(__file__).resolve().parents[1].rglob("*test*.py") for name in re.findall(r"@shadow_only\n(?:    @.*\n)*    def (\w+)", file.read_text("utf-8"))]
+        self.assertEqual(sorted(found), [
+            "test_a_removed_role_ends_access_everywhere_at_once", "test_fail_closed_without_leaking_database_error", "test_invalid_authenticated_subject",
+            "test_keeping_documents_needs_current_access", "test_the_roles_of_the_current_request_count_at_once", "test_two_people_never_share_a_connection_or_its_documents"])
+
+
     def test_a_route_without_a_rule_stops_the_start(self):
         from django.urls import path
         from core.rbac import install_permissions

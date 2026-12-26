@@ -26,6 +26,9 @@ API: `POST /api/knowledge/ai-search/` with `question`, `ids` (1–20) and `mode`
 | `RAG_RESEARCH_MODE` | `1` | `0` removes the research answer mode everywhere |
 | `RAG_RESEARCH_READER` | `1` | Answer from a matching source statement before asking a model. `0` always asks the model |
 | `RAG_EVIDENCE_JUDGE` | `1` | Let the calibrated local model judge which linked statements answer. `0` leaves only the rules |
+| `RAG_RESEARCH_REWORDED` | `0` | `1` adds support for questions in other words than the document. It answers far more of them, but on sealed questions it refused too little ([decision](operations/RELEASE-DECISION.md)) |
+| `RAG_REUSE_JUDGEMENTS` | `1` | Keep the model's yes/no replies for 15 minutes, per person and exact passage text. Numbers only, no text |
+| `RAG_SHORT_CALL_TURNS` | `1` | Embeddings and yes/no questions take turns within one process. With `RAG_AI_RESOURCES=1` a queue across processes does this |
 | `RAG_RESEARCH_EXPANSION`, `_EVIDENCE`, `_CHARACTERS`, `_SECONDS` | `3`, `8`, `12000`, `90` | Extra searches, passages, text and time per research answer |
 | `RAG_ENTAILMENT_MODEL` | empty | Local model that may confirm paraphrases. It stays off until `calibrate_entailment` passes for that exact model |
 | `RAG_SHARED_ROUTE_HEALTH` | off, on in the network stack | Shares provider cooldowns between processes through Redis |
@@ -61,14 +64,17 @@ Run inside the backend container, for example `docker compose exec backend pytho
 1. The question is split into parts, and each part becomes a need: the thing, the property, and the kind of value (money, time, person, place and so on).
 2. **Rules** look for a sentence or table cell where all three fit, or follow a link: "made by Tanaka Industrial", then a statement *about* Tanaka Industrial. Links can start or end in a table row, continue a sentence ("Its battery comes from …") or go through a second name. At most three statements.
 3. The rules answer alone only when every word of the question is accounted for.
-4. Otherwise the code builds every possible chain and **a small local model judges up to four of them**: "do these facts state the answer to exactly this question?" It replies yes or no, and never writes. Its probability and the closeness in meaning give one score; below 0.6 there is no answer.
-5. What the model cannot override: a product code or name that differs, another thing of the same kind, another stated property, a doubtful scanned digit, a source the person may not read.
-6. Dated rules: the version in force answers, and older ones are marked as replaced. Different values without dates are shown side by side.
-7. Everything shown is copied from a source and checked for access once more. Otherwise the answer is a refusal with its reason, and the possible matches when more than one fits.
+4. Otherwise the code builds every possible chain and **a small local model judges up to four of them**: "do these facts state the answer to exactly this question?" Its probability and the closeness in meaning give one score; below 0.6 there is no answer. With `RAG_RESEARCH_REWORDED=1` the code reads ten passages instead of six and the model judges up to five chains. It replies yes or no, and never writes. A score weighs its reply, how much better it is than the reply to the runner-up, the closeness in meaning, the language, and whether the kind of value fits. When the reply was not certain, a second and stricter question about the best chain has to agree too.
+5. What the model cannot override: a product code or name that differs, another thing of the same kind, another stated property, a doubtful scanned digit, a fact about a named company or person when nothing links that name to the question (only with `RAG_RESEARCH_REWORDED=1`), a source the person may not read.
+6. Dated rules are compared by code; the model never sees their dates. The day a rule *applies from* counts, not the day it was published. A question about a past date gets the rule of that date, an expired rule is not used for today, and a document that says it replaces another one wins. Older versions are marked as replaced. Different values without dates are shown side by side.
+7. Every statement is checked again before it is shown: its citation exists, the cited text contains it, and every step of a link is cited too. One statement that fails withholds the answer. The response lists this under `support`, as coverage, not as correctness.
+8. Everything shown is copied from a source and checked for access once more. Otherwise the answer is a refusal with its reason, and the possible matches when more than one fits.
 
 Explanations ("how do I…", "summarise…") are the only text a model writes. It must still match the sources.
 
 **The score belongs to two models**, `granite-embedding:278m` and `llama3.2`. With other models, or with `RAG_MODEL_ROUTES`, only the rules answer. `python manage.py calibrate_judge --save new.json` measures another pair in about 10 minutes, on questions that are not sealed. It needs Ollama 0.12.11 or newer.
+
+**Saved answers** are checked again when they are opened. If a cited document was deleted or now belongs to someone else, a research answer is hidden, because it quotes that document. Other answers stay, without the excerpts. The stored rows do not change.
 
 ## Background research
 

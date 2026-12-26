@@ -18,7 +18,7 @@ from .mcp_local.protocol import VERSION, MCPError, decode, encode
 from .multi.engine import Team, initial
 from chat.approval_policy import operation_digest
 
-USER = SimpleNamespace(is_authenticated=True, sub='owner-a')
+USER = SimpleNamespace(is_authenticated=True, sub='owner-a', roles=['rag-user'])
 SECRET = 'sk-proj-' + 'x'*40
 PASSAGE = dict(document_id=1, chunk_index=0, page=None, similarity=0.8,
                filename='test.txt', text='Project Atlas uses PostgreSQL.')
