@@ -1,16 +1,7 @@
 {
  "embedding_model": "granite-embedding:278m",
  "chat_model": "llama3.2",
- "weights": [
-  0.472,
-  0.241,
-  1.573,
-  4.363,
-  2.021,
-  1.611,
-  -0.196,
-  -3.31
- ],
+ "weights": [0.517, 0.251, 4.237, 4.719, 1.496, 2.13, -0.354, -3.055],
  "threshold": 0.35,
  "enough": 0.7,
  "hopeless": 0.12,

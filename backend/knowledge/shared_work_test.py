@@ -40,6 +40,34 @@ class QueueTests(TestCase):
             pass
 
 
+class TurnTests(TestCase):
+    def test_short_calls_never_overlap_and_keep_their_order(self):
+        served, inside, most = [], [0], [0]
+
+        def work(n):
+            with ai_resources.short_call():
+                inside[0] += 1; most[0] = max(most[0], inside[0])
+                served.append(n); time.sleep(.02)
+                inside[0] -= 1
+        threads = []
+        with patch.dict("os.environ", RAG_AI_RESOURCES="0"), ai_resources.short_call():
+            for n in range(5):
+                threads.append(threading.Thread(target=work, args=(n,))); threads[-1].start(); time.sleep(.03)
+            self.assertEqual(served, [])
+        [t.join(5) for t in threads]
+        self.assertEqual((served, most[0]), ([0, 1, 2, 3, 4], 1))
+
+    def test_a_failed_or_interrupted_call_passes_the_turn_on(self):
+        turns = ai_resources.Turns()
+        with self.assertRaises(KeyError), turns():
+            raise KeyError
+        with turns(), patch("threading.Event.wait", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt), turns():
+            self.fail("two at once")
+        with turns():
+            pass
+        self.assertFalse(turns.busy or turns.waiting)
+
+
 class JudgementTests(TestCase):
     def setUp(self):
         ai_search.judgements.clear()

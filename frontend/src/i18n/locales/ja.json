@@ -1557,5 +1557,7 @@
   "Wrong among the answers": "回答のうち誤り",
   "Stated only for another time": "別の時期についてだけ記載",
   "This document is no longer available to you": "この文書は現在参照できません",
-  "This document changed after the answer was written": "この文書は回答の作成後に変更されました"
+  "This document changed after the answer was written": "この文書は回答の作成後に変更されました",
+  "Third sealed set, measured once": "3つ目の封印された質問集（測定は一度だけ）",
+  "Fifth development set": "5つ目の開発用質問集"
 }

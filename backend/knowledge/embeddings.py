@@ -1,7 +1,7 @@
 import math
 import os
 import requests
-from core.ai_resources import local_call, local_post
+from core.ai_resources import local_post, short_call
 from rest_framework.exceptions import ValidationError
 from config.secret_manager import is_openai_configured,get_openai_api_key
 from .retrieval_security import validate_embedding_batch, ordered_openai_vectors
@@ -62,7 +62,7 @@ def embed(texts):
             limit = TOKEN_LIMITS.get(model.split(':')[0])
             groups = [windows(t, limit) if limit else [t] for t in texts]
             parts = [part for group in groups for part in group]
-            with local_call():
+            with short_call():
                 res = local_post(requests.post, base+'/api/embed', json={'model':model, 'input': parts}, timeout=180)
                 res.raise_for_status()
                 vectors = res.json()['embeddings']

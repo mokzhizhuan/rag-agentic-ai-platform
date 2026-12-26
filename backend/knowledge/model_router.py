@@ -373,7 +373,7 @@ def _stream(url, model, prompt, limit, call):
 
 def ollama_provider(route):
     """Local models share the existing inference slot; cloud models need an explicit address."""
-    from core.ai_resources import ResourceError, local_call
+    from core.ai_resources import ResourceError, local_call, short_call
     from .workflow_gateway import ollama
 
     def send(url, prompt, limit):
@@ -387,7 +387,8 @@ def ollama_provider(route):
                 raise ProviderRejected("Cloud endpoint is not configured", reason="unconfigured")
             return send(url, prompt, limit)
         try:
-            with local_call():
+            running = current_call()
+            with short_call() if running and running.scored else local_call():
                 return send(os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434"), prompt, limit)
         except ResourceError as exc:
             raise ProviderRejected("Local model is busy", reason="busy") from exc

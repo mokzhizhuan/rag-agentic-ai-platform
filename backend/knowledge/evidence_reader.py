@@ -154,7 +154,7 @@ class Reader:
         self.exact(need)
         found = answer_planner.resolve(need, answer_planner.statements(self.rows.values()), self.similar, self.related)
         is_open = answer_planner.is_open(target)
-        if self.ask and not found.get("sure") and not is_open and found["status"] != "uncertain":
+        if self.ask and not found.get("sure") and (reworded() or not is_open) and found["status"] != "uncertain":
             found = self.judge(target, found)
         return dict(found, open=is_open)
 

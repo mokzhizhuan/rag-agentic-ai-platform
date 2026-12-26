@@ -141,7 +141,7 @@ class Command(BaseCommand):
     def load(self, users, owner):
         """The same questions from several simultaneous requests of one person."""
         from concurrent.futures import ThreadPoolExecutor
-        from ... import research_chat
+        from ... import ai_search, research_chat
         ids = [c.question for c in self.questions.cases]
 
         def one(question):
@@ -154,6 +154,7 @@ class Command(BaseCommand):
                 return (time.perf_counter() - start) * 1000, type(error).__name__
             finally:
                 connection.close()
+        ai_search.judgements.clear()  # The questions were just answered once; without this every level would only read kept replies.
         processor, start = time.process_time(), time.perf_counter()
         with ThreadPoolExecutor(users) as pool:
             rows = list(pool.map(one, ids))
