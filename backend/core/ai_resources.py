@@ -120,18 +120,17 @@ def inference_slot(cfg):
     except psycopg.Error:
         raise ResourceError('Local AI admission unavailable.') from None
     with conn:
-        deadline = time.monotonic() + cfg['wait']
-        while True:
-            try:
-                acquired = conn.execute('SELECT pg_try_advisory_lock(%s,%s)', (1101003, 90)).fetchone()[0]
-            except psycopg.Error:
-                raise ResourceError('Local AI admission unavailable.') from None
-            if acquired:
-                break
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise ResourceError('Local AI capacity is busy; try again later.')
-            time.sleep(min(.1, remaining))
+        try:
+            if not conn.execute('SELECT pg_try_advisory_lock(%s,%s)', (1101003, 90)).fetchone()[0]:
+                if not cfg['wait']:
+                    raise ResourceError('Local AI capacity is busy; try again later.')
+                # PostgreSQL serves waiting sessions in the order they came, so nobody is overtaken.
+                conn.execute(f"SET statement_timeout = 0; SET lock_timeout = '{int(cfg['wait'])}s'")
+                conn.execute('SELECT pg_advisory_lock(%s,%s)', (1101003, 90))
+        except psycopg.errors.LockNotAvailable:
+            raise ResourceError('Local AI capacity is busy; try again later.') from None
+        except psycopg.Error:
+            raise ResourceError('Local AI admission unavailable.') from None
         yield  # physical connection close releases lock, including exceptions
 
 
