@@ -115,7 +115,7 @@ def manifest(config):
             identity=dict(protocol="OpenID Connect, RS256 access tokens", claims=["sub", "iss", "aud", "exp", "iat", "realm_access.roles"]),
             health=["api/health/live/", "api/health/ready/"], background="Celery worker with beat, one process",
             billing="none: plans, payments and renewals belong to Cedar"),
-        release_blockers={place: re.findall(r"^- \[ \] (.+?)(?:\.|$)", decision.split(f"## Open before {place}", 1)[1].split("\n## ", 1)[0], re.M)
+        release_blockers={place: re.findall(r"^- \[ \] (.+)$", re.sub(r"\[([^\]\n]{2,})\]\([^)]*\)", r"\1", decision).split(f"## Open before {place}", 1)[1].split("\n## ", 1)[0], re.M)
                           for place in ("private staging", "public production")},
         published_ports=sorted(f"{n}:{p['published']}/{p.get('protocol', 'tcp')}" for n, s in services.items() for p in s.get("ports", [])))
 
