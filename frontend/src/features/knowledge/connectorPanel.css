@@ -1,0 +1,37 @@
+.connector-panel section {
+    display: grid;
+    gap: 10px;
+    padding-block: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.connector-panel h4,
+.connector-panel section p {
+    margin: 0;
+}
+
+.connector-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.connector-panel ul {
+    display: grid;
+    gap: 4px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+}
+
+.connector-picker fieldset {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    max-height: 260px;
+    margin: 10px 0;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    overflow-wrap: anywhere;
+}

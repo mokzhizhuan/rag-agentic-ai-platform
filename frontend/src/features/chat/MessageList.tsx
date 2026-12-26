@@ -5,6 +5,7 @@ import { AgentWorkflowPanel } from './AgentWorkflowPanel';
 import { PipelinePanel } from './PipelinePanel';
 import { GraphMemoryPanel } from './GraphMemoryPanel';
 import { AdvancedWorkflowPanel } from './AdvancedWorkflowPanel';
+import { SourceView } from '../shared/SourceView';
 import { CitedText } from './CitedText';
 import { EditableChatPrompt } from './EditableChatPrompt';
 export function MessageList({ workspace }: {
@@ -33,6 +34,7 @@ export function MessageList({ workspace }: {
               {s.conflict && <p><strong>{ragText('Another document disagrees with this source')}</strong></p>}
               {!!s.path?.length && <small>{ragText('Found through')}: {s.path.map(step => `${step.filename} (${step.entity})`).join(', ')}</small>}
               <p>{s.excerpt}</p>
+              {s.chunk_id !== undefined && s.document_id > 0 && <SourceView api={workspace.api} documentId={s.document_id} chunkId={s.chunk_id} />}
             </div>)}
           </details>}
         </div>) : !busy ? <div className="chat-empty"><strong>{ragText("What would you like to explore?")}</strong><p>{ragText("Ask a question about your knowledge or get general AI help.")}</p>

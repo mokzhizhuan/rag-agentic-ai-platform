@@ -51,13 +51,16 @@ type Status = 'answered'|'conflict'|'withdrawn'|'excerpt'|'abstained'|'no_eviden
 type Result = {
     mode:Mode; confidence:number; status?:Status; answer?:string|null; withheld?:number
     unanswered?:string[]; verification?:string
+    reasons?:{question:string;reason:string}[]; older?:string[]
     conflicts?:{kind:'value'|'unit'|'date'|'negation';years:string[];statements:{chunk_id:number;filename:string;text:string}[]}[]
     evidence:{chunk_id:number;filename:string;page:number|null;excerpt:string;score:number;path?:{chunk_id:number;entity:string}[]}[]
     citations?:{citation_id:number;chunk_id:number;filename:string}[]
     trace?:{step:string;elapsed_ms:number}[]; timings?:Record<string,number>
     model?:{route:string|null;input_tokens:number;output_tokens:number;budget_reached:boolean}
 }
-type Metrics = {modes:Record<string,{runs:number;p95_ms:number;mean_confidence:number}>}
+type Metrics = {modes:Record<string,{runs:number;timed_runs:number;p50_ms:number;p95_ms:number;mean_confidence:number;statuses:Record<string,number>;stages:Record<string,{p50_ms:number;p95_ms:number;n:number}>}>}
+const why:Record<string,string>={subject_missing:'Your documents do not mention this',attribute_missing:'Mentioned, but this detail is not stated',broken_link:'The document that completes the link is missing',ambiguous:'More than one match is possible',uncertain:'A scanned value could not be read reliably'}
+const stageNames:Record<string,string>={queue:'Waiting for the model',embedding:'Understanding the question',retrieval:'Searching',reranking:'Ranking',graph:'Following links',reading:'Reading sources',generation:'Writing',validation:'Checking',first_progress:'First progress shown',first_answer:'First checked words',total:'Whole answer'}
 
 export function AiSearchPanel({workspace}:{workspace:Workspace}) {
     const t=labels[useRagLanguage()]
@@ -120,7 +123,8 @@ export function AiSearchPanel({workspace}:{workspace:Workspace}) {
                 <strong>{t.conflict} ({t[c.kind]})</strong>
                 {c.statements.map(s=><p key={s.chunk_id}>{s.filename}: {s.text}</p>)}
                 {c.years.length>0&&<p>{t.years}: {c.years.join(', ')}</p>}</section>)}
-            {!!result.unanswered?.length&&<p>{t.unanswered}: {result.unanswered.join('; ')}</p>}
+            {!!result.reasons?.length&&<ul>{result.reasons.map((r,i)=><li key={i}>{r.question}: {ragText(why[r.reason]??r.reason)}</li>)}</ul>}
+            {!!result.unanswered?.length&&!result.reasons?.length&&<p>{t.unanswered}: {result.unanswered.join('; ')}</p>}
             {result.citations?.map(c=><p key={c.citation_id}>[{c.citation_id}] {c.filename} · #{c.chunk_id}</p>)}
             {result.model?.budget_reached&&<p role="alert">{t.budget}</p>}
             {!!result.withheld&&<p>{t.withheld}: {result.withheld}</p>}
@@ -134,9 +138,13 @@ export function AiSearchPanel({workspace}:{workspace:Workspace}) {
         <p><button type="button" disabled={busy} onClick={()=>void request<Metrics>('/api/knowledge/ai-metrics/',setMetrics)}>{t.load}</button></p>
         {metrics&&(Object.keys(metrics.modes).length?<div style={{overflowX:'auto'}}><table style={{width:'100%'}}>
             <caption>{t.metrics}</caption>
-            <thead><tr>{[t.mode,t.runs,t.p95,t.confidence].map(h=><th key={h}>{h}</th>)}</tr></thead>
+            <thead><tr>{[t.mode,t.runs,ragText('Typical'),t.p95,t.confidence].map(h=><th key={h}>{h}</th>)}</tr></thead>
             <tbody>{Object.entries(metrics.modes).map(([name,row])=><tr key={name}>
-                <th>{t[name as Mode]??name}</th><td>{row.runs}</td><td>{Math.round(row.p95_ms)} {ragText("ms")}</td>
-                <td>{Math.round(100*row.mean_confidence)}%</td></tr>)}</tbody></table></div>:<p>{t.empty}</p>)}
+                <th>{t[name as Mode]??ragText(name==='assistant'?'AI Assistant':name)}</th><td>{row.runs}</td><td>{Math.round(row.p50_ms)} {ragText("ms")}</td><td>{Math.round(row.p95_ms)} {ragText("ms")}</td>
+                <td>{Math.round(100*row.mean_confidence)}%</td></tr>)}</tbody></table>
+            {Object.entries(metrics.modes).filter(([,row])=>Object.keys(row.stages).length).map(([name,row])=><details key={name}><summary>{t[name as Mode]??ragText(name==='assistant'?'AI Assistant':name)}: {ragText('Time per step')} ({row.timed_runs})</summary>
+                <table style={{width:'100%'}}><thead><tr>{['Step','Typical','Slowest 5%','Count'].map(h=><th key={h} scope="col">{ragText(h)}</th>)}</tr></thead>
+                <tbody>{Object.entries(row.stages).map(([stage,v])=><tr key={stage}><th scope="row">{ragText(stageNames[stage]??stage)}</th><td>{v.p50_ms} {ragText('ms')}</td><td>{v.p95_ms} {ragText('ms')}</td><td>{v.n}</td></tr>)}</tbody></table>
+                <p>{Object.entries(row.statuses).map(([k,n])=>`${t[k as Status]??k}: ${n}`).join(' · ')}</p></details>)}</div>:<p>{t.empty}</p>)}
     </details>
 }

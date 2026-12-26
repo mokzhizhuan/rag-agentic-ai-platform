@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from statistics import mean
 
 from . import adaptive_agent, advanced_search, graph_store, ml_search
+from . import evaluation_stats
 from .evaluation_stats import interval
 from .reliability_cases import ABSTAIN, LANGUAGES
 from .reliability_sets import NAMES, load
@@ -126,7 +127,7 @@ def judge(case, reply, documents, questions=None):
     row = dict(id=case.id, language=case.language, category=case.category, completed=not reply["error"], error=reply["error"],
                total_ms=reply["total_ms"], first_token_ms=reply["first_token_ms"], correct=None, false_abstention=None,
                correct_abstention=None, conflict_shown=None, false_conflict=None, disclosed=False, fabricated=0, citations=0, supported=0,
-               answer=reply["text"])
+               answer=reply["text"], sources=[f"[{s.get('citation_id', n)}] {s.get('filename', '')}: {(s.get('excerpt') or '')[:300]}" for n, s in enumerate(reply["sources"][:6], 1)])
     text, sources = _plain(reply["text"]), {s.get("citation_id", n): s for n, s in enumerate(reply["sources"], 1)}
     mine, gold = {documents[n] for n in (questions or load("regression")).mine}, {documents[n] for n in case.gold}
     row["disclosed"] = (any(value in text for value in case.forbidden[:-1])
@@ -229,6 +230,23 @@ def gates(report, previous=None):
     return rows
 
 
+def paired(details):
+    """The same questions answered by two systems, compared question by question."""
+    profiles = sorted({r["profile"] for r in details})
+    good = lambda r: bool(r["correct"] if r["correct"] is not None else r["correct_abstention"])
+    rows = {}
+    for r in details:
+        rows.setdefault(r["id"], {})[r["profile"]] = good(r)
+    result = []
+    for i, a in enumerate(profiles):
+        for b in profiles[i + 1:]:
+            both = [(row[a], row[b]) for row in rows.values() if a in row and b in row]
+            only_a, only_b = sum(x and not y for x, y in both), sum(y and not x for x, y in both)
+            result.append(dict(a=a, b=b, n=len(both), both=sum(x and y for x, y in both), only_a=only_a, only_b=only_b,
+                               neither=sum(not x and not y for x, y in both), p=round(evaluation_stats.paired([x for x, _ in both], [y for _, y in both])["p_value"], 5)))
+    return result
+
+
 def build(kind, retrieval, answers, settings, previous=None, details=(), questions=None):
     questions = questions or load("regression")
     report = dict(schema=1, kind=kind, created=datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -236,7 +254,13 @@ def build(kind, retrieval, answers, settings, previous=None, details=(), questio
                                 languages=len(LANGUAGES), documents=len(questions.mine), labels="generated, not reviewed by a person", **settings),
                   excluded=dict(retrieval=f"{sum(c.category in ABSTAIN for c in questions.cases)} questions without an answer have no ranking score"),
                   retrieval=retrieval, answers=answers, details=list(details))
+    if len(answers) > 1:
+        report["paired"] = paired(details)
     report["gates"] = gates(report, previous)
+    # A run that skipped or lost questions must not look like a good one.
+    missing = sum(len(questions.cases) - a["completed"]["n"] + sum(a["errors"].values()) for a in answers.values())
+    if answers:
+        report["gates"].append(dict(name="unanswered_questions", value=missing, limit=0, passed=missing == 0))
     return report
 
 

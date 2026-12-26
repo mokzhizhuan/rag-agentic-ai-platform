@@ -19,6 +19,19 @@ ALLOWED={'.pdf','.docx','.txt','.md','.csv','.xlsx','.png','.jpg','.jpeg'}
 MAX_UPLOAD=10*1024*1024
 
 
+def _origin(d):
+    """Which connected source a document was copied from. Never a server path or address."""
+    item = getattr(d, 'source_item', None)
+    if item is None:
+        return None
+    from connectors.sources import load
+    try:
+        name = load().get(item.connection.source, {}).get('name', item.connection.source)
+    except ValueError:
+        name = item.connection.source
+    return {'name': name, 'file': item.external_id}
+
+
 def serialize(d):
     return {
         'id': d.pk,
@@ -32,6 +45,7 @@ def serialize(d):
         'ingestion_engine': d.ingestion_engine,
         'chunking_strategy': d.chunking_strategy,
         'created_at': d.created_at.isoformat(),
+        'source': _origin(d),
     }
 
 
@@ -136,7 +150,7 @@ def documents(request):
 
         qs = KnowledgeDocument.objects.filter(
             owner_sub=sub
-        ).order_by('-created_at')
+        ).select_related('source_item__connection').order_by('-created_at')
 
         return Response({
             'documents': [

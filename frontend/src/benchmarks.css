@@ -336,3 +336,10 @@
 .reliability-settings {
     margin: 14px 0 6px;
 }
+
+.reliability-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+}

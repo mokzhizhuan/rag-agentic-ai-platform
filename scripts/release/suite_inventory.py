@@ -37,6 +37,7 @@ ADVANCED_AI_TESTS = [
     'core.owner_isolation_test',
     'core.check_restore_test',
     'knowledge.reliability_integration_test',
+    'knowledge.reliability_review_test',
     'knowledge.retrieval_security_test',
     'knowledge.test_adaptive_agent',
     'knowledge.test_advanced_search',

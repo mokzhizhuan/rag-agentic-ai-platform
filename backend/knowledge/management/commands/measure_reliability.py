@@ -14,7 +14,7 @@ from django.db import connection
 from django.db.models import Sum
 from django.utils import timezone
 
-from ... import reliability
+from ... import reliability, reliability_review
 from ...embeddings import config
 from ...ingest import ingest_document
 from ...models import AiRun, KnowledgeDocument, ModelUsage, ReliabilityRun
@@ -37,12 +37,20 @@ class Command(BaseCommand):
         parser.add_argument("--save", type=Path, help="Write the full report, with answers, to this JSON file")
         parser.add_argument("--compare", type=Path, help="Earlier report with the same settings, for the regression gates")
         parser.add_argument("--labels-template", type=Path, help="Write the answers to a CSV for a person to review")
-        parser.add_argument("--import-labels", type=Path, help="Store a reviewed CSV. Measures nothing")
+        parser.add_argument("--import-labels", type=Path, nargs="+", help="Store one or more reviewed CSV files. Measures nothing")
+        parser.add_argument("--labels-key", type=Path, help="With two answer profiles: write a blind A/B review file, and which is which here. Needed again to import")
 
-    def handle(self, systems, answers, save, compare, labels_template, import_labels, questions, release_candidate, users, **options):
+    def handle(self, systems, answers, save, compare, labels_template, import_labels, questions, release_candidate, users, labels_key, **options):
         if import_labels:
             try:
-                report = reliability.human_report(reliability.read_labels(import_labels.read_text("utf-8-sig")))
+                texts = [path.read_text("utf-8-sig") for path in import_labels]
+                if labels_key:
+                    key = json.loads(labels_key.read_text("utf-8"))
+                    report = reliability_review.report(*reliability_review.read(texts, key), key)
+                elif len(texts) == 1:
+                    report = reliability.human_report(reliability.read_labels(texts[0]))
+                else:
+                    raise ValueError("Several files need --labels-key.")
             except ValueError as error:
                 raise CommandError(str(error)) from None
             ReliabilityRun.objects.create(kind="human", report=report)
@@ -50,8 +58,8 @@ class Command(BaseCommand):
             return
         if config()[0] != "ollama":
             raise CommandError("Local embeddings are required.")
-        if labels_template and not answers:
-            raise CommandError("--labels-template needs --answers.")
+        if labels_template and not answers or labels_key and (not labels_template or len(answers) != 2):
+            raise CommandError("--labels-template needs --answers, and --labels-key two answer profiles as well.")
         if (questions == "holdout") != release_candidate:
             raise CommandError("Use --release-candidate together with --questions holdout, and only for a release candidate.")
         if any(not 1 <= n <= 8 for n in users):
@@ -86,7 +94,12 @@ class Command(BaseCommand):
         if save:
             save.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", "utf-8")
         if labels_template:
-            labels_template.write_text(reliability.label_template(details), "utf-8-sig")
+            if labels_key:
+                sheet, key = reliability_review.template(details)
+                labels_key.write_text(json.dumps(key, indent=1) + "\n", "utf-8")
+            else:
+                sheet = reliability.label_template(details)
+            labels_template.write_text(sheet, "utf-8-sig")
         shown = {k: v for k, v in report.items() if k != "details"}
         ReliabilityRun.objects.create(kind="live", report=shown)
         self.stdout.write(json.dumps(shown, ensure_ascii=False, indent=2))
