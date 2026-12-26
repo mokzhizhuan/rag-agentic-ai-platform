@@ -156,7 +156,7 @@ class Statement:
         self.own = self.folded
         # In "the delivery truck Marigold" the words before the name say what it is, not what is stated about it.
         self.attributes = attributes(self.header or re.sub(r"\b[Tt]he (?:[a-z]+ ){1,3}(?=[A-Z][a-z])", " ", self.text))
-        self.names, self.subject = _names(self.text), _subject(self.folded)
+        self.names, self.subject = _names(self.text), _subject(evidence_time.plain(self.folded))
         self.values, self.terms, self.date = _values(self.folded), terms(self.header or self.text), _effective(self.folded)
         self.period = evidence_time.period(self.own)
         self.date = self.period.start or self.period.published or self.date

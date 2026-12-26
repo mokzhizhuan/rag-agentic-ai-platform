@@ -18,6 +18,7 @@ _END = (re.compile(r"(?:until|till|through|expir\w*(?:\s+on)?|end\w*(?:\s+on)?|u
 _START = re.compile(r"(?:from|since|as of|effective|starting|beginning|valid|in force)\s*(?:on\s+|from\s+)?$|(?:自|从|於|于)\s?$", re.I), re.compile(r"^\s?(?:起|开始|生效|施行|から|以降|より|に?施行|に?改[定訂]|改[定訂]|부터|시행|개정|에?\s?개정)")
 _REPLACES = re.compile(r"\b(?:replac(?:es|ed|ing)|supersed(?:es|ed|ing)|instead of)\b|取代|代替|废止|に代わ|に替わ|を廃止|置き換え|대체|폐지", re.I)
 _NOW = re.compile(r"\b(?:currently|at the moment|right now|nowadays|now)\b|现在|目前|当前|如今|現在|今は|지금|현재|요즘", re.I)
+_CLAUSE = re.compile(r"(?:[^:：,，、.。]{0,24}[:：]|[^:：,，、.。]{0,16}[,，、]|\s?(?:起|から|부터))?\s*")
 _ASIDE = re.compile(r"(?:\b(?:in|during|as of|as at|by|on|back in|for|until)\s+)?$", re.I), re.compile(r"^\s?(?:的时候|当时|那时|时|の時点では|の時点で|には|では|は|に|の|에는|에|의|당시)?\s?[，,、]?\s?")
 
 
@@ -78,6 +79,18 @@ def timeless(question):
         text = text[:_ASIDE[0].search(text[:a]).start()] + " " + text[b + _ASIDE[1].match(text[b:]).end():]
     text = " ".join(_NOW.sub(" ", text).split()).strip(" ，,、")
     return re.sub(r"\s+([?？.。])", r"\1", text) if len(text) >= 4 else question
+
+
+def plain(text):
+    """A dated rule without the clause that dates it. The clause says when the rule applies, not what it says."""
+    if period(text) == Period():
+        return text
+    dates = written(text, years=True)
+    if dates[0][0] > 40:
+        return text  # The date closes the sentence.
+    rest = text[dates[-1][1]:]
+    rest = rest[_CLAUSE.match(rest).end():].strip()
+    return rest[:1].upper() + rest[1:] if len(rest) >= 6 else text
 
 
 def applies(when, first, last):
