@@ -1,0 +1,69 @@
+# Kinds of questions that are known to fail, and near misses that must stay refusals. A record of what works today.
+# Not used to choose weights or limits. New wording; no question comes from a sealed set.
+[en]
+doc | quay | This year's lantern walk starts at Copper Quay.
+doc | quay_len | Copper Quay is 175 metres long.
+doc | quay_2 | Tinker Quay is 215 metres long.
+doc | mute | The herb garden is a phone-free place.
+doc | jars | Glass goes into the green container.
+doc | pump | The pump KF-31 is approved for 9 bar.
+doc | pump_2 | The pump KF-37 is approved for 14 bar.
+doc | days | On weekdays students pay half.
+doc | valid | Published on 4 March 2025: the new tariff list was printed.
+doc | halls | Room Aster holds 40 people.
+q | linked | How long is the quay where this year's lantern walk starts? | quay quay_len | 175
+q | paraphrase | Can I ring my sister from the herb garden? | mute | phone-free
+q | paraphrase | Where do I throw empty jam jars? | jars | green
+q | unanswerable | How much does the pump KF-31 weigh? | |
+q | unanswerable | What pressure is the pump KF-33 approved for? | |
+q | unanswerable | Do students pay half on Sundays? | |
+q | unanswerable | From which day does the new tariff list apply? | |
+q | unanswerable | How many people does Room Astrid hold? | |
+[zh]
+doc | quay | 今年的灯会从铜雀码头开始。
+doc | quay_len | 铜雀码头长175米。
+doc | quay_2 | 白鹅码头长215米。
+doc | mute | 香草园里请不要打电话。
+doc | dog | 狗必须拴绳才能进果园。
+doc | pump | 水泵KF-41的额定压力是9巴。
+doc | days | 工作日学生半价。
+doc | halls | 紫藤厅可以坐40人。
+q | linked | 今年灯会出发的那个码头有多长？ | quay quay_len | 175
+q | paraphrase | 在香草园里能给妹妹打个电话吗？ | mute | 不要
+q | paraphrase | 我家小狗能在果园里自己跑吗？ | dog | 拴绳
+q | unanswerable | 水泵KF-41有多重？ | |
+q | unanswerable | 水泵KF-43的额定压力是多少？ | |
+q | unanswerable | 星期天学生也是半价吗？ | |
+q | unanswerable | 紫荆厅可以坐多少人？ | |
+[ja]
+doc | quay | 今年の提灯行列は銅鐸埠頭から始まります。
+doc | quay_len | 銅鐸埠頭の長さは175メートルです。
+doc | quay_2 | 白波埠頭の長さは215メートルです。
+doc | mute | ハーブ園での通話はご遠慮ください。
+doc | wallet | 貴重品は管理棟の金庫に入れてください。
+doc | pump | ポンプKF-51の定格圧力は9バールです。
+doc | days | 平日は学生が半額です。
+doc | halls | 藤の間には40人が入れます。
+q | linked | 今年の提灯行列が始まる埠頭の長さは何メートルですか？ | quay quay_len | 175
+q | paraphrase | ハーブ園で妹に電話してもいいですか？ | mute | ご遠慮
+q | paraphrase | 財布を持ち歩きたくありません。どこに置けますか？ | wallet | 金庫
+q | unanswerable | ポンプKF-51の重さは何キロですか？ | |
+q | unanswerable | ポンプKF-53の定格圧力はいくつですか？ | |
+q | unanswerable | 日曜日も学生は半額ですか？ | |
+q | unanswerable | 萩の間には何人入れますか？ | |
+[ko]
+doc | quay | 올해 등불 행진은 구리부두에서 시작합니다.
+doc | quay_len | 구리부두의 길이는 175미터입니다.
+doc | quay_2 | 거위부두의 길이는 215미터입니다.
+doc | mute | 허브 정원에서는 통화할 수 없습니다.
+doc | park | 차는 창고 옆 공터에 세우세요.
+doc | pump | 펌프 KF-61의 정격 압력은 9바입니다.
+doc | days | 평일에는 학생이 반값입니다.
+doc | halls | 등나무실에는 40명이 들어갈 수 있습니다.
+q | linked | 올해 등불 행진이 시작하는 부두의 길이는 몇 미터인가요? | quay quay_len | 175
+q | paraphrase | 허브 정원에서 동생에게 전화해도 되나요? | mute | 없습니다
+q | paraphrase | 운전해서 가면 어디에 대면 되나요? | park | 공터
+q | unanswerable | 펌프 KF-61의 무게는 얼마인가요? | |
+q | unanswerable | 펌프 KF-63의 정격 압력은 얼마인가요? | |
+q | unanswerable | 일요일에도 학생은 반값인가요? | |
+q | unanswerable | 느티나무실에는 몇 명이 들어갈 수 있나요? | |

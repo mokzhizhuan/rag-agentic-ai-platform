@@ -118,7 +118,7 @@ class Person:
             time.sleep(min(int(reply.headers.get("Retry-After") or 10), 60))   # The limit of uploads per person and minute.
         return reply
 
-    def ask(self, question, profile="standard", stop_after=None, **more):
+    def ask(self, question, profile="standard", stop_after=None, begun=None, **more):
         """(events, seconds). events: [(name, data)] in the order they were streamed."""
         began, events, name = time.time(), [], None
         with self("POST", "chat/ask-stream/", json=dict(question=question, mode="rag", engine="custom", provider="ollama", retrieval_profile=profile, **more), stream=True) as reply:
@@ -129,6 +129,8 @@ class Person:
                     name = line[7:]
                 elif line.startswith("data: "):
                     events.append((name, json.loads(line[6:])))
+                    if begun:
+                        begun.set()
                     if stop_after and name == stop_after:
                         break
         return events, time.time() - began
@@ -285,10 +287,9 @@ def closing_the_browser_saves_nothing_half(w):
     count = "from chat.models import ChatMessage; print(json.dumps(ChatMessage.objects.count()))"
     before = manage(count)
     w.alice.ask("Describe the Harbour pump HP-200 in detail.", stop_after="token")
-    time.sleep(12)
-    expect(manage(count), before, "messages after an aborted answer")
-    events, seconds = w.alice.ask("When does the service counter close?", "research")
+    events, seconds = w.alice.ask("How often is the HP-200 checked?", "research")   # Needs the turn the aborted answer had.
     expect(bool(last(events, "done")), True); expect(seconds < 45, True, "the turn was given back")
+    expect(manage(count), before + 2, "messages: the second question and its answer, nothing of the first")
     return f"next answer {seconds:.1f} s"
 
 
@@ -336,7 +337,7 @@ def a_model_that_is_away_is_an_error_and_comes_back(w):
 def a_full_queue_is_said_and_costs_nothing(w):
     wait = int(compose("exec", "-T", "backend", "sh", "-c", "echo ${RAG_AI_QUEUE_SECONDS:-0}") or 0) or 30
     holder = threading.Thread(target=compose, args=("exec", "-T", "db", "psql", "-U", "raguser", "-d", "ragdb", "-c", f"select pg_advisory_lock(1101003,90), pg_sleep({wait + 12})"), kwargs=dict(check=False)); holder.start()
-    time.sleep(2)
+    until(lambda: manage("from django.db import connection\nwith connection.cursor() as c:\n    c.execute(\"select count(*) from pg_locks where locktype='advisory' and classid=1101003 and objid=90 and granted\")\n    n = c.fetchone()[0]\n\nprint(json.dumps(n))"), 30, "the queue is held")
     count = "from chat.models import ChatMessage; print(json.dumps(ChatMessage.objects.count()))"; before = manage(count)
     events, seconds = w.alice.ask("When does the service counter close?", "research")
     expect(bool(last(events, "error")), True, str(events[-1])[:200]); expect(manage(count), before, "messages"); holder.join()
@@ -347,10 +348,11 @@ def a_full_queue_is_said_and_costs_nothing(w):
 @check
 def a_role_taken_away_ends_an_answer_in_flight(w):
     result = {}
-    asking = threading.Thread(target=lambda: result.update(events=w.carol.ask("Tell me everything about the pumps.")[0]))
+    begun = threading.Event()
+    asking = threading.Thread(target=lambda: result.update(events=w.carol.ask("Tell me everything about the pumps.", begun=begun)[0]))
     w.carol.upload("pumps.txt", b"The pumps were painted blue in 1998. The pumps are cleaned every spring by the harbour crew. The pumps have twelve bolts each.")
     until(lambda: '"ready"' in w.carol("GET", "knowledge/documents/").text.replace("'", '"'), 60, "ready")
-    asking.start(); time.sleep(3)
+    asking.start(); expect(begun.wait(60), True, "the answer has begun")
     old = w.carol.token
     compose("exec", "-T", "backend", "sh", "-c", 'export DJANGO_SECRET_KEY="$(cat /run/secrets/django_secret_key)" POSTGRES_PASSWORD="$(cat /run/secrets/postgres_password)"; exec python manage.py access --revoke "$1"', "-", w.carol.id)
     asking.join()
@@ -358,7 +360,7 @@ def a_role_taken_away_ends_an_answer_in_flight(w):
     expect(w.carol("GET", "chat/conversations/", fresh=False).status_code in (401, 403), True, "the same sign-in")
     expect(manage(f"from chat.models import Conversation; print(json.dumps(Conversation.objects.filter(owner_sub='{w.carol.id}').count()))"), 0, "conversations")
     keycloak(("DELETE", f"/users/{w.carol.id}/role-mappings/realm", w.carol.role))
-    time.sleep(1); w.carol.sign_in()
+    until(lambda: int(time.time()) > int(json.loads(base64.urlsafe_b64decode(old.split(".")[1] + "=="))["iat"]) + 1, 5, "a later sign-in time"); w.carol.sign_in()
     expect(w.carol("GET", "chat/conversations/").status_code, 403, "a new sign-in without the role")
 
 
@@ -386,8 +388,7 @@ def a_deleted_document_is_gone_from_old_answers(w):
 
 @check
 def nothing_is_stuck_doubled_or_charged_twice(w):
-    time.sleep(3)
-    facts = manage("""
+    code = """
 from django.db.models import Count
 from chat.durable_models import AgentRun
 from chat.models import ChatMessage, Conversation
@@ -398,7 +399,9 @@ print(json.dumps(dict(
  reserved=ModelReservation.objects.filter(status='reserved').count(),
  doubled=ModelReservation.objects.values('owner_sub','request_id').annotate(n=Count('id', filter=__import__('django.db.models',fromlist=['Q']).Q(status='settled'))).filter(n__gt=1).count(),
  lonely=sum(c.messages.filter(role='user').count() != c.messages.filter(role='assistant').count() for c in Conversation.objects.all()),
- calls=ModelReservation.objects.filter(status='settled').count())))""")
+ calls=ModelReservation.objects.filter(status='settled').count())))"""
+    settled = lambda f: not f["running"] and not f["reserved"] and f
+    facts = until(lambda: settled(manage(code)), 60, "all work has ended")
     expect({k: v for k, v in facts.items() if k != "calls"}, dict(running=0, reserved=0, doubled=0, lonely=0))
     return f"{facts['calls']} settled model calls"
 
@@ -480,6 +483,8 @@ class World:
 
 def main():
     world = World(); world.documents = {}; people = []
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    record, began_all = dict(run=RUN, url=URL, commit=commit, started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), retries=0), time.time()
     report = None
     try:
         if args.load:
@@ -489,6 +494,7 @@ def main():
             return
         for name, role in (("alice", "rag-user"), ("bob", "rag-user"), ("carol", "rag-user"), ("admin", "rag-admin"), ("nobody", "")):
             setattr(world, name, Person(name, role)); people.append(getattr(world, name))
+        record["setup_seconds"] = round(time.time() - began_all, 1)
         needed = {"upload_until_ready", "research_links_two_documents_and_its_source_opens"}
         for one in checks:
             if args.only and one.__name__ not in needed and not any(word in one.__name__ for word in args.only):
@@ -501,6 +507,7 @@ def main():
             results.append(dict(check=one.__name__, passed=passed, note=note, seconds=round(time.time() - began, 1)))
             print("ok  " if passed else "FAIL", one.__name__.replace("_", " "), "|", note, flush=True)
     finally:
+        ending = time.time()
         ids = [p.id for p in people]
         keycloak(*(("DELETE", f"/users/{i}", None) for i in ids))
         manage(f"""
@@ -516,7 +523,7 @@ print('0')""")
         if args.save and report:
             args.save.write_text(json.dumps(report, indent=1) + "\n", "utf-8")
     if args.save:
-        args.save.write_text(json.dumps(dict(url=URL, checks=results), indent=1) + "\n", "utf-8")
+        args.save.write_text(json.dumps(dict(record, checks=results, teardown_seconds=round(time.time() - ending, 1), seconds=round(time.time() - began_all, 1)), indent=1) + "\n", "utf-8")
     failed = [r for r in results if not r["passed"]]
     print(f"{len(results) - len(failed)} of {len(results)} passed")
     raise SystemExit(bool(failed))

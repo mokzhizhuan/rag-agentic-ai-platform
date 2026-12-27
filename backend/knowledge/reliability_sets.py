@@ -22,7 +22,7 @@ SEALS = {
     "holdout7": "85029625c4afed1f21c5622b68519dd3408a69a627e74c72f1bb5b91432a130a",  # Sealed before the last development cycle began. Details: holdout7.manifest.json.
 }
 SEALED = "holdout7"  # The set that still counts as unseen.
-NAMES = ("regression", "development", "development2", "development3", "development4", "development5", "development6", "public1", "holdout", "holdout2", "holdout3", "holdout4", "holdout5", "holdout6", "holdout7")
+NAMES = ("regression", "development", "development2", "development3", "development4", "development5", "development6", "public1", "known_failures", "holdout", "holdout2", "holdout3", "holdout4", "holdout5", "holdout6", "holdout7")
 Case = original.Case
 
 
