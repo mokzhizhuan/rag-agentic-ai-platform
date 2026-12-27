@@ -2,6 +2,16 @@
 
 Each use has its own gate. A passed gate says nothing about the ones below it.
 
+## Maintenance cycle of 27 December 2026
+
+| Use | Decision | What changed |
+|---|---|---|
+| **Local demo** | Go | All 19 end-to-end checks pass in one run |
+| **Private staging** | Shipped version only, after the open checks below | Uploads are read by updated libraries, a backup was restored into an empty stack, answers are about a quarter faster. Still never run on a real server |
+| **Public production** | **No** | Human review, a real 8 GB server, an image scan, live identity checks and an outside security review are missing |
+
+Nothing below changed: both experiments stay off and on hold. The default Research mode now refuses some near misses it answered wrongly before. That was measured on opened sets only.
+
 ## The two Research experiments: hold
 
 Measured twice, on the sixth and seventh sealed sets, against the shipped version. Details: [Measured reliability](../MEASURED-RELIABILITY.md).
@@ -65,7 +75,7 @@ The table below is about the parts released earlier.
 - [ ] Start the stack on the real server and repeat the checks in [Staging server](STAGING-SERVER.md), including IPv4, IPv6, UDP and the certificate for the real name.
 - [ ] Decide about `OLLAMA_EMBED_MAPPED=1` (above) and start the real server three times after indexing documents.
 - [ ] Add swap and watch memory for a day, including one 20-page scan. In a short test the services used about 5 GB, and the language model 3.3 of its 3.5 GB.
-- [ ] Make an encrypted backup on the server and restore it into a separate, empty installation.
+- [ ] Make an encrypted backup on the server with `scripts/operations/backup.py` and restore it into a separate, empty installation. Rehearsed with invented data only.
 - [ ] Confirm the provider's firewall. This repository changes no firewall and keeps your SSH rules.
 
 ## Open before public production

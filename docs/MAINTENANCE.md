@@ -4,13 +4,27 @@ Major features are frozen. This lists what is known to be wrong or unproven, and
 
 ## Defects that can be reproduced
 
-| Severity | What happens | How to see it | Next action |
-|---|---|---|---|
-| **High**, small servers | With 3.5 GB for Ollama there is almost no room left beside the chat model. Depending on what ran before, it cannot start, and Standard answers fail | Not every time: 4 of 6 starts failed in a separate Ollama container right after 150 documents were indexed, none of 6 on the whole staging stack. It also failed there when the compact route was switched off together with this setting while its judge was still loaded. The Ollama container's `oom_kill` counter shows it | Set `OLLAMA_EMBED_MAPPED=1`; the staging check says so. Decide about making it the staging default |
-| Medium | Both experimental routes miss about half of the questions asked in other words | `measure_reliability --questions development6 --answers research` with a route on | A small multilingual cross-encoder in `RAG_CROSS_ENCODER_DIR`, tried on development sets first. Not more prompts |
-| Medium | Compact Research sometimes stops one step short: "The regatta starts from Gull Pier" when asked how long that pier is | Sealed sets six and seven, 3 wrong answers in 128 each, most of this kind | Always preferring the longer chain made more errors (6 instead of 3). Needs the better judge above |
-| Low | Without the shared queue (`RAG_AI_RESOURCES=0`) the compact route slows Standard badly, up to 124 seconds for four people | `research_load.py --mode mixed` | Keep `RAG_AI_RESOURCES=1`, as the self-hosted stack does |
-| Low | The app's `queue` time shows 0 for Research | Load metrics page | The value is lost between the steps of a run; carry it in the run's state |
+| Severity | What happens | How to see it | Next action | Who |
+|---|---|---|---|---|
+| **High**, small servers | With 3.5 GB for Ollama there is almost no room left beside the chat model. Depending on what ran before, it cannot start, and Standard answers fail | 4 of 6 starts failed in a separate Ollama container right after 150 documents were indexed, none of 6 on the whole stack. The container's `oom_kill` counter shows it | Set `OLLAMA_EMBED_MAPPED=1`; the staging check says so. Decide about making it the staging default | Owner |
+| Medium | About half of the questions asked in other words are refused, in every mode | `measure_reliability --questions known_failures --answers research` | A small multilingual cross-encoder in `RAG_CROSS_ENCODER_DIR`, tried on development sets first. Not more prompts | AI engineer |
+| Medium | Compact Research sometimes stops one step short: "The regatta starts from Gull Pier" when asked how long that pier is | Sealed sets six and seven, 3 wrong answers in 128 each, most of this kind | Always preferring the longer chain made more errors (6 instead of 3). Needs the better judge above | AI engineer |
+| Medium | Written answers are slow on the small profile: about 12 seconds for one person, 50 for four | `end_to_end.py --load 1 2 4 --mode standard` | Reading the prompt is most of it. A faster processor or a graphics card helps; a shorter prompt made answers worse | Operator |
+| Low | Without the shared queue (`RAG_AI_RESOURCES=0`) the compact route slows Standard badly | `research_load.py --mode mixed` | Keep `RAG_AI_RESOURCES=1`, as the self-hosted stack does | Operator |
+| Low | The list of connected sources needs 4 database queries per source, 22 ms for five | `core.list_queries_test` shows how to count | Leave it: the operator sets up only a few sources | |
+| Unknown | Container images were not scanned for known problems | [Dependencies](DEPENDENCIES.md) | Scan with an approved tool before a public server | Security reviewer |
+
+### Fixed on 27 December 2026
+
+| What was wrong | Evidence | Test |
+|---|---|---|
+| A conversation with more than 200 messages opened without its newest ones | 60 of 260 messages hidden | `core.list_queries_test` |
+| Default Research answered for another day or a similar name | 5 of 17 near misses, now 0 | `knowledge.compact_route_test` |
+| Libraries that read uploads had known problems | 162 reports, now 9 that do not apply or have no fix | [Dependencies](DEPENDENCIES.md) |
+| The same commit could install other versions on another day | `openai` 2 became 3 | `backend/constraints.txt` |
+| The written restore steps deleted a database without asking what was in it | `DROP DATABASE` in the guide | `scripts/operations/backup_test.py` |
+| The app's `queue` time was always 0 for Research, and nothing showed why an answer was slow | Log of a loaded stack | `core.latency_parts_test` |
+| The workflow list needed one query per workflow | 51 queries and 38 ms, now 2 and 5 ms | `core.list_queries_test` |
 
 ## Open gates
 
@@ -20,12 +34,12 @@ Major features are frozen. This lists what is known to be wrong or unproven, and
 | Human review | Blocks every release claim | Nobody has signed a sheet. `review_cases --answers` writes blind ones |
 | A real 8 GB server | Blocks private staging | One day of use on the server, with swap off, watching `oom_kill` |
 | Private historical evaluation | Known gap | `historical-evaluation` needs a private file that exists only on the owner's computer |
-| Live identity checks, a live restore, an outside security review | Blocks public production | See the checklist in the release decision |
+| Live identity checks, a restore on the real server, an outside security review | Blocks public production. The restore was rehearsed with invented data on 27 December ([how](operations/STAGING-SERVER.md#backup-and-restore)) | See the checklist in the release decision |
 
 ## Routine
 
 - **Before a change to answers:** seal a new set. All of `holdout2` to `holdout7` are used up and must not be tuned on.
-- **After any change:** `python3 -B scripts/operations/ci.py`, then [`end_to_end.py`](../scripts/operations/end_to_end.py) against a disposable stack.
+- **After any change:** `python3 -B scripts/operations/ci.py`, then [`end_to_end.py`](../scripts/operations/end_to_end.py) against a disposable stack. All 19 checks have to pass in one run; they need the real models, so CI does not run them.
 - **Updating Ollama or a model:** measure memory again. The limits above hold for Ollama 0.13.5.
 - **Going back:** set `RAG_RESEARCH_COMPACT` and `RAG_RESEARCH_ROUTING` to `0` and start again. No migration, nothing to reindex.
 
