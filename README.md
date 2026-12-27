@@ -138,6 +138,7 @@ The full regression with invented data, as in [CI](.github/workflows): `python3 
 | [Measured reliability](docs/MEASURED-RELIABILITY.md) and [release decision](docs/operations/RELEASE-DECISION.md) | What was measured, and what that allows |
 | [Private network](docs/operations/SELF-HOSTED-NETWORK.md), [staging server](docs/operations/STAGING-SERVER.md), [roles](docs/operations/ACCESS-ROLES.md), [backup and restore](docs/operations/STAGING-SERVER.md#backup-and-restore) | Run it |
 | [AI engineering](docs/ADVANCED-AI-ENGINEERING.md), [providers](docs/MODEL-PROVIDERS.md), [connected sources](docs/CONNECTORS.md) | Configure it |
+| [Five-minute trial](docs/trial/README.md) | Sample documents, what to ask and what to expect |
 | [Dependencies](docs/DEPENDENCIES.md) | Versions, known problems and how to update |
 | [Maintenance handoff](docs/MAINTENANCE.md) | Known defects, open gates, next actions |
 

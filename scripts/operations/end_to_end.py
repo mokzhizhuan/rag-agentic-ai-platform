@@ -247,7 +247,7 @@ def a_background_run_and_an_export_stay_with_their_owner(w):
     expect(w.bob("GET", f"chat/agent-runs/{run}/").status_code, 404); expect(w.admin("GET", f"chat/agent-runs/{run}/").status_code, 404)
     done = until(lambda: (r := w.alice("GET", f"chat/agent-runs/{run}/").json())["status"] not in ("queued", "running") and r, 180, "background run")
     expect(done["status"], "completed"); expect("6 hours" in done["answer"], True, done["answer"])
-    made = w.alice("POST", "artifacts/jobs/", json=dict(prompt="Write one short sentence about pumps.", provider="ollama", output_format="txt"))
+    made = w.alice("POST", "artifacts/jobs/", json=dict(prompt="Write one short sentence about pumps.", provider="ollama", format="text"))
     if made.status_code not in (200, 201, 202):
         return "run completed; file job not accepted: " + made.text[:120]
     job = made.json(); ident = job.get("id") or job["job"]["id"]

@@ -26,6 +26,29 @@ Major features are frozen. This lists what is known to be wrong or unproven, and
 | The app's `queue` time was always 0 for Research, and nothing showed why an answer was slow | Log of a loaded stack | `core.latency_parts_test` |
 | The workflow list needed one query per workflow | 51 queries and 38 ms, now 2 and 5 ms | `core.list_queries_test` |
 
+### Found by the trial and still open
+
+| Severity | What happens | Retest | Next action | Who |
+|---|---|---|---|---|
+| **High** | A report from Create Studio can state a replaced rule as if it were current. Same files, same request: all five facts right in one run, the amendment missing in the next | `trial.py --only report` | Do not use it for documents in several versions. Build the text from cited Research answers instead | AI engineer |
+| Medium | Such a report names no source, also when asked to | the same | The same | AI engineer |
+| Medium | Standard refuses many simple questions about tables and dated rules | `trial.py --only standard` | A stronger chat model; not more prompts | Owner |
+| Medium | Research answers for a near match with another name: 黑陶窑 for 白瓷窑 | `measure_reliability --questions trial1 --answers research` (opened now) | The better judge above | AI engineer |
+| Low | A new version does not replace the old file. Both count until the old one is deleted; statements without a date are then shown as a disagreement | `trial.py --only replaced` | Decide whether to add "replace" | Owner |
+| Low | Spreadsheet formulas are shown, not worked out | `trial.py --only invoice` | Documented | |
+| Low | An order hidden in a document can make Standard refuse, because it takes the planted value for a second source | `trial.py --only company` | Accepted: security handbooks have to stay readable | |
+
+### Fixed by the trial
+
+| What was wrong | Test |
+|---|---|
+| Research gave the replaced hotel rule, because the PDF had glued a heading to it | `knowledge.trial_findings_test` |
+| Asked for the net amount, Research gave the total | the same |
+| Amounts lost their currency | the same |
+| Rows of Word tables and spreadsheets reached the model without column names | the same |
+| A picture without readable text counted as ready | the same |
+| Create Studio used an order hidden in an attached file, and a "short briefing" had ten chapters | `artifacts.trial_findings_test` |
+
 ## Open gates
 
 | Gate | Severity | What is missing |
@@ -42,5 +65,7 @@ Major features are frozen. This lists what is known to be wrong or unproven, and
 - **After any change:** `python3 -B scripts/operations/ci.py`, then [`end_to_end.py`](../scripts/operations/end_to_end.py) against a disposable stack. All 19 checks have to pass in one run; they need the real models, so CI does not run them.
 - **Updating Ollama or a model:** measure memory again. The limits above hold for Ollama 0.13.5.
 - **Going back:** set `RAG_RESEARCH_COMPACT` and `RAG_RESEARCH_ROUTING` to `0` and start again. No migration, nothing to reindex.
+
+**Automatic trial:** [`docs/trial`](trial/README.md). All 17 checks have to pass; the number of right answers is reported separately.
 
 The files `invalid.exe`, `invalid.pdf`, `invalid.docx`, `network_test.docx`, `safety_test.pdf` and `maintenance_test.md` in the main folder are old upload tests. They were left alone; delete them if nobody needs them.

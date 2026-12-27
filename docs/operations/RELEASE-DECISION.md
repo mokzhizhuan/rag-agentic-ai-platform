@@ -10,6 +10,8 @@ Each use has its own gate. A passed gate says nothing about the ones below it.
 | **Private staging** | Shipped version only, after the open checks below | Uploads are read by updated libraries, a backup was restored into an empty stack, answers are about a quarter faster. Still never run on a real server |
 | **Public production** | **No** | Human review, a real 8 GB server, an image scan, live identity checks and an outside security review are missing |
 
+**After the trial of the same day:** all 19 end-to-end checks and all 17 trial checks pass in one run each with the shipped settings. The decisions stay as they are. Until now the 19 checks had only been run in full with the compact experiment on. Human reviews: 0.
+
 Nothing below changed: both experiments stay off and on hold. The default Research mode now refuses some near misses it answered wrongly before. That was measured on opened sets only.
 
 ## The two Research experiments: hold
