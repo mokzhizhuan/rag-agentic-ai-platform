@@ -91,8 +91,8 @@ def advice(config):
     services = config["services"]
     small = int(services.get("ollama", {}).get("mem_limit") or 0) < 4 * 1024 ** 3
     mapped = any("1" in ((s.get("environment") or {}).get("OLLAMA_EMBED_MAPPED"), (s.get("environment") or {}).get("RAG_RESEARCH_COMPACT")) for s in services.values())
-    # Measured: after documents were indexed, the chat model could not be loaded in 4 of 6 starts, and Standard answers failed.
-    return ["Advice: set OLLAMA_EMBED_MAPPED=1 in .env.staging. With less than 4 GB for Ollama the chat model often cannot start without it."] if small and not mapped else []
+    # Measured: 60 to 180 MB were left. In one of two tests the chat model could not be loaded in 4 of 6 starts, and Standard answers failed.
+    return ["Advice: set OLLAMA_EMBED_MAPPED=1 in .env.staging. With less than 4 GB for Ollama the chat model may not start without it."] if small and not mapped else []
 
 
 def rendered():

@@ -1,99 +1,148 @@
-# RAG Workspace and Cedar Workspace
+# RAG Workspace
 
-One application built with React, TypeScript, Django REST Framework, Keycloak, PostgreSQL/pgvector, Docker Compose and Ollama.
+Ask questions about your own documents and get answers that quote their sources. Everything can run on one computer or one small server with local models, for several people, in English, Chinese, Japanese and Korean.
 
-| Edition | Deployment |
-| --- | --- |
-| RAG Workspace, one computer | `docker compose up -d --build` or the local startup runner. |
-| RAG Workspace, private network | Self-hosted for several people with `compose.self-hosted.yml` and no cloud service. See the [network guide](docs/operations/SELF-HOSTED-NETWORK.md). |
-| Cedar Workspace | Cloud staging on a Linux VM. See the [deployment guide](docs/operations/CLOUD-DEPLOYMENT.md). |
+Built with Python (Django REST Framework, Celery), React and TypeScript, PostgreSQL with pgvector, Redis, Keycloak and Ollama.
 
-## Features
+**Status:** ready for a local demo and for development. The setup for a private server is tested in containers, but never ran on a real public server. It is **not production-ready**; see the [release decision](docs/operations/RELEASE-DECISION.md).
 
-- Owner-isolated document ingestion, chunking, embeddings, cosine retrieval and cited chat. Custom Python, LangChain, LangGraph, LlamaIndex and Langflow RAG routes; not every engine supports every mode/provider.
-- Chat history, temporary/saved attachments and optional personal memory for supported chat routes; Langflow uses a separate temporary RAG session.
-- LangGraph legacy read-only routing and persistence; experimental bounded Advanced Agent streaming; independent durable single/multi-agent jobs backed by PostgreSQL and a dedicated worker.
-- Allowlisted calculator and knowledge-search tools; native or local stdio MCP transport; manual per-operation approval, cancellation, idempotency and checkpoint recovery. Structured multi-field RAG with bounded refinement and abstention.
-- Private generated artifacts, character anchors and a separate generation worker. Model/provider capability depends on configuration; not a guarantee of image/video generation.
-- Five-framework benchmark comparison, historical RAGAS/integrated evaluation, deterministic seven-case agent fixture evaluation, local observability and diagnostics.
+## What it does
+
+- **Standard chat** searches your documents and lets a local model write the answer, with its sources. This is the default.
+- **Research** follows facts across documents and languages, shows disagreements, and answers with sentences copied from the sources. When the documents do not say, it refuses. You choose it per question.
+- **Private by design:** every document, conversation, export and background job belongs to one person. Administrators cannot open them either.
+- **Background work** survives a crashed worker, and a repeated request is never run or charged twice.
+- **Measured, not claimed:** sealed question sets, gates fixed before each run, and the missed ones reported.
+
+## How good are the answers?
+
+Research on two sealed sets of 160 synthetic questions each, 40 per language, each version run once per set. Measured on 4 shared x86 processors and 16 GB, no graphics card. **The questions and labels were written by the same AI agent as the code. No person has reviewed the answers.**
+
+| | Correct, of 256 answerable | Reworded, of 96 | Linked across documents, of 96 | Refused correctly, of 64 | Memory for models beside Standard | |
+|---|---:|---:|---:|---:|---:|---|
+| Research, shipped | 125 (49%) | 2 | 72 | 64 | 3.4 GB | On when you choose Research |
+| Compact route | 175 (68%) | 41 | 76 | 63 | 3.4 GB | Experiment, off |
+| Evidence route | 192 (75%) | 46 | 85 | 61 | 5.9 GB | Experiment, off |
+
+The goal was 80% with 36 of 48 reworded questions per set. **Neither experiment reached it, so both stay off.** The trade-off: a second embedding model finds more, and needs 2.5 GB that a small server does not have. Methods, all sets and limits: [Measured reliability](docs/MEASURED-RELIABILITY.md).
 
 ## Architecture
 
 ```mermaid
-flowchart TD
-  UI[React SPA] -->|Authorization Code + PKCE| KC[Keycloak]
-  UI -->|Bearer token / SSE / JSON| API[Django REST API]
-  API -->|JWKS validation| KC
-  API --> PG[(PostgreSQL + pgvector)]
-  KC --> KDB[(Keycloak database)]
-  API --> RAG[Custom / LangChain / LangGraph / LlamaIndex]
-  API --> LF[Langflow controlled workflow]
-  RAG --> PG
-  RAG --> Ollama[Host Ollama]
-  LF --> Ollama
-  API --> Queue[(Durable runs and artifact jobs)]
-  Queue --> AW[Agent worker]
-  Queue --> GW[Generation worker]
-  AW --> Tools[Closed tools: native or stdio MCP]
-  Tools --> PG
-  Tools --> Ollama
-  AW --> PG
-  GW --> Media[Private media]
-  GW --> PG
+flowchart LR
+  Browser["Browser<br/>React"] -->|HTTPS| Gateway["Gateway<br/>Caddy"]
+  Gateway -->|sign-in, PKCE| Keycloak
+  Gateway -->|"API, streamed answers"| API["Django API"]
+  API -->|"checks signature, role, owner"| Keycloak
+  API --> DB[("PostgreSQL<br/>+ pgvector")]
+  API --> Cache[("Redis<br/>cache, limits")]
+  API --> Models["Ollama<br/>local models"]
+  Broker[("Redis<br/>queue")] --> Worker["Celery worker"]
+  Worker --> DB
+  Worker --> Models
 ```
 
-The normal Phase 13 optimized Compose services are `db`, `keycloak`, `backend`, `frontend`, `celery-worker`, `redis-cache`, `redis-broker`, and `langflow`. The legacy `generation-worker` and `agent-worker` require the explicit `phase13-legacy` profile and polling mode. Ollama runs on the host. PostgreSQL holds separate `ragdb` and `keycloak` databases; Langflow has its own named volume. See [Architecture and API](docs/ARCHITECTURE-AND-API.md).
+How documents are read, how an answer is made and how background work recovers, each with a diagram and links to the code: [Architecture](docs/ARCHITECTURE.md).
 
-## Start a new development environment (Windows PowerShell)
+## Quick start
 
-Install Git, Docker Desktop and Ollama. On Windows use PowerShell 5.1 release scripts with Docker Python 3.10+; no host Python installation is required. Ports 5174, 8200, 8180 and 7860 must be available. For an existing environment **do not overwrite .env, secrets, workflows, or volumes**. Follow the recovery guide instead when transferring existing data.
+You need Docker with Compose 2.24.4 or newer, about 5 GB of free memory and 15 GB of disk space.
+
+**Windows**, in PowerShell from the repository folder. It shares the workspace on your private network over HTTPS; [the guide](docs/operations/SELF-HOSTED-NETWORK.md) explains the certificate and accounts:
 
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-New-Item -ItemType Directory -Path secrets -Force | Out-Null
-foreach ($name in @('openai_api_key.txt','langsmith_api_key.txt','langfuse_public_key.txt','langfuse_secret_key.txt','langflow_api_key.txt')) { if (-not (Test-Path "secrets/$name")) { New-Item -ItemType File -Path "secrets/$name" | Out-Null } }
+powershell -ExecutionPolicy Bypass -File scripts/self-hosted/network.ps1 -Mode Setup
 ```
-
-Set strong local passwords and a random Django secret in `.env`, including the required Langflow administrator password. Set secret files only for providers you actually use (empty placeholder files satisfy the Compose mounts but do not configure a provider). Never commit these values. For existing PostgreSQL volumes, changing `.env` does not rotate database credentials. Install matching local models for a new empty knowledge base:
 
 ```powershell
-ollama pull llama3.2
-ollama pull granite-embedding:278m
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode SelfTest
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode Persist
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode Start
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/operations/runtime.ps1 -Mode Status
+powershell -ExecutionPolicy Bypass -File scripts/self-hosted/network.ps1 -Mode Start
 ```
 
-Upgrading from `nomic-embed-text`, or adding hosted providers? See [Models and providers](docs/MODEL-PROVIDERS.md).
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/self-hosted/network.ps1 -Mode AddUser -User alice
+```
 
-See [local runtime setup](docs/operations/RUNTIME-SECURITY.md) before persisting settings or restarting an existing system. The startup runner may need to build/pull missing images for a new installation. The dependency installation/model downloads need network access and disk space. On your existing environment, reuse the working images/model tags instead of rebuilding unnecessarily. Verify the backend migration finishes before using the workers.
+**Ubuntu**, a hardened single server ([guide](docs/operations/STAGING-SERVER.md)):
 
-| Interface | Local address |
+```bash
+python3 deploy/staging/prepare.py setup rag-staging.example.com
+```
+
+```bash
+echo "OLLAMA_EMBED_MAPPED=1" >> .env.staging && python3 deploy/staging/prepare.py check
+```
+
+```bash
+docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml up -d --build --wait
+```
+
+Then download the two models and create the first account as the guide shows. `OLLAMA_EMBED_MAPPED=1` is a safety margin for 8 GB: without it only 60 to 180 MB are left, and in one test the chat model could not start.
+
+**Development** with live reload, Langflow and the older workers uses `docker-compose.yml`; see [Runtime and settings](docs/operations/RUNTIME-SECURITY.md) and the [release guide](docs/release.md).
+
+### What has to run
+
+| Service | Needed for |
 |---|---|
-| Application | http://localhost:5174/ |
-| Django health | http://localhost:8200/api/health/ |
-| Keycloak admin | http://localhost:8180/admin/ |
-| Langflow | http://localhost:7860/ |
+| Gateway, API, PostgreSQL, Keycloak, Redis cache, Ollama with `llama3.2` and `granite-embedding:278m` | Everything |
+| Celery worker, Redis queue | Background research, workflows, file generation, connected sources |
+| Langflow | Only its own route, development stack |
+| OpenAI, Claude and other online providers | Never needed. Off until you add a key as a Docker secret ([how](docs/MODEL-PROVIDERS.md)) |
 
-Create an application user in realm `rag-app` via Keycloak, set a non-temporary password and assign the `rag-user` realm role for the intended local setup. Use the application user, not the bootstrap admin. JWT signature, expiry, issuer, audience and identity claims are checked by Django; authenticated subject and resource ownership are the primary application authorization boundary. Realm import happens on first creation, not on every restart.
+### Where it runs
 
-For Langflow, follow [the workflow setup](langflow/README.md). Use the configured workflow IDs and backend-mounted API key; enable RAG/benchmark flags only after reviewing the controlled workflow and privacy settings. For local agents, retain Ollama embeddings and the existing embedding model; changing the model does not migrate existing vectors. Optional cloud providers may cost money and receive content; they are not needed for local acceptance.
+| Computer | Setup | Tested |
+|---|---|---|
+| 16 GB, 4 processors | Everything, both experiments | Yes |
+| 8 GB, 4 processors | Standard and shipped Research with `OLLAMA_EMBED_MAPPED=1`. Not the evidence route | In containers limited to 7.4 GB together, not on a real server |
 
-## Verify and release
+## Settings worth knowing
 
-```powershell
-docker compose exec -T backend python manage.py check
-docker compose exec -T backend python manage.py system_integration_check
-docker compose --profile phase13-tasks exec -T celery-worker python -m ai_frameworks.langgraph_agent.mcp_local.diagnostics
+| Setting | Default | |
+|---|---|---|
+| `OLLAMA_EMBED_MAPPED` | `0` | `1` leaves about 460 MB free where 60 to 180 MB were left before. Same answers. Recommended for 8 GB |
+| `RAG_RESEARCH_COMPACT` | `0` | Experiment: more answers in Research, needs `qwen2.5:1.5b`. Wins when both routes are on |
+| `RAG_RESEARCH_ROUTING` | `0` | Experiment: the most answers, needs two more models and 6 GB for them |
+| `RAG_AI_QUEUE_SECONDS` | `0` | How long a request may wait for the model, up to 120 |
+
+Nothing stored depends on them: set them to `0`, start again, and every document and conversation is still there. All settings: [AI engineering](docs/ADVANCED-AI-ENGINEERING.md#settings).
+
+## When something goes wrong
+
+| What you see | Do this |
+|---|---|
+| Every Standard answer fails on a small server | Set `OLLAMA_EMBED_MAPPED=1` and start again |
+| "Local AI capacity is busy" or an error after 30 seconds | Several people share one model. Set `RAG_AI_QUEUE_SECONDS=90` |
+| The first answer takes a minute | The models are being loaded. They stay for 15 minutes after the last question |
+| A document stays "failed" | Its reason is shown in the Knowledge Library. Check that Ollama has `granite-embedding:278m` |
+| 403 after sign-in | The account has no role: [Roles and access](docs/operations/ACCESS-ROLES.md) |
+
+## Check it yourself
+
+One pass through a running, **disposable** stack: sign-in, upload, both kinds of answer, isolation between people, a killed worker, a missing model, a full queue, a role taken away, deletion:
+
+```bash
+python3 scripts/operations/end_to_end.py --url https://rag-staging.example.com --disposable -- docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml
 ```
 
-See [release guide](docs/release.md) for the selected regression runner, final browser checks, safe backups, isolated logical restore and release gate. [Part 2 roadmap](docs/PART-2-ROADMAP.md), [Part 1 completion](docs/PART-1-COMPLETION.md), and [Cross-laptop recovery](docs/CROSS-LAPTOP-RECOVERY.md) preserve the historical development context.
+The full regression with invented data, as in [CI](.github/workflows): `python3 -B scripts/operations/ci.py`.
 
-## Security and limits
+## Documentation
 
-Keep the development stack on loopback. Django DEBUG, Keycloak start-dev, HTTP, local service credentials, local stdio MCP and the Vite development server are **not production hardening**. Do not expose the stack or publish local images/archives with private data. Current agents restrict tool capabilities but cannot guarantee semantic correctness or catch arbitrary secret strings. Agent fixture 7/7 is a finite synthetic acceptance result, not universal answer accuracy. Model invocation, tool budgets, approvals and cancellations have distinct limitations; see the release guide and phase-specific docs. No commercial cloud API is required for the local release checks.
+| | |
+|---|---|
+| [Three-minute demo](docs/DEMO.md) and [interview notes](docs/INTERVIEW.md) | Show it and explain it |
+| [Architecture](docs/ARCHITECTURE.md) and [API](docs/ARCHITECTURE-AND-API.md) | How it works, with links to the code |
+| [Measured reliability](docs/MEASURED-RELIABILITY.md) and [release decision](docs/operations/RELEASE-DECISION.md) | What was measured, and what that allows |
+| [Private network](docs/operations/SELF-HOSTED-NETWORK.md), [staging server](docs/operations/STAGING-SERVER.md), [roles](docs/operations/ACCESS-ROLES.md), [backups](docs/BACKUP-RECOVERY.md) | Run it |
+| [AI engineering](docs/ADVANCED-AI-ENGINEERING.md), [providers](docs/MODEL-PROVIDERS.md), [connected sources](docs/CONNECTORS.md) | Configure it |
+| [Maintenance handoff](docs/MAINTENANCE.md) | Known defects, open gates, next actions |
 
-### Local release acceptance
+**Cedar Workspace** is a separate edition for a cloud server ([deployment guide](docs/operations/CLOUD-DEPLOYMENT.md)). Nothing here changes or deploys it.
 
-See [CI and release acceptance](docs/operations/FINAL-ACCEPTANCE.md) for the hosted synthetic regression and exact-commit local release gate. Private configuration, evaluation fixtures and backup payloads remain local.
+## Limits
+
+- Research quotes facts. It does not summarise well with a small local model.
+- One local model serves everybody, one request at a time.
+- Tables and scanned text are read. Charts and photos are not interpreted.
+- The development stack (`docker-compose.yml`) uses HTTP and local passwords. Keep it on your own computer.

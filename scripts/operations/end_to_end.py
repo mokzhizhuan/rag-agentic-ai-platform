@@ -31,6 +31,10 @@ options.add_argument("--url", required=True)
 options.add_argument("--disposable", action="store_true", help="Confirm that nothing in this stack has to be kept")
 options.add_argument("--insecure", action="store_true", help="Accept a certificate that this computer does not know")
 options.add_argument("--only", nargs="*", default=[], help="Run only the checks whose name contains one of these words")
+options.add_argument("--load", type=int, nargs="+", metavar="PEOPLE", help="Measure speed for this many people at once instead of running the checks")
+options.add_argument("--mode", choices=("standard", "mixed"), default="mixed", help="With --load: Standard only, or every second question in Research")
+options.add_argument("--questions", type=int, default=24, help="With --load: questions per level")
+options.add_argument("--starts", type=int, default=0, help="With --load: first restart the model server this many times, each time index a document and ask in Standard")
 options.add_argument("--save", type=Path)
 options.add_argument("compose", nargs="+")
 args = options.parse_args()
@@ -107,7 +111,12 @@ class Person:
         return self.web.request(method, f"{URL}/api/{path}", headers={"Authorization": f"Bearer {self.token}"}, timeout=more.pop("timeout", 240), **more)
 
     def upload(self, name, data):
-        return self("POST", "knowledge/documents/", files=dict(file=(name, data)))
+        for _ in range(10):
+            reply = self("POST", "knowledge/documents/", files=dict(file=(name, data)))
+            if reply.status_code != 429:
+                break
+            time.sleep(min(int(reply.headers.get("Retry-After") or 10), 60))   # The limit of uploads per person and minute.
+        return reply
 
     def ask(self, question, profile="standard", stop_after=None, **more):
         """(events, seconds). events: [(name, data)] in the order they were streamed."""
@@ -394,13 +403,90 @@ print(json.dumps(dict(
     return f"{facts['calls']} settled model calls"
 
 
+def workload():
+    """Opened development questions, their short documents, and one long document. Read as text, so no Django is needed here."""
+    documents, questions, language = {}, [], ""
+    for line in (ROOT / "backend/knowledge/evaluation_sets/development4.txt").read_text("utf-8").splitlines():
+        kind, *fields = [f.strip() for f in line.split("|")]
+        if line.startswith("["):
+            language = line.strip("[] ")
+        elif kind == "doc":
+            documents[f"{language}:{fields[0]}"] = fields[1]
+        elif kind == "q" and fields[0] in ("lookup", "linked", "paraphrase", "temporal"):
+            gold = [g if ":" in g else f"{language}:{g}" for g in fields[2].split()]
+            if all(g in documents for g in gold):
+                questions.append((fields[1], gold))
+    chosen = questions[::max(1, len(questions) // args.questions)][:args.questions]
+    files = {f"{name.replace(':', '-')}.txt": documents[name].encode() for name in sorted({g for _, gold in chosen for g in gold})}
+    return files, [q for q, _ in chosen], "\n\n".join(documents.values()).encode()
+
+
+def ready(person):
+    return until(lambda: (t := person("GET", "knowledge/documents/").text) and '"processing"' not in t and '"pending"' not in t and '"queued"' not in t and t, 300, "documents ready")
+
+
+def load(people):
+    files, questions, long = workload()
+    def fill(person):
+        for name, data in files.items():
+            expect(person.upload(name, data).status_code, 201, "upload")
+        ready(person)
+    with ThreadPoolExecutor(len(people)) as pool:
+        list(pool.map(fill, people))
+    percentile = lambda values, share: round(sorted(values)[min(len(values) - 1, int(len(values) * share))], 2) if values else None
+    report = dict(mode=args.mode, questions_per_level=args.questions, starts=[], levels={})
+
+    def one(person, question, profile):
+        try:
+            began, events = time.time(), []
+            events, seconds = person.ask(question, profile)
+            said = answer(events)
+            status = "done" if last(events, "done") and "could not be checked" not in said else str((last(events, "error") or {}).get("code") or events[-1])[:80]
+        except (requests.RequestException, ValueError) as error:
+            status, seconds = type(error).__name__, time.time() - began
+        return dict(profile=profile, status=status, seconds=seconds)
+    for n in range(args.starts):
+        compose("restart", "ollama"); compose("up", "-d", "--no-deps", "--wait", "ollama")
+        people[0].upload(f"again-{n}.txt", long + f"\n\nStart {n}.".encode()); ready(people[0])
+        report["starts"].append(one(people[0], questions[n % len(questions)], "standard")); print("start", n, report["starts"][-1], flush=True)
+    for count in args.load:
+        def turn(who):
+            """Each person asks the next question when the last one is answered."""
+            rows = []
+            while queue:
+                try:
+                    n, question = queue.pop(0)
+                except IndexError:
+                    break
+                rows.append(one(people[who], question, "research" if args.mode == "mixed" and n % 2 else "standard"))
+            return rows
+        queue, began = list(enumerate(questions[:args.questions])), time.time()
+        with ThreadPoolExecutor(count) as pool:
+            rows = [r for part in pool.map(turn, range(count)) for r in part]
+        level = dict(asked=len(rows), minutes=round((time.time() - began) / 60, 1), failed=sorted({r["status"] for r in rows} - {"done"}))
+        for profile in ("standard", "research"):
+            chosen = [r for r in rows if r["profile"] == profile]
+            done = [r["seconds"] for r in chosen if r["status"] == "done"]
+            if chosen:
+                level[profile] = dict(asked=len(chosen), completed=len(done), p50=percentile(done, .5), p95=percentile(done, .95))
+        report["levels"][str(count)] = level
+        print(count, json.dumps(level), flush=True)
+    return report
+
+
 class World:
     pass
 
 
 def main():
     world = World(); world.documents = {}; people = []
+    report = None
     try:
+        if args.load:
+            for n in range(max(args.load)):
+                people.append(Person(f"reader{n}", "rag-user"))
+            report = load(people)
+            return
         for name, role in (("alice", "rag-user"), ("bob", "rag-user"), ("carol", "rag-user"), ("admin", "rag-admin"), ("nobody", "")):
             setattr(world, name, Person(name, role)); people.append(getattr(world, name))
         needed = {"upload_until_ready", "research_links_two_documents_and_its_source_opens"}
@@ -427,6 +513,8 @@ for d in KnowledgeDocument.objects.filter(owner_sub__in=ids): d.file.delete(save
 for a in GeneratedArtifact.objects.filter(owner_sub__in=ids): a.content.delete(save=False); a.delete()
 for m in (Conversation, AgentRun, GenerationJob): m.objects.filter(owner_sub__in=ids).delete()
 print('0')""")
+        if args.save and report:
+            args.save.write_text(json.dumps(report, indent=1) + "\n", "utf-8")
     if args.save:
         args.save.write_text(json.dumps(dict(url=URL, checks=results), indent=1) + "\n", "utf-8")
     failed = [r for r in results if not r["passed"]]
