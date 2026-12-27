@@ -29,7 +29,7 @@ One model serves everybody, so requests wait in one queue in order, two per pers
 
 ## One trade-off, measured
 
-| | Correct, of 256 | Memory for models, with Standard | Four people at once, slowest 5% |
+| | Correct, of 256 | Memory for models, with Standard | Four people at once in Research, slowest 5% |
 |---|---:|---:|---:|
 | Two embedding models | 192 | 5.9 GB | 8.2 / 6.9 s |
 | One embedding model | 175 | 3.4 GB | 6.4 / 5.1 s |

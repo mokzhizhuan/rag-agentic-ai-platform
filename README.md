@@ -14,6 +14,8 @@ Built with Python (Django REST Framework, Celery), React and TypeScript, Postgre
 - **Background work** survives a crashed worker, and a repeated request is never run or charged twice.
 - **Measured, not claimed:** sealed question sets, gates fixed before each run, and the missed ones reported.
 
+![A question in other words than the document, answered in Research with the quoted sentence and its source](docs/images/research-answer.png)
+
 ## How good are the answers?
 
 Research on two sealed sets of 160 synthetic questions each, 40 per language, each version run once per set. Measured on 4 shared x86 processors and 16 GB, no graphics card. **The questions and labels were written by the same AI agent as the code. No person has reviewed the answers.**
@@ -143,6 +145,6 @@ The full regression with invented data, as in [CI](.github/workflows): `python3 
 ## Limits
 
 - Research quotes facts. It does not summarise well with a small local model.
-- One local model serves everybody, one request at a time.
+- One local model serves everybody, one request at a time. On a server limited like the 8 GB one, a written answer took about 18 seconds for one person and over a minute when four asked at once.
 - Tables and scanned text are read. Charts and photos are not interpreted.
 - The development stack (`docker-compose.yml`) uses HTTP and local passwords. Keep it on your own computer.

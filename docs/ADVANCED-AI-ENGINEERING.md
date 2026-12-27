@@ -123,7 +123,7 @@ Remove the setting, or set it to `0`, to go back at once. Nothing is stored that
 
 ## The compact route, an experiment
 
-Off by default, and [on hold](operations/RELEASE-DECISION.md). `RAG_RESEARCH_COMPACT=1` works like the route above, with these differences:
+Off by default, and [on hold](operations/RELEASE-DECISION.md). It wins when `RAG_RESEARCH_ROUTING` is on too. `RAG_RESEARCH_COMPACT=1` works like the route above, with these differences:
 
 - No second embedding model. Statements are ordered by the vectors the documents already have, so nothing is indexed again.
 - The judge gets one instruction for what counts and what does not, sees at most four chains, and a stricter second question when unsure.
