@@ -98,7 +98,7 @@ def load(public=False, phase15=False, phase16=False):
     if phase16:
         plan['django']['phase16-unified-execution'] = [
             'ai_frameworks.unified_execution_test',
-            'ai_frameworks.unified_database_test']
+            'ai_frameworks.unified_database_test', 'core.list_queries_test']
     if phase16:
         plan['django']['phase16-enterprise-workflows'] = [
             'enterprise_workflows.bindings_test',
