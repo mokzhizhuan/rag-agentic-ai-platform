@@ -90,4 +90,7 @@ def pages(filename, binary, native):
             if b.get("doubtful"):
                 source["doubtful"] = b["doubtful"]
             result.append((b["page"], b["text"], {"source": source}))
+    # One sure word or longer text is enough; stray marks read out of a blurred picture are not.
+    if Path(filename).suffix.lower() in PICTURES and not any(b["kind"] == "row" or b.get("confidence", 100) >= SURE or sum(c.isalnum() for c in b["text"]) >= 12 for b in blocks):
+        raise ValueError("No text could be read in this picture. Try a sharper or larger one.")
     return sorted(result, key=lambda r: r[0] or 0)

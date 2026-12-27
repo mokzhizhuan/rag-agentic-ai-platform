@@ -16,6 +16,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from config.secret_manager import get_openai_api_key , is_openai_configured
 from .references import ReferenceError, _extract, TEXT_SUFFIXES
 from core.office_upload_security import validate_office_archive
+from knowledge.evidence_text import without_orders
 IMAGE = {'.png', '.jpg', '.jpeg', '.webp'}
 AUDIO = {'.mp3', '.wav', '.m4a', '.flac', '.ogg'}
 VIDEO = {'.mp4', '.mov', '.webm'}
@@ -140,7 +141,7 @@ def prepare_references(files, provider, output_format, prompt):
                 raise ReferenceError(f'{file.name}: could not extract reference text.') from exc
             if not extracted.strip():
                 raise ReferenceError(f'{file.name}: no extractable text.')
-            fragments.append(f'FILE {file.name} (untrusted reference data):\n{extracted[:MAX_TEXT_CHARS]}')
+            fragments.append(f'FILE {file.name} (untrusted reference data):\n{without_orders(extracted)[:MAX_TEXT_CHARS]}')
         elif suffix in IMAGE:
             if provider != 'openai':
                 raise ReferenceError('Image references currently require OpenAI. Switch AI Provider to OpenAI.')

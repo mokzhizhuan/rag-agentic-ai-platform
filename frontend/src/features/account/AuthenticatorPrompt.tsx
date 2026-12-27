@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type Keycloak from 'keycloak-js';
 import { authenticatorPreferenceKey, configureAuthenticatorAction, type AuthenticatorStatus } from './useAuthenticators';
 import './authenticatorPrompt.css';
+import { workspaceName } from '../../workspace';
 
 export function rememberAuthenticatorSetup(subject: string) {
   try {
@@ -68,7 +69,7 @@ export function AuthenticatorPrompt({ keycloak, authenticators, children }: {
   return (
     <main className="authenticator-screen">
       <section className="authenticator-card" aria-labelledby="authenticator-title">
-        <p className="authenticator-brand">{ragText("RAG Workspace")}</p>
+        <p className="authenticator-brand">{workspaceName}</p>
         <h1 id="authenticator-title">{ragText("Set up an authenticator app")}</h1>
         <p>{ragText("Add a verification code to future sign-ins. You can also set this up later from your account menu.")}</p>
         <div className="authenticator-actions">

@@ -6,7 +6,7 @@ Checked on 27 December 2026. Only names and versions of public packages were sen
 |---|---|---|---|
 | Python, 197 packages | [`requirements.txt`](../backend/requirements.txt) (needed), [`constraints.txt`](../backend/constraints.txt) (exact) | `pip-audit` | 162 known problems in 6 packages before, 9 in 2 after |
 | Browser, npm | [`package-lock.json`](../frontend/package-lock.json) | `npm audit` | 1 moderate, does not apply |
-| Container images | `Dockerfile`, `compose*.yml` | **Not scanned**: no approved scanner was available | Open |
+| Container images | `Dockerfile`, `compose*.yml` | Trivy 0.77.0, run locally, database of 27 December 2026 | See below |
 
 ## What was updated, and why
 
@@ -27,7 +27,22 @@ Nothing else changed: every other package has the version that ran before. `cons
 | orjson 3.13.0 (8) | No fixed version exists | Low. Tracing and agent libraries use it for the app's own data, not for uploads |
 | Pillow 13.0.0 (1) | No fixed version exists | None. The app does not use the function `ImageMath` |
 | i18next 25.10.10 (1) | The fix needs two new main versions | None. It needs control over the translation files, which are part of the app |
-| Container images | Tags such as `redis:7.4-alpine` move; not scanned | Unknown. Scan with an approved tool before a public server |
+
+## Container images
+
+Counted by severity. "Fixable" means that the maker of the image can already ship a fix, not that a newer image exists.
+
+| Image | Critical | High | Fixable of these | What it means |
+|---|---:|---:|---:|---|
+| Gateway on Caddy 2.10 (before) | 7 | 119 | 125 | The only service people reach from outside. The tag `2.10` got no updates since February |
+| **Gateway on Caddy 2.11 (now)** | **0** | **22** | 21 | Same configuration |
+| Backend | 2 | 96 | 0 | `orjson` and system libraries of Debian, no fix published. Rebuild every month |
+| PostgreSQL with pgvector | 4 | 153 | 52 | Never reachable from outside. Update within version 16 |
+| Keycloak 26.8.1 | 1 | 23 | 23 | Its Java has a fix. Take the next 26.8 release |
+| Ollama 0.13.5 | 1 | 62 | 63 | Internal only. A newer version needs the memory measured again |
+| Redis 7.4 | 0 | 13 | 13 | Internal only. Pull the tag again |
+
+Nobody has judged the single findings; that is work for a security reviewer before a public server. To repeat it: `trivy image --scanners vuln IMAGE`.
 
 ## Update one package
 

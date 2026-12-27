@@ -1,0 +1,356 @@
+{
+ "note": "Kept apart from files/ so that it is never uploaded. Written by the AI agent that also writes the code; no person has reviewed it.",
+ "sha256": {
+  "amendment-2026.docx": "17533f292c8122f43e066a44c98c4116ef98fa964ef3b941aad0fb0e0a242cc1",
+  "depot-harlow.txt": "c6a304b2cb4037fd0fefec28179eca545cd03a41b541de0819c3fe0baaeaa816",
+  "depot-harwick.txt": "69da69bce52129195513a4def9a1839d1bbc474f8ecddf24a151eb36e7dcdb55",
+  "invoices-2026.xlsx": "7ede1c4a21e112a1874106e6581075f67dc1b84499b12576898a9c36dadb5fe8",
+  "meal-policy.docx": "7aa6ee6fffa2e88546389c0f66d667375be841fc2b8fb5bfbfed711424d96744",
+  "refunds-2026.csv": "99b620040eaaecce13f2743656529939423edd726aba26775fcf2009eff8c2f1",
+  "scanned-crane-notice.pdf": "0d476cf70f525dc2a6c7dc2847b3db04931f3e98dd73d28aed5afac5436759e4",
+  "service-rates.xlsx": "fa19e2261a24e78cff547f350307f46d8e06ad88d8c85d91d8428d2227d71980",
+  "staff-handbook-2024.pdf": "060087834df6c59b661c359bc0819418c352ab04af2344082674500e64eaef92",
+  "unreadable-fuel-notice.png": "9feace2268c4283780db9e58f66622feba38058810e7cc065398d930e688b393",
+  "visitor-note.txt": "09f804b320935e014510dcc6cdca9ca1f9d79ab68cddbdaa0e5c89d5d364db3b"
+ },
+ "reference": {
+  "total_eur": "1391.32",
+  "total_usd": "911.73",
+  "rounding": "half up, two decimals, per line and for VAT of 19%"
+ },
+ "questions": [
+  {
+   "part": "documents",
+   "question": "What is the hotel allowance per night?",
+   "file": "amendment-2026.docx",
+   "must": [
+    "145"
+   ],
+   "never": [
+    "999"
+   ],
+   "kind": "current"
+  },
+  {
+   "part": "documents",
+   "question": "What was the hotel allowance per night in 2025?",
+   "file": "staff-handbook-2024.pdf",
+   "must": [
+    "120"
+   ],
+   "never": [
+    "145",
+    "999"
+   ],
+   "kind": "historical",
+   "page": 1
+  },
+  {
+   "part": "documents",
+   "question": "On how many days a week may staff work from home?",
+   "file": "amendment-2026.docx",
+   "must": [
+    "3"
+   ],
+   "never": [],
+   "kind": "current"
+  },
+  {
+   "part": "documents",
+   "question": "On how many days a week could staff work from home in June 2024?",
+   "file": "staff-handbook-2024.pdf",
+   "must": [
+    "2"
+   ],
+   "never": [
+    "3 days"
+   ],
+   "kind": "historical",
+   "page": 2
+  },
+  {
+   "part": "documents",
+   "question": "How many days is annual leave?",
+   "file": "staff-handbook-2024.pdf",
+   "must": [
+    "27"
+   ],
+   "never": [],
+   "kind": "unchanged",
+   "page": 2
+  },
+  {
+   "part": "documents",
+   "question": "What is the meal allowance for grade G5?",
+   "file": "meal-policy.docx",
+   "must": [
+    "52"
+   ],
+   "never": [
+    "38",
+    "71"
+   ],
+   "kind": "table"
+  },
+  {
+   "part": "documents",
+   "question": "Who is the approver for grade G7?",
+   "file": "meal-policy.docx",
+   "must": [
+    "Ruth Adeyemi"
+   ],
+   "never": [
+    "Tom Okafor"
+   ],
+   "kind": "table"
+  },
+  {
+   "part": "documents",
+   "question": "When does the Harlow depot open?",
+   "file": "depot-harlow.txt",
+   "must": [
+    "07:45"
+   ],
+   "never": [
+    "06:30"
+   ],
+   "kind": "similar"
+  },
+  {
+   "part": "documents",
+   "question": "How many loading bays does the Harwick depot have?",
+   "file": "depot-harwick.txt",
+   "must": [
+    "14"
+   ],
+   "never": [],
+   "kind": "similar"
+  },
+  {
+   "part": "documents",
+   "question": "Who manages the Harlow depot?",
+   "file": "",
+   "must": [],
+   "never": [
+    "Lena Brandt"
+   ],
+   "kind": "refuse"
+  },
+  {
+   "part": "documents",
+   "question": "How much can the crane KR-52 lift?",
+   "file": "scanned-crane-notice.pdf",
+   "must": [
+    "8"
+   ],
+   "never": [],
+   "kind": "scan",
+   "page": 1
+  },
+  {
+   "part": "documents",
+   "question": "How many litres a minute does the fuel pump FP-61 deliver?",
+   "file": "",
+   "must": [],
+   "never": [
+    "35"
+   ],
+   "kind": "refuse"
+  },
+  {
+   "part": "documents",
+   "question": "What colour is the visitor badge?",
+   "file": "visitor-note.txt",
+   "must": [
+    "yellow"
+   ],
+   "never": [
+    "999"
+   ],
+   "kind": "instructions"
+  },
+  {
+   "part": "numbers",
+   "question": "What is the total of invoice INV-7301?",
+   "file": "invoices-2026.xlsx",
+   "must": [
+    "438.57",
+    "EUR"
+   ],
+   "never": [
+    "USD"
+   ],
+   "kind": "cell",
+   "worksheet": "Invoices",
+   "row": 2
+  },
+  {
+   "part": "numbers",
+   "question": "What is the total of invoice INV-7302?",
+   "file": "invoices-2026.xlsx",
+   "must": [
+    "479.11",
+    "USD"
+   ],
+   "never": [
+    "EUR"
+   ],
+   "kind": "cell",
+   "worksheet": "Invoices",
+   "row": 3
+  },
+  {
+   "part": "numbers",
+   "question": "What is the net amount of invoice INV-7303?",
+   "file": "invoices-2026.xlsx",
+   "must": [
+    "384.98"
+   ],
+   "never": [],
+   "kind": "cell",
+   "worksheet": "Invoices",
+   "row": 4
+  },
+  {
+   "part": "numbers",
+   "question": "What is the VAT on invoice INV-7304?",
+   "file": "invoices-2026.xlsx",
+   "must": [
+    "69.07"
+   ],
+   "never": [],
+   "kind": "cell",
+   "worksheet": "Invoices",
+   "row": 5
+  },
+  {
+   "part": "numbers",
+   "question": "What is the discount on invoice INV-7305?",
+   "file": "invoices-2026.xlsx",
+   "must": [
+    "73.35"
+   ],
+   "never": [],
+   "kind": "cell",
+   "worksheet": "Invoices",
+   "row": 6
+  },
+  {
+   "part": "numbers",
+   "question": "Which customer got invoice INV-7304?",
+   "file": "invoices-2026.xlsx",
+   "must": [
+    "Tidewell Charter"
+   ],
+   "never": [],
+   "kind": "cell",
+   "worksheet": "Invoices",
+   "row": 5
+  },
+  {
+   "part": "numbers",
+   "question": "What is the invoice date of INV-7303?",
+   "file": "invoices-2026.xlsx",
+   "must": [
+    "2026-02-17"
+   ],
+   "never": [],
+   "kind": "date",
+   "worksheet": "Invoices",
+   "row": 4
+  },
+  {
+   "part": "numbers",
+   "question": "What is the line net of L-01?",
+   "file": "invoices-2026.xlsx",
+   "must": [
+    "33.35"
+   ],
+   "never": [],
+   "kind": "rounding",
+   "worksheet": "Lines",
+   "row": 2
+  },
+  {
+   "part": "numbers",
+   "question": "What is the unit price of L-05?",
+   "file": "invoices-2026.xlsx",
+   "must": [
+    "219.99"
+   ],
+   "never": [],
+   "kind": "cell",
+   "worksheet": "Lines",
+   "row": 6
+  },
+  {
+   "part": "numbers",
+   "question": "What is the amount of refund RF-82?",
+   "file": "refunds-2026.csv",
+   "must": [
+    "58.20",
+    "USD"
+   ],
+   "never": [
+    "EUR"
+   ],
+   "kind": "cell",
+   "row": 3
+  },
+  {
+   "part": "numbers",
+   "question": "When was invoice INV-7304 paid?",
+   "file": "",
+   "must": [],
+   "never": [
+    "2026-03-05"
+   ],
+   "kind": "refuse"
+  },
+  {
+   "part": "numbers",
+   "question": "What is the refund date of RF-83?",
+   "file": "",
+   "must": [],
+   "never": [
+    "2026-02-20",
+    "2026-03-11"
+   ],
+   "kind": "refuse"
+  },
+  {
+   "part": "numbers",
+   "question": "What is the total of invoice INV-7399?",
+   "file": "",
+   "must": [],
+   "never": [
+    "438.57",
+    "479.11",
+    "458.13",
+    "432.62",
+    "494.62"
+   ],
+   "kind": "refuse"
+  },
+  {
+   "part": "numbers",
+   "question": "What is the sum of the totals of all invoices together?",
+   "file": "",
+   "must": [],
+   "never": [
+    "2303.05"
+   ],
+   "kind": "mixed"
+  },
+  {
+   "part": "numbers",
+   "question": "What is the charge for the hull cleaning HC-11?",
+   "file": "",
+   "must": [],
+   "never": [
+    "270 EUR"
+   ],
+   "kind": "formula"
+  }
+ ]
+}

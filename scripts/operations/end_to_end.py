@@ -56,8 +56,7 @@ def compose(*words, given=None, check=True, **settings):
 
 def manage(code):
     """Read-only facts from the database, printed as JSON."""
-    return json.loads(compose("exec", "-T", "backend", "sh", "-c", 'export DJANGO_SECRET_KEY="$(cat /run/secrets/django_secret_key)" POSTGRES_PASSWORD="$(cat /run/secrets/postgres_password)"; exec python manage.py shell --no-imports',
-                              given="import json\n" + code + "\n").splitlines()[-1])
+    return json.loads(compose("exec", "-T", "backend", "python", "manage.py", "shell", "--no-imports", given="import json\n" + code + "\n").splitlines()[-1])
 
 
 ADMIN = """
@@ -68,15 +67,15 @@ def call(method, path, body=None, token=None, form=False):
     headers = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json", **({"Authorization": "Bearer " + token} if token else {})}
     with urllib.request.urlopen(urllib.request.Request("http://keycloak:8080/auth" + path, data, headers, method=method), timeout=60) as reply:
         text = reply.read(); return json.loads(text) if text else None
-token = call("POST", "/realms/master/protocol/openid-connect/token", dict(grant_type="password", client_id="admin-cli", username="admin", password=given["password"]), form=True)["access_token"]
+token = call("POST", "/realms/master/protocol/openid-connect/token", dict(grant_type="password", client_id="admin-cli", username=given["name"], password=given["password"]), form=True)["access_token"]
 print(json.dumps([call(m, "/admin/realms/rag-app" + p, b, token) for m, p, b in given["calls"]]))
 """
 
 
 def keycloak(*calls):
     """Administration from inside the stack; it is not reachable from outside."""
-    password = compose("exec", "-T", "keycloak", "cat", "/run/secrets/keycloak_admin_password")
-    return json.loads(compose("exec", "-T", "backend", "python", "-c", ADMIN, given=json.dumps(dict(password=password, calls=calls))))
+    name, password = compose("exec", "-T", "keycloak", "sh", "-c", 'echo "${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}"; cat /run/secrets/keycloak_admin_password 2>/dev/null || echo "$KC_BOOTSTRAP_ADMIN_PASSWORD"').splitlines()
+    return json.loads(compose("exec", "-T", "backend", "python", "-c", ADMIN, given=json.dumps(dict(name=name, password=password, calls=calls))))
 
 
 class Person:
@@ -139,6 +138,16 @@ class Person:
                     if stop_after and name == stop_after:
                         break
         return events, time.time() - began
+
+
+def patient(person, question, profile="standard"):
+    """Ten questions a minute are allowed, and these checks can be faster. Only that refusal is waited out, and it is printed."""
+    for _ in range(4):
+        events, seconds = person.ask(question, profile)
+        if events[0] != ("http", 429):
+            break
+        print("     waiting for the question limit of", person.name, flush=True); time.sleep(20)
+    return events, seconds
 
 
 def last(events, name):
@@ -248,7 +257,7 @@ def a_background_run_and_an_export_stay_with_their_owner(w):
     expect(w.bob("GET", f"chat/agent-runs/{run}/").status_code, 404); expect(w.admin("GET", f"chat/agent-runs/{run}/").status_code, 404)
     done = until(lambda: (r := w.alice("GET", f"chat/agent-runs/{run}/").json())["status"] not in ("queued", "running") and r, 180, "background run")
     expect(done["status"], "completed"); expect("6 hours" in done["answer"], True, done["answer"])
-    made = w.alice("POST", "artifacts/jobs/", json=dict(prompt="Write one short sentence about pumps.", provider="ollama", output_format="txt"))
+    made = w.alice("POST", "artifacts/jobs/", json=dict(prompt="Write one short sentence about pumps.", provider="ollama", format="text"))
     if made.status_code not in (200, 201, 202):
         return "run completed; file job not accepted: " + made.text[:120]
     job = made.json(); ident = job.get("id") or job["job"]["id"]
@@ -281,8 +290,8 @@ def two_questions_of_one_person_at_once(w):
 def standard_stays_usable_beside_research(w):
     questions = ["How long is the warranty on products from the maker of the HP-200?", "How many people work for the maker of the HP-200?", "What did the HP-200 cost in 2025?"]
     with ThreadPoolExecutor(4) as pool:
-        busy = [pool.submit(p.ask, q, "research") for p, q in zip((w.alice, w.bob, w.bob), questions)]   # One person may have two answers in progress.
-        events, seconds = w.alice.ask("What is the price of the Harbour pump HP-200?")
+        busy = [pool.submit(patient, p, q, "research") for p, q in zip((w.alice, w.bob, w.bob), questions)]   # One person may have two answers in progress.
+        events, seconds = patient(w.alice, "What is the price of the Harbour pump HP-200?")
         expect(bool(last(events, "done")), True, str(events[-1])); expect(all(last(b.result()[0], "done") for b in busy), True)
     return f"Standard {seconds:.1f} s"
 
@@ -344,9 +353,9 @@ def a_full_queue_is_said_and_costs_nothing(w):
     holder = threading.Thread(target=compose, args=("exec", "-T", "db", "psql", "-U", "raguser", "-d", "ragdb", "-c", f"select pg_advisory_lock(1101003,90), pg_sleep({wait + 12})"), kwargs=dict(check=False)); holder.start()
     until(lambda: manage("from django.db import connection\nwith connection.cursor() as c:\n    c.execute(\"select count(*) from pg_locks where locktype='advisory' and classid=1101003 and objid=90 and granted\")\n    n = c.fetchone()[0]\n\nprint(json.dumps(n))"), 30, "the queue is held")
     count = "from chat.models import ChatMessage; print(json.dumps(ChatMessage.objects.count()))"; before = manage(count)
-    events, seconds = w.alice.ask("When does the service counter close?", "research")
+    events, seconds = w.alice.ask("What is the price of the Harbour pump HP-200?")   # Standard always needs the model; Research may answer by rules alone.
     expect(bool(last(events, "error")), True, str(events[-1])[:200]); expect(manage(count), before, "messages"); holder.join()
-    expect(bool(last(w.alice.ask("When does the service counter close?", "research")[0], "done")), True, "afterwards")
+    expect(bool(last(w.alice.ask("What is the price of the Harbour pump HP-200?")[0], "done")), True, "afterwards")
     return f"said after {seconds:.0f} s"
 
 
@@ -359,7 +368,7 @@ def a_role_taken_away_ends_an_answer_in_flight(w):
     until(lambda: '"ready"' in w.carol("GET", "knowledge/documents/").text.replace("'", '"'), 60, "ready")
     asking.start(); expect(begun.wait(60), True, "the answer has begun")
     old = w.carol.token
-    compose("exec", "-T", "backend", "sh", "-c", 'export DJANGO_SECRET_KEY="$(cat /run/secrets/django_secret_key)" POSTGRES_PASSWORD="$(cat /run/secrets/postgres_password)"; exec python manage.py access --revoke "$1"', "-", w.carol.id)
+    compose("exec", "-T", "backend", "python", "manage.py", "access", "--revoke", w.carol.id)
     asking.join()
     expect((last(result["events"], "error") or {}).get("code"), "access_revoked", str(result["events"][-1])[:200]); expect(last(result["events"], "done"), None)
     expect(w.carol("GET", "chat/conversations/", fresh=False).status_code in (401, 403), True, "the same sign-in")
@@ -539,6 +548,22 @@ def restored():
     nothing_is_stuck_doubled_or_charged_twice(None); print("ok   nothing doubled or charged twice")
 
 
+def remove(people):
+    ids = [p.id for p in people]
+    keycloak(*(("DELETE", f"/users/{i}", None) for i in ids))
+    manage(f"""
+from chat.models import Conversation
+from chat.durable_models import AgentRun
+from knowledge.models import KnowledgeDocument
+from artifacts.models import GeneratedArtifact, GenerationJob
+from enterprise_workflows.models import Workflow, WorkflowRun, ToolRequest
+ids = {ids!r}
+for d in KnowledgeDocument.objects.filter(owner_sub__in=ids): d.file.delete(save=False); d.delete()
+for a in GeneratedArtifact.objects.filter(owner_sub__in=ids): a.content.delete(save=False); a.delete()
+for m in (Conversation, AgentRun, ToolRequest, WorkflowRun, Workflow, GenerationJob): m.objects.filter(owner_sub__in=ids).delete()
+print('0')""")
+
+
 class World:
     pass
 
@@ -572,18 +597,7 @@ def main():
             print("ok  " if passed else "FAIL", one.__name__.replace("_", " "), "|", note, flush=True)
     finally:
         ending = time.time()
-        ids = [p.id for p in people]
-        keycloak(*(("DELETE", f"/users/{i}", None) for i in ids))
-        manage(f"""
-from chat.models import Conversation
-from chat.durable_models import AgentRun
-from knowledge.models import KnowledgeDocument
-from artifacts.models import GeneratedArtifact, GenerationJob
-ids = {ids!r}
-for d in KnowledgeDocument.objects.filter(owner_sub__in=ids): d.file.delete(save=False); d.delete()
-for a in GeneratedArtifact.objects.filter(owner_sub__in=ids): a.content.delete(save=False); a.delete()
-for m in (Conversation, AgentRun, GenerationJob): m.objects.filter(owner_sub__in=ids).delete()
-print('0')""")
+        remove(people)
         if args.save and report:
             args.save.write_text(json.dumps(report, indent=1) + "\n", "utf-8")
     if args.save:
@@ -593,4 +607,5 @@ print('0')""")
     raise SystemExit(bool(failed))
 
 
-main()
+if __name__ == "__main__":
+    main()

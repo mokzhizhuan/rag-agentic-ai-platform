@@ -463,7 +463,7 @@ def is_short_report(prompt):
     if minimum > 200 or (maximum is not None and maximum > 200):
         return False
     limit = report_word_limit(prompt)
-    return (limit is not None and limit <= 200) or bool(re.search(r'\b(?:short|brief|concise|one[- ]paragraph)\s+(?:technical\s+)?(?:report|document|summary|overview)\b', prompt, re.I))
+    return (limit is not None and limit <= 200) or bool(re.search(r'\b(?:short|brief|concise|one[- ]paragraph)\s+(?:\w+\s+)?(?:report|document|summary|overview|briefing|memo)\b', prompt, re.I))
 
 
 def _complete_prose(value):

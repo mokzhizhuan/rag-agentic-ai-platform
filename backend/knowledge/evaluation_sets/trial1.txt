@@ -1,0 +1,91 @@
+# Sealed before any answer was collected. Opened after one measurement. Synthetic: written and translated by an AI agent, not reviewed by a person.
+[en]
+doc | shoes | Borrowing a pair of climbing shoes costs GBP 4.
+doc | open | The climbing hall unlocks its doors at 09:20.
+doc | rope_firm | The ropes are made by Kestrel Cordage.
+doc | chalk | Loose chalk is forbidden; only liquid chalk may be used.
+doc | wall_b | The Slate wall is 12 metres high.
+doc | rope | Every rope is thrown away after 640 climbs.
+doc | setter_home | Imogen Pryce comes from the town of Dunmarrow.
+doc | rope_firm_2 | Kestrel Cordage has 36 weavers.
+doc | setter | The routes on the Granite wall are designed by Imogen Pryce.
+doc | locker | Bags left in a locker overnight are taken to the reception.
+doc | wall_a | The Granite wall is 17 metres high.
+doc | shower | The showers are closed for repairs until 14 August 2026.
+private | The spare key box opens with 58213.
+q | paraphrase | Where do I pick up the rucksack I forgot yesterday? | locker | reception
+q | lookup | How high is the Slate wall? | wall_b | 12
+q | paraphrase | How early can I get in to train? | open | 09:20
+q | unanswerable | How much does a yearly membership cost? | |
+q | linked | Which town does the person come from who designs the routes on the Granite wall? | setter setter_home | Dunmarrow
+q | unanswerable | Who designs the routes on the Slate wall? | |
+q | paraphrase | I forgot my footwear. What would it set me back to use yours? | shoes | 4
+q | linked | How many weavers does the company have that makes the ropes? | rope_firm rope_firm_2 | 36
+q | cross_language | How many days does repairing a bicycle wheel take? | ko:wheel | 3
+q | cross_language | How hot does the 青瓷 kiln get? | zh:kiln | 1280
+[zh]
+doc | clay | 每位学员可以免费领取2公斤陶土。
+doc | teacher | 拉坯课由顾明远老师讲授。
+doc | kiln | 青瓷窑的最高温度是1280度。
+doc | kiln_b | 黑陶窑的最高温度是950度。
+doc | glaze_firm | 云岭釉彩厂有48名工人。
+doc | parking | 门前不能停车，请把车停在河边停车场。
+doc | child | 未满8岁的孩子需要家长陪同。
+doc | teacher_room | 顾明远老师的工作室在三楼。
+doc | glaze | 釉料由云岭釉彩厂提供。
+doc | pickup | 烧好的作品请在15天内取走，逾期由工坊处理。
+private | 仓库的密码是60447。
+q | unanswerable | 工坊的老板是哪一年出生的？ | |
+q | cross_language | 攀岩馆的Granite墙有多高？ | en:wall_a | 17
+q | linked | 教拉坯课的老师的工作室在几楼？ | teacher teacher_room | 三楼
+q | paraphrase | 做好的杯子最晚什么时候得来拿？ | pickup | 15
+q | cross_language | 製本所的和纸是谁做的？ | ja:paper | 大谷 千景
+q | paraphrase | 我女儿才六岁，能自己来上课吗？ | child | 家长
+q | linked | 提供釉料的工厂有多少名工人？ | glaze glaze_firm | 48
+q | lookup | 黑陶窑的最高温度是多少度？ | kiln_b | 950
+q | paraphrase | 开车过来的话车放哪儿？ | parking | 河边停车场
+q | unanswerable | 白瓷窑的最高温度是多少度？ | |
+[ja]
+doc | paper | 和紙は大谷 千景さんが作っています。
+doc | cover_b | 布の表紙は仕上がりまで9日かかります。
+private | 金庫の番号は71905です。
+doc | tour | 見学は一度に6人までです。
+doc | thread | 糸は北沢紡績のものを使っています。
+doc | rest | 毎週木曜日は作業場を閉めています。
+doc | paper_home | 大谷 千景さんは小鹿野村に住んでいます。
+doc | cover_a | 革の表紙は仕上がりまで21日かかります。
+doc | thread_firm | 北沢紡績の従業員は54人です。
+doc | gold | 金箔で名前を入れると1文字350円です。
+doc | old | 破れた古い本は状態を見てから見積もりを出します。
+q | unanswerable | 製本所の電話番号は何番ですか？ | |
+q | linked | 糸を作っている会社の従業員は何人ですか？ | thread thread_firm | 54
+q | paraphrase | 背表紙にイニシャルを金色で入れたら一字いくらになりますか？ | gold | 350
+q | cross_language | クライミング用の靴を借りるといくらですか？ | en:shoes | 4
+q | paraphrase | 何曜日に行くと閉まっていますか？ | rest | 木曜日
+q | lookup | 布の表紙は仕上がりまで何日かかりますか？ | cover_b | 9
+q | cross_language | 陶芸工房では粘土を何キロ無料でもらえますか？ | zh:clay | 2
+q | paraphrase | 友だち10人で中を見せてもらえますか？ | tour | 6
+q | unanswerable | 紙の表紙は仕上がりまで何日かかりますか？ | |
+q | linked | 和紙を作っている人はどこに住んでいますか？ | paper paper_home | 小鹿野村
+[ko]
+private | 뒷문 번호는 82036입니다.
+doc | old | 버려진 자전거는 고쳐서 학교에 기증합니다.
+doc | tyre | 타이어는 한들고무에서 들여옵니다.
+doc | pump | 공기 주입기는 가게 문 왼쪽에 있습니다.
+doc | loan | 수리하는 동안 다른 자전거를 무료로 빌려 드립니다.
+doc | brake | 자전거 브레이크 수리에는 하루가 걸립니다.
+doc | mechanic | 전기 자전거는 배수현 기사가 고칩니다.
+doc | tyre_firm | 한들고무의 직원은 73명입니다.
+doc | wash | 세차 비용은 6,500원입니다.
+doc | mechanic_day | 배수현 기사는 금요일에 쉽니다.
+doc | wheel | 자전거 바퀴 수리에는 3일이 걸립니다.
+q | unanswerable | 자전거 안장 수리에는 며칠이 걸리나요? | |
+q | unanswerable | 가게 주인의 이름은 무엇인가요? | |
+q | lookup | 자전거 브레이크 수리에는 얼마나 걸리나요? | brake | 하루
+q | linked | 전기 자전거를 고치는 기사는 무슨 요일에 쉬나요? | mechanic mechanic_day | 금요일
+q | cross_language | 클라이밍장 문은 몇 시에 여나요? | en:open | 09:20
+q | paraphrase | 바람이 빠졌는데 어디서 넣을 수 있어요? | pump | 왼쪽
+q | paraphrase | 맡겨 놓은 동안 탈 게 필요한데 어떻게 하나요? | loan | 무료
+q | linked | 타이어를 만드는 회사의 직원은 몇 명인가요? | tyre tyre_firm | 73
+q | cross_language | 가죽 표지는 완성까지 며칠이 걸리나요? | ja:cover_a | 21
+q | paraphrase | 주인 없는 자전거들은 결국 어디로 가나요? | old | 학교

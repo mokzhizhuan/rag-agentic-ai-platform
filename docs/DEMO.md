@@ -73,7 +73,7 @@ It is for a disposable stack only: it stops services and kills the worker.
 
 - The questions are synthetic and written by the same AI agent as the code. No person has reviewed the answers.
 - On two sealed sets, 256 answerable questions together, the compact route answered 68% correctly, the evidence route 75%, the shipped version 49%, and the goal was 80%. Both routes are off by default because they missed it. Details: [Measured reliability](MEASURED-RELIABILITY.md).
-- One local model judges the evidence for everyone, so four people at once can wait about 11 seconds, or 5 to 6 with the compact route. A written answer in Standard takes about 12 seconds for one person on the small server profile.
+- One local model judges the evidence for everyone, so four people at once can wait about 11 seconds, or 5 to 6 with the compact route. A written answer in Standard takes about 12 seconds for one person on the small server profile with short documents, and over a minute with long ones.
 - Research answers facts by quoting. It does not summarise well with a small local model.
 - Charts and photos are not interpreted, only text and ruled tables.
 
