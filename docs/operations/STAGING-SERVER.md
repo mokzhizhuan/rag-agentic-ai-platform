@@ -103,57 +103,43 @@ Do this after anyone with access leaves, and always after restoring data from el
 
 ## Backup and restore
 
-Stop the services that write, so files and database match, then save both databases and the private files:
+One script saves both databases and the private files, encrypted before anything reaches the disk. It needs `gpg` and a file with a long passphrase. Keep a copy of that file somewhere else: without it the backup is worthless.
 
 ```bash
-docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml stop gateway backend celery-worker keycloak
+(umask 077 && openssl rand -hex 24 > backup-passphrase.txt)
 ```
 
 ```bash
-mkdir -m 700 staging-backup && for d in ragdb keycloak; do docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec -T db pg_dump -U raguser -Fc "$d" > "staging-backup/$d.dump"; done
+python3 scripts/operations/backup.py create backup-$(date +%F) --passphrase-file backup-passphrase.txt -- docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml
+```
+
+People cannot work while it runs; in the rehearsal that was 35 seconds. The services start again by themselves, also after an error. Copy the folder off the server, then check the copy there:
+
+```bash
+python3 scripts/operations/backup.py verify backup-2026-12-27 --passphrase-file backup-passphrase.txt
+```
+
+**Not in the backup:** `secrets/staging`, `.env.staging`, the models and the certificates. Keep the first two separately; without the Django key, restored audit history no longer verifies.
+
+On Windows with the network setup, use `--env-file .env.network -f compose.self-hosted.yml` and `python` instead of `python3`. `gpg` comes with Git for Windows (`C:\Program Files\Git\usr\bin`) or Gpg4win.
+
+### Restore
+
+Only into a **new, empty** installation with the old `secrets/staging`. The script checks the whole backup first and refuses a stack that is running or already has tables or files. It never deletes anything.
+
+```bash
+python3 scripts/operations/backup.py restore backup-2026-12-27 --passphrase-file backup-passphrase.txt -- docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml
 ```
 
 ```bash
-docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml run --rm --no-deps -T backend tar -czf - -C /var/lib/rag/media . > staging-backup/media.tar.gz
+docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml up -d --wait
 ```
 
-Encrypt all three files before they leave the server. Type a long passphrase and keep it somewhere else:
-
-```bash
-cd staging-backup && for f in ragdb.dump keycloak.dump media.tar.gz; do gpg --symmetric --cipher-algo AES256 "$f" && rm "$f"; done && sha256sum *.gpg > checksums.txt
-```
-
-To restore, check them with `sha256sum -c checksums.txt` and open each with `gpg --output NAME --decrypt NAME.gpg`. A wrong passphrase or a changed file is refused. Keep `secrets/staging` separately: without the Django key, restored audit history no longer verifies.
-
-Restore only into a **new, empty** installation. Start just the data services:
-
-```bash
-docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml up -d --wait db redis-cache redis-broker
-```
-
-```bash
-for d in ragdb keycloak; do docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec -T db psql -U raguser postgres -c "DROP DATABASE IF EXISTS $d" -c "CREATE DATABASE $d"; docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml exec -T db pg_restore -U raguser --exit-on-error -d "$d" < "staging-backup/$d.dump"; done
-```
-
-```bash
-docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml run --rm --no-deps -T backend tar -xzf - -C /var/lib/rag/media < staging-backup/media.tar.gz
-```
-
-Check it before starting anything else:
-
-```bash
-docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml run --rm migrate python manage.py check_restore
-```
-
-Then forget the roles stored in the backup, so that a role removed since cannot start work:
-
-```bash
-docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml run --rm migrate python manage.py access --forget-all
-```
+It brings missing migrations up to date, runs `check_restore`, and forgets the roles stored in the backup, so a role removed since cannot start work. Background work that was waiting is **refused** (`access_revoked`) when its owner has not signed in again before the worker starts; people start it again themselves.
 
 `check_restore` changes nothing. It reports missing migrations, records linked to another person's records, missing files, broken audit history and unfinished work, without names or text. Then sign in as two different people and confirm each sees only their own documents.
 
-The rehearsal of this uses synthetic people, documents, embeddings, workflows and files, with real `pg_dump`, `gpg` and `pg_restore`. It checks file hashes, owners, deleted records and refused access. It is `python manage.py test core.restore_rehearsal_test`, run where the PostgreSQL client tools and `gpg` are installed. CI runs only its damage check, because the application image does not contain those tools.
+**Rehearsed on 27 December 2026** with two invented people on the whole stack in containers: backup, a second empty stack, restore in 24 seconds, usable after 80. All 11 files, 14 passages with their vectors and 4 messages were identical, both people signed in with their old passwords and could not see each other's records, a deleted document stayed deleted, and nothing was charged twice. A damaged file, a wrong passphrase, an existing folder and a stack in use were refused. This small amount of data says nothing about the time a full server needs. Repeat it with `end_to_end.py --fill FILE` and `--restored FILE` on disposable stacks. Workflow records and their files are covered by `python manage.py test core.restore_rehearsal_test`, run where the PostgreSQL tools and `gpg` are installed.
 
 **Old Cedar backups are untrusted.** Take only database rows and document files from them, into a disposable installation first. Never restore scripts, programs, SSH keys, passwords, queues or whole disks. The operator does any real recovery; no command in this repository starts one.
 

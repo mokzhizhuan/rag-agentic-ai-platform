@@ -35,6 +35,8 @@ options.add_argument("--load", type=int, nargs="+", metavar="PEOPLE", help="Meas
 options.add_argument("--mode", choices=("standard", "mixed"), default="mixed", help="With --load: Standard only, or every second question in Research")
 options.add_argument("--questions", type=int, default=24, help="With --load: questions per level")
 options.add_argument("--starts", type=int, default=0, help="With --load: first restart the model server this many times, each time index a document and ask in Standard")
+options.add_argument("--fill", type=Path, metavar="FILE", help="Leave two people with documents, conversations and waiting work in the stack, and write what a restored copy must hold. The file has their passwords")
+options.add_argument("--restored", type=Path, metavar="FILE", help="Check a restored copy against that file")
 options.add_argument("--save", type=Path)
 options.add_argument("compose", nargs="+")
 args = options.parse_args()
@@ -78,10 +80,13 @@ def keycloak(*calls):
 
 
 class Person:
-    def __init__(self, name, role):
+    def __init__(self, name, role, known=None):
         self.name, self.password, self.web = f"{name}-{RUN}", secrets.token_urlsafe(18), requests.Session()
         self.web.verify = not args.insecure
         self.web.trust_env = False
+        if known:
+            self.name, self.password, self.id = known["name"], known["password"], known["id"]
+            return
         keycloak(("POST", "/users", dict(username=self.name, enabled=True, email=f"{self.name}@example.com", firstName="Test", lastName="Person", emailVerified=True,
                                          credentials=[dict(type="password", value=self.password, temporary=False)])))
         found, *known = keycloak(("GET", f"/users?exact=true&username={self.name}", None), *([("GET", f"/roles/{role}", None)] if role else []))
@@ -477,11 +482,70 @@ def load(people):
     return report
 
 
+def contents():
+    """What a copy must hold: hashes of files, passages and answers. Read inside the stack."""
+    return manage("""
+from hashlib import sha256
+from chat.models import ChatMessage
+from knowledge.models import KnowledgeChunk, KnowledgeDocument, ModelReservation
+mark = lambda b: sha256(b).hexdigest()[:16]
+print(json.dumps(dict(
+ files={str(d.pk): [d.owner_sub, d.filename, d.status, mark(d.file.read())] for d in KnowledgeDocument.objects.order_by('pk')},
+ passages={str(c.pk): [c.document_id, mark(c.text.encode()), mark(str([round(float(x), 5) for x in c.embedding]).encode())] for c in KnowledgeChunk.objects.order_by('pk')},
+ messages={str(m.pk): [m.conversation.owner_sub, m.role, mark(m.content.encode())] for m in ChatMessage.objects.select_related('conversation').order_by('pk')},
+ settled=ModelReservation.objects.filter(status='settled').count())))""")
+
+
+def fill():
+    alice, bob = Person("alice", "rag-user"), Person("bob", "rag-user")
+    for path in sorted((ROOT / "docs/demo").glob("*.*")):
+        expect(alice.upload(path.name, path.read_bytes()).status_code, 201, path.name)
+    expect(bob.upload("bob.txt", b"Bob keeps his boat in berth 12.").status_code, 201, "bob")
+    gone = alice.upload("gone.txt", b"The old safe opened with 4711.").json()["id"]
+    for person in (alice, bob):
+        ready(person)
+    expect(alice("DELETE", f"knowledge/documents/{gone}/").status_code in (200, 204), True, "delete")
+    linked = last(alice.ask("Within how many hours does the maker of the HP-200 answer service requests?", "research")[0], "done")["conversation"]["id"]
+    written = last(alice.ask("What is the price of the Harbour pump HP-200?")[0], "done")["conversation"]["id"]
+    finished = alice("POST", "chat/agent-runs/", json=dict(objective="When does the service counter close?", request_id=str(uuid4()), mode="research")).json()["id"]
+    until(lambda: alice("GET", f"chat/agent-runs/{finished}/").json()["status"] == "completed", 180, "a finished run")
+    compose("stop", "celery-worker")
+    waiting = alice("POST", "chat/agent-runs/", json=dict(objective="Which company makes the pump that is checked every 6 months?", request_id=str(uuid4()), mode="research")).json()["id"]
+    compose("up", "-d", "--no-deps", "--no-start", "celery-worker")
+    args.fill.touch(mode=0o600)
+    args.fill.write_text(json.dumps(dict(people=[dict(name=p.name, password=p.password, id=p.id) for p in (alice, bob)], linked=linked, written=written, finished=finished, waiting=waiting, gone=gone, contents=contents())), "utf-8")
+    print("Filled. One background run is waiting and the worker is stopped.")
+
+
+def restored():
+    """The same checks a person would do after a recovery, and that nothing runs before its owner signs in again."""
+    known = json.loads(args.restored.read_text("utf-8")); alice, bob = (Person("", "", k) for k in known["people"])
+    state = f"from chat.durable_models import AgentRun; r = AgentRun.objects.get(pk='{known['waiting']}'); print(json.dumps([r.status, r.error_code, r.events.count()]))"
+    found = contents()
+    for name in ("files", "passages", "messages"):
+        expect(found[name] == known["contents"][name], True, f"{name} identical"); print("ok  ", len(found[name]), name, "identical")
+    time.sleep(15)                                                              # The worker looks for work every two seconds.
+    before = manage(state); expect(before[0] in ("queued", "failed", "interrupted", "cancelled"), True, "waiting work did not run by itself"); expect(found["settled"], contents()["settled"], "model calls")
+    print("ok   waiting work before its owner signed in:", before[:2])
+    alice.sign_in(); bob.sign_in(); print("ok   both people signed in with their old passwords")
+    expect("6 hours" in alice("GET", f"chat/conversations/{known['linked']}/").text, True, "a linked answer")
+    for s in alice("GET", f"chat/conversations/{known['linked']}/").json()["messages"][1]["sources"]:
+        expect(alice("GET", f"knowledge/documents/{s['document_id']}/passages/{s['chunk_id']}/").status_code, 200, "its source"); expect(bob("GET", f"knowledge/documents/{s['document_id']}/passages/{s['chunk_id']}/").status_code, 404, "for another person")
+    expect(bob("GET", f"chat/conversations/{known['written']}/").status_code, 404, "another person's conversation"); expect(alice("GET", f"knowledge/documents/{known['gone']}/").status_code, 404, "the deleted document")
+    expect("12" in answer(bob.ask("Where does Bob keep his boat?", "research")[0]), True, "a new question"); expect("4711" in str(alice.ask("What opened the old safe?", "research")[0]), False, "a deleted fact")
+    print("ok   answers, sources, privacy and the deleted document")
+    end = until(lambda: (r := alice("GET", f"chat/agent-runs/{known['waiting']}/").json())["status"] not in ("queued", "running") and r, 120, "the waiting run")
+    print("ok   the waiting run afterwards:", end["status"], end["error_code"])
+    nothing_is_stuck_doubled_or_charged_twice(None); print("ok   nothing doubled or charged twice")
+
+
 class World:
     pass
 
 
 def main():
+    if args.fill or args.restored:
+        return fill() if args.fill else restored()
     world = World(); world.documents = {}; people = []
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     record, began_all = dict(run=RUN, url=URL, commit=commit, started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), retries=0), time.time()

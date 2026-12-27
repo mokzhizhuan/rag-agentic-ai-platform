@@ -136,7 +136,7 @@ The full regression with invented data, as in [CI](.github/workflows): `python3 
 | [Three-minute demo](docs/DEMO.md) and [interview notes](docs/INTERVIEW.md) | Show it and explain it |
 | [Architecture](docs/ARCHITECTURE.md) and [API](docs/ARCHITECTURE-AND-API.md) | How it works, with links to the code |
 | [Measured reliability](docs/MEASURED-RELIABILITY.md) and [release decision](docs/operations/RELEASE-DECISION.md) | What was measured, and what that allows |
-| [Private network](docs/operations/SELF-HOSTED-NETWORK.md), [staging server](docs/operations/STAGING-SERVER.md), [roles](docs/operations/ACCESS-ROLES.md), [backups](docs/BACKUP-RECOVERY.md) | Run it |
+| [Private network](docs/operations/SELF-HOSTED-NETWORK.md), [staging server](docs/operations/STAGING-SERVER.md), [roles](docs/operations/ACCESS-ROLES.md), [backup and restore](docs/operations/STAGING-SERVER.md#backup-and-restore) | Run it |
 | [AI engineering](docs/ADVANCED-AI-ENGINEERING.md), [providers](docs/MODEL-PROVIDERS.md), [connected sources](docs/CONNECTORS.md) | Configure it |
 | [Maintenance handoff](docs/MAINTENANCE.md) | Known defects, open gates, next actions |
 

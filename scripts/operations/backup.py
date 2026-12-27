@@ -83,7 +83,10 @@ def counts(stack):
 
 def create(folder, passphrase, home, stack):
     began = time.time()
-    folder.mkdir(mode=0o700, parents=True)      # An existing folder is never written into.
+    try:
+        folder.mkdir(mode=0o700, parents=True)
+    except FileExistsError:
+        raise Problem("This folder already exists. Choose a new one, so no backup is overwritten.") from None
     running = [s for s in stack("ps", "--services", "--status", "running").splitlines() if s in WRITERS]
     if "db" not in stack("ps", "--services", "--status", "running").splitlines():
         raise Problem("The database of this stack is not running.")
@@ -145,8 +148,9 @@ def main(given=None):
     parser.add_argument("action", choices=("create", "verify", "restore"))
     parser.add_argument("folder", type=Path)
     parser.add_argument("--passphrase-file", type=Path, required=True, help="A file with a long passphrase. Keep a copy somewhere else")
-    parser.add_argument("compose", nargs="*")
-    args = parser.parse_args(given)
+    given = list(given or ())
+    split = given.index("--") if "--" in given else len(given)
+    args, compose = parser.parse_args(given[:split]), given[split + 1:]
     if not args.passphrase_file.is_file() or len(args.passphrase_file.read_text().strip()) < 16:
         raise Problem("The passphrase file needs at least 16 characters.")
     with tempfile.TemporaryDirectory() as home:
@@ -154,9 +158,9 @@ def main(given=None):
             manifest = verify(args.folder, args.passphrase_file, home)
             print(f"Complete and readable: {len(manifest['rows'])} tables and {manifest['media_files']} files, as of {manifest['taken']}.")
         elif args.action == "create":
-            create(args.folder, args.passphrase_file, home, Stack(args.compose))
+            create(args.folder, args.passphrase_file, home, Stack(compose))
         else:
-            restore(args.folder, args.passphrase_file, home, Stack(args.compose))
+            restore(args.folder, args.passphrase_file, home, Stack(compose))
 
 
 if __name__ == "__main__":
