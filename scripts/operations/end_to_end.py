@@ -343,9 +343,9 @@ def a_full_queue_is_said_and_costs_nothing(w):
     holder = threading.Thread(target=compose, args=("exec", "-T", "db", "psql", "-U", "raguser", "-d", "ragdb", "-c", f"select pg_advisory_lock(1101003,90), pg_sleep({wait + 12})"), kwargs=dict(check=False)); holder.start()
     until(lambda: manage("from django.db import connection\nwith connection.cursor() as c:\n    c.execute(\"select count(*) from pg_locks where locktype='advisory' and classid=1101003 and objid=90 and granted\")\n    n = c.fetchone()[0]\n\nprint(json.dumps(n))"), 30, "the queue is held")
     count = "from chat.models import ChatMessage; print(json.dumps(ChatMessage.objects.count()))"; before = manage(count)
-    events, seconds = w.alice.ask("When does the service counter close?", "research")
+    events, seconds = w.alice.ask("What is the price of the Harbour pump HP-200?")   # Standard always needs the model; Research may answer by rules alone.
     expect(bool(last(events, "error")), True, str(events[-1])[:200]); expect(manage(count), before, "messages"); holder.join()
-    expect(bool(last(w.alice.ask("When does the service counter close?", "research")[0], "done")), True, "afterwards")
+    expect(bool(last(w.alice.ask("What is the price of the Harbour pump HP-200?")[0], "done")), True, "afterwards")
     return f"said after {seconds:.0f} s"
 
 
