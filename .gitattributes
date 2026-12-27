@@ -1,2 +1,4 @@
 # Runs inside Linux containers, so it needs Linux line endings on Windows too.
 deploy/network/*.sh text eol=lf
+# The trial documents are compared by their hashes.
+docs/trial/files/* binary

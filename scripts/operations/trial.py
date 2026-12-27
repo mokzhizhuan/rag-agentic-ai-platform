@@ -332,7 +332,7 @@ def a_revoked_role_stops_a_waiting_run_and_every_download(w):
     done = begin(w.carol, flow, mine).json()["id"]; approve(w.carol, done); expect(state(w.carol, done, *ENDED)["status"], "completed", "before")
     _, _, _, ident = studio(w.carol, "Write one short sentence about depots.", "text")
     waiting = begin(w.carol, flow, mine).json()["id"]; state(w.carol, waiting, "awaiting_approval")
-    compose("exec", "-T", "backend", "sh", "-c", 'export DJANGO_SECRET_KEY="$(cat /run/secrets/django_secret_key)" POSTGRES_PASSWORD="$(cat /run/secrets/postgres_password)"; exec python manage.py access --revoke "$1"', "-", w.carol.id)
+    compose("exec", "-T", "backend", "python", "manage.py", "access", "--revoke", w.carol.id)
     codes = [w.carol("GET", p, fresh=False).status_code for p in (f"workflows/runs/{done}/artifact/", f"artifacts/{ident}/download/", f"workflows/runs/{waiting}/")]
     expect(all(c in (401, 403) for c in codes), True, str(codes))
     code = f"from enterprise_workflows.models import WorkflowRun; r=WorkflowRun.objects.get(pk='{waiting}'); print(json.dumps([r.status, r.answer]))"

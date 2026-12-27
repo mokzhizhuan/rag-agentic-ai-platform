@@ -56,8 +56,7 @@ def compose(*words, given=None, check=True, **settings):
 
 def manage(code):
     """Read-only facts from the database, printed as JSON."""
-    return json.loads(compose("exec", "-T", "backend", "sh", "-c", 'export DJANGO_SECRET_KEY="$(cat /run/secrets/django_secret_key)" POSTGRES_PASSWORD="$(cat /run/secrets/postgres_password)"; exec python manage.py shell --no-imports',
-                              given="import json\n" + code + "\n").splitlines()[-1])
+    return json.loads(compose("exec", "-T", "backend", "python", "manage.py", "shell", "--no-imports", given="import json\n" + code + "\n").splitlines()[-1])
 
 
 ADMIN = """
@@ -68,15 +67,15 @@ def call(method, path, body=None, token=None, form=False):
     headers = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json", **({"Authorization": "Bearer " + token} if token else {})}
     with urllib.request.urlopen(urllib.request.Request("http://keycloak:8080/auth" + path, data, headers, method=method), timeout=60) as reply:
         text = reply.read(); return json.loads(text) if text else None
-token = call("POST", "/realms/master/protocol/openid-connect/token", dict(grant_type="password", client_id="admin-cli", username="admin", password=given["password"]), form=True)["access_token"]
+token = call("POST", "/realms/master/protocol/openid-connect/token", dict(grant_type="password", client_id="admin-cli", username=given["name"], password=given["password"]), form=True)["access_token"]
 print(json.dumps([call(m, "/admin/realms/rag-app" + p, b, token) for m, p, b in given["calls"]]))
 """
 
 
 def keycloak(*calls):
     """Administration from inside the stack; it is not reachable from outside."""
-    password = compose("exec", "-T", "keycloak", "cat", "/run/secrets/keycloak_admin_password")
-    return json.loads(compose("exec", "-T", "backend", "python", "-c", ADMIN, given=json.dumps(dict(password=password, calls=calls))))
+    name, password = compose("exec", "-T", "keycloak", "sh", "-c", 'echo "${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}"; cat /run/secrets/keycloak_admin_password 2>/dev/null || echo "$KC_BOOTSTRAP_ADMIN_PASSWORD"').splitlines()
+    return json.loads(compose("exec", "-T", "backend", "python", "-c", ADMIN, given=json.dumps(dict(name=name, password=password, calls=calls))))
 
 
 class Person:
@@ -359,7 +358,7 @@ def a_role_taken_away_ends_an_answer_in_flight(w):
     until(lambda: '"ready"' in w.carol("GET", "knowledge/documents/").text.replace("'", '"'), 60, "ready")
     asking.start(); expect(begun.wait(60), True, "the answer has begun")
     old = w.carol.token
-    compose("exec", "-T", "backend", "sh", "-c", 'export DJANGO_SECRET_KEY="$(cat /run/secrets/django_secret_key)" POSTGRES_PASSWORD="$(cat /run/secrets/postgres_password)"; exec python manage.py access --revoke "$1"', "-", w.carol.id)
+    compose("exec", "-T", "backend", "python", "manage.py", "access", "--revoke", w.carol.id)
     asking.join()
     expect((last(result["events"], "error") or {}).get("code"), "access_revoked", str(result["events"][-1])[:200]); expect(last(result["events"], "done"), None)
     expect(w.carol("GET", "chat/conversations/", fresh=False).status_code in (401, 403), True, "the same sign-in")

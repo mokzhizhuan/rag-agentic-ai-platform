@@ -22,6 +22,8 @@ ADVANCED_AI_TESTS = [
     'knowledge.case_review_test',
     'knowledge.judge_comparison_test',
     'knowledge.evidence_routing_test',
+    'knowledge.trial_findings_test',
+    'artifacts.trial_findings_test',
     'knowledge.compact_route_test',
     'core.latency_parts_test',
     'core.list_queries_test',
