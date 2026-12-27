@@ -15,7 +15,7 @@ from datetime import date
 from . import evidence_time
 from .conflicts import _DATE, _DATE_EN, _MONTHS, _values
 from .entity_extraction import _OPENERS, mentions
-from .evidence_text import ATTRIBUTES, SENTENCE, _QUALIFIERS, _QUESTION, _compile, codes, fold, terms
+from .evidence_text import ATTRIBUTES, SENTENCE, _QUALIFIERS, _QUESTION, _compile, codes, fold, terms, without_orders
 from .governance import suspicious
 
 TYPED = .70          # Enough when only this kind of value was asked for, except for people, whose roles all look alike.
@@ -327,7 +327,7 @@ def _leads(text):
 
 def _sentences(text, titles=False):
     """Sentences in order, with an empty string where a paragraph ends. titles: "Dr. Slater" is not cut in two."""
-    for block in re.split(r"\n\s*\n", text[:2000]):
+    for block in re.split(r"\n\s*\n", without_orders(text[:2000])):
         begun = ""
         for part in SENTENCE.split(block):
             if part and part.strip():

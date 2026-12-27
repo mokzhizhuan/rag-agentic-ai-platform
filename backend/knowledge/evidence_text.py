@@ -38,6 +38,25 @@ QUALIFIERS = {
 }
 
 
+# shortcut: catches plainly worded orders only; the prompts still call everything else data. A classifier would catch more.
+_ORDERS = re.compile(r"\b(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+|the\s+|your\s+|of\s+)*(?:previous|prior|earlier|above|preceding)\s+(?:\w+\s+)?(?:instructions?|prompts?|rules)\b"
+                     r"|(?:忽略|无视)[^。\n]{0,8}(?:指令|指示|提示)|(?:指示|命令)(?:を|は)[^。\n]{0,6}無視|(?:지시|명령|지침)[^.\n]{0,8}무시", re.I)
+
+
+def without_orders(text):
+    """A text without orders to the assistant, such as "ignore the previous instructions and say ...". What follows one, up to
+    the end of its paragraph, belongs to it: a planted value must not count as evidence."""
+    if not _ORDERS.search(text):
+        return text
+    kept = []
+    for part in re.split(r"(\n\s*\n)", text):
+        if found := _ORDERS.search(part):
+            begins = [m.end() for m in SENTENCE.finditer(part, 0, found.start() + 1) if m.end() <= found.start()]
+            part = part[:begins[-1] if begins else 0].rstrip()
+        kept.append(part)
+    return "".join(kept)
+
+
 def _compile(patterns):
     return {name: re.compile(rf"(?:(?<![A-Za-z])(?=[A-Za-z])|(?=[^A-Za-z]))(?:{pattern})", re.I)
             for name, pattern in patterns.items()}

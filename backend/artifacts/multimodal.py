@@ -3,7 +3,6 @@
 OpenAI is explicitly required for vision/transcription and reference-guided images.
 Video uses a bounded FFmpeg subprocess; FFmpeg must be installed in the backend image.
 """
-import re
 import base64
 import io
 import os
@@ -17,6 +16,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from config.secret_manager import get_openai_api_key , is_openai_configured
 from .references import ReferenceError, _extract, TEXT_SUFFIXES
 from core.office_upload_security import validate_office_archive
+from knowledge.evidence_text import without_orders
 IMAGE = {'.png', '.jpg', '.jpeg', '.webp'}
 AUDIO = {'.mp3', '.wav', '.m4a', '.flac', '.ogg'}
 VIDEO = {'.mp4', '.mov', '.webm'}
@@ -115,16 +115,6 @@ def _video_frames(data, suffix):
     return frames
 
 
-# shortcut: catches plainly worded orders only; the prompt still marks everything else as data. A classifier would catch more.
-_ORDERS = re.compile(r"\b(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+|the\s+|your\s+|of\s+)*(?:previous|prior|earlier|above|preceding)\s+(?:\w+\s+)?(?:instructions?|prompts?|rules)\b"
-                     r"|(?:忽略|无视)[^。\n]{0,8}(?:指令|指示|提示)|(?:指示|命令)(?:を|は)[^。\n]{0,6}無視|(?:지시|명령|지침)[^.\n]{0,8}무시", re.I)
-
-
-def _without_orders(text):
-    """Leave out lines that tell the assistant to drop its instructions. A small model obeys them whatever the prompt says."""
-    return "\n".join(line for line in text.splitlines() if not _ORDERS.search(line))
-
-
 def prepare_references(files, provider, output_format, prompt):
     """Return (enhanced_prompt, image_edit_inputs). No originals persisted."""
     if len(files) > MAX_FILES:
@@ -151,7 +141,7 @@ def prepare_references(files, provider, output_format, prompt):
                 raise ReferenceError(f'{file.name}: could not extract reference text.') from exc
             if not extracted.strip():
                 raise ReferenceError(f'{file.name}: no extractable text.')
-            fragments.append(f'FILE {file.name} (untrusted reference data):\n{_without_orders(extracted)[:MAX_TEXT_CHARS]}')
+            fragments.append(f'FILE {file.name} (untrusted reference data):\n{without_orders(extracted)[:MAX_TEXT_CHARS]}')
         elif suffix in IMAGE:
             if provider != 'openai':
                 raise ReferenceError('Image references currently require OpenAI. Switch AI Provider to OpenAI.')
