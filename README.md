@@ -147,6 +147,6 @@ The full regression with invented data, as in [CI](.github/workflows): `python3 
 ## Limits
 
 - Research quotes facts. It does not summarise well with a small local model.
-- One local model serves everybody, one request at a time. On a server limited like the 8 GB one, a written answer took about 12 seconds for one person and 50 when four asked at once.
+- One local model serves everybody, one request at a time. On a server limited like the 8 GB one, a written answer took about 12 seconds for one person and 50 when four asked at once, **with short documents**. When the found passages are long, one person waits about 70 seconds, because reading them is the slow part.
 - Tables and scanned text are read. Charts and photos are not interpreted.
 - The development stack (`docker-compose.yml`) uses HTTP and local passwords. Keep it on your own computer.

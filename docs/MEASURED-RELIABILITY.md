@@ -21,6 +21,10 @@ Shipped settings, real sign-in and uploads, whole stack inside 7.4 GB on a 16 GB
 - Standard gave no wrong amount. It refused, also when the row was in front of it.
 - On ten older development sets shipped Research got 290 of 408 right (289 before) and refused 143 of 148 rightly (143). Three single answers were lost and four gained.
 
+### Long documents make written answers slow
+
+The older speed numbers used documents of one or two sentences. With one long document in the library, full passages of 1,000 characters are found and the model has to read 1,600 to 2,300 tokens instead of 450. On 4 processors one person then waited **70 seconds typically and 91 at most** for a Standard answer (12 of 12 completed); 28 to 87 of these are reading. Research does not write and is not affected in the same way.
+
 ### A sealed set in four languages
 
 40 questions, ten per language, measured once after the fixes. Never add these to the older sets.

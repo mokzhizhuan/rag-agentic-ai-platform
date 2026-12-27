@@ -25,6 +25,10 @@ MAX_CONTEXT_CHARS = 24000
 MAX_METRIC_SECONDS = 75
 
 
+# The host of a developer computer, and the service of the cloud stack. Both stay on this machine.
+LOCAL_MODEL_SERVERS = ('host.docker.internal:11434', 'ollama:11434')
+
+
 def configuration(engines, semantic):
     from knowledge.embeddings import config
     from .config import JUDGE_MODEL, EMBEDDING_MODEL
@@ -35,7 +39,7 @@ def configuration(engines, semantic):
         raise ValueError('Invalid semantic option.')
     provider, embed_model = config()
     endpoint = urlparse(os.getenv('OLLAMA_BASE_URL', 'http://host.docker.internal:11434'))
-    if (provider != 'ollama' or endpoint.scheme != 'http' or endpoint.netloc != 'host.docker.internal:11434'
+    if (provider != 'ollama' or endpoint.scheme != 'http' or endpoint.netloc not in LOCAL_MODEL_SERVERS
             or endpoint.path not in ('', '/') or endpoint.params or endpoint.query or endpoint.fragment):
         raise ValueError('Local Ollama configuration required.')
     if any(os.getenv(k, 'false').lower() not in ('false','0','') for k in (

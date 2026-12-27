@@ -102,3 +102,16 @@ class PlantedOrderTests(unittest.TestCase):
         rows = [dict(chunk_id=1, document_id=1, filename="a.txt", page=None, chunk_index=0, text=self.PLANTED, score=.9, chunk_metadata={})]
         said = " ".join(s.text for s in answer_planner.statements(rows, loose=True))
         self.assertNotIn("999", said); self.assertIn("yellow badge", said)
+
+
+class LocalModelTests(unittest.TestCase):
+    def test_workflows_start_with_the_model_server_of_either_stack_and_no_other(self):
+        from ai_frameworks.evaluation.quality_capture import configuration
+        given = dict(EMBEDDING_PROVIDER="ollama", RAG_LANGSMITH_ENABLED="false", RAG_LANGFUSE_ENABLED="false", LANGSMITH_TRACING="false", LANGCHAIN_TRACING_V2="false")
+        for address, local in (("http://host.docker.internal:11434", True), ("http://ollama:11434", True), ("http://ollama.example.com:11434", False), ("https://ollama:11434", False), ("http://user@ollama:11434", False), ("http://ollama:11434/v1", False)):
+            with patch.dict("os.environ", dict(given, OLLAMA_BASE_URL=address)):
+                if local:
+                    self.assertEqual(configuration(["custom"], False)["provider"], "ollama")
+                else:
+                    with self.assertRaises(ValueError, msg=address):
+                        configuration(["custom"], False)
