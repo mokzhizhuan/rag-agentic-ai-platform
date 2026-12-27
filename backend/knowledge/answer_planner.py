@@ -366,6 +366,10 @@ def statements(rows, loose=False, titles=False):
     return found[:MAX_STATEMENTS]
 
 
+_CURRENCY = re.compile(r"currency|币种|货币|通貨|통화", re.I)
+_MONEY = re.compile(r"\b(?:price|cost|fee|rent|amount|total|sub-?total|net|gross|vat|tax|discount|charge|balance|paid|due)\b|价|费|金额|总计|合计|税|折扣|価格|料金|金額|合計|割引|가격|요금|비용|금액|합계|세금|할인", re.I)
+
+
 def table_cells(source):
     """One readable line per cell, "row label — column: value", or None when this is not a table row."""
     headers, values = source.get("headers"), source.get("cells")
@@ -375,6 +379,9 @@ def table_cells(source):
     pairs = [(str(h), str(v), i in unsure) for i, (h, v) in enumerate(zip(headers, values)) if h and v]
     if len(pairs) < 2:
         return None
+    currency = next((v for h, v, _ in pairs if _CURRENCY.search(h) and re.fullmatch(r"[A-Z]{3}|[€£¥₩$]", v)), "")
+    if currency:  # An amount is only right together with its currency.
+        pairs = [(h, f"{v} {currency}" if _MONEY.search(h) and re.fullmatch(r"-?\d[\d,]*(?:\.\d+)?", v) and currency not in h else v, doubt) for h, v, doubt in pairs]
     label = pairs[0][1]
     other = pairs[1][1] if not _NUMBER.search(pairs[1][1]) and len(pairs) > 2 else ""
     return [(f"{label} ({other}) — {h}: {v}" if other and v != other else f"{label} — {h}: {v}", h, f"{label}\n{other}".strip(), doubt or pairs[0][2])
@@ -478,14 +485,16 @@ def _said(s, kind=""):
     return _without_codes(said)
 
 
+_SUM = re.compile(r"\b(?:amount|value|figure)s?\b|金额|金額|금액", re.I)  # "The net amount" is the column "Net".
+
+
 def _judge(need, found, similar, path=()):
     """[(score, statement)] for the statements that state the asked property, best first."""
     settled = set().union(*(s.attributes for s in path)) if path else set()
     accepted, open_pairs = [], []
     question = _words(need.rest).casefold()
     # A question that writes a column name asks for that column and no other.
-    column = lambda s: _words(re.sub(r"[（(][^（）()]{1,12}[）)]", " ", s.header)).casefold()
-    written = {s.header for s in found if s.header and (c := column(s)) and (c in question if _CJK.search(c) else {_stem(w) for w in c.split()} <= {_stem(w) for w in question.split()})}
+    written = {s.header for s in found if s.header and _writes(question, s.header)}
     for s in found:
         mine = {n for n, p in _QUALIFIERS.items() if n != "period" and p.search(s.folded)}
         if s.header and written and s.header not in written:
@@ -518,7 +527,7 @@ def _judge(need, found, similar, path=()):
         left, right = _remainder(asked, said)
         left = _KINDS["number"].sub(" ", left).strip() if _CJK.search(left) else left
         left = _covered(left, s, need)
-        if s.header in written and left:
+        if s.header in written and (left := _SUM.sub(" ", left).strip()):
             continue  # The column is a step on the way: "the desk of the developer of SK-3".
         if s.header and need.kind == "number" and _AMOUNT.search(s.header) and not need.target:
             accepted.append((2.0, s))
@@ -795,6 +804,26 @@ def everyday(need):
     return replace(need, names=[n for n in need.names if n.rstrip("s") not in _DAYS])
 
 
+def _column(header):
+    return _words(re.sub(r"[（(][^（）()]{1,12}[）)]", " ", header)).casefold()
+
+
+def _writes(question, header):
+    """Whether a question writes this column name."""
+    column = _column(header)
+    return bool(column) and (column in question if _CJK.search(column) else {_stem(w) for w in column.split()} <= {_stem(w) for w in question.split()})
+
+
+def other_column(need, chain):
+    """The net amount is not the total: a question that names a column of this row is not answered by another one."""
+    s = chain[-1]
+    if len(chain) > 1 or not s.header or not s.codes & need.codes:
+        return False
+    source, question = s.row["chunk_metadata"]["source"], _words(need.rest).casefold()
+    named = [str(h) for h, c in zip(source["headers"], source["cells"]) if h and not codes(str(c)) & need.codes and _writes(question, str(h))]
+    return bool(named) and s.header not in named
+
+
 def other_day(need, chain):
     """A rule for weekdays says nothing about the weekend."""
     question, stated = fold(need.text), " ".join(s.folded for s in chain)
@@ -902,12 +931,12 @@ def _allowed(need, path):
     return not any(m in question and m not in text for m in ("副", "次席", "前任", "候补", "부회장", "부사장", "deputy", "vice", "assistant", "former"))
 
 
-def newest(need, chosen, options, said=lambda s: s.own):
+def newest(need, chosen, options):
     """The chosen chain with its last statement settled against other versions of the same statement."""
     last = chosen[-1]
     for s in (last, *(o[-1] for o in options)):
         s.date = s.date or s.period.published or _day(s.folded)  # The same sentence with another day is another version, whatever it calls itself.
-    shape = lambda s: re.sub(r"\d[\d,.:]*", "#", said(s)).replace("#点半", "#点").replace("#時半", "#時")
+    shape = lambda s: re.sub(r"\d[\d,.:]*", "#", evidence_time.plain(s.own)).replace("#点半", "#点").replace("#時半", "#時")
     versions = [(0.0, o[-1]) for o in options if len(o) == len(chosen) and o[-1] is not last and shape(o[-1]) == shape(last) and o[-1].codes == last.codes and not last.header]
     settled = _settle(need, [(0.0, last), *versions])
     through = chosen[:-1]

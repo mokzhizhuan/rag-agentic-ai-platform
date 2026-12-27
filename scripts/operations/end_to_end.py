@@ -539,6 +539,22 @@ def restored():
     nothing_is_stuck_doubled_or_charged_twice(None); print("ok   nothing doubled or charged twice")
 
 
+def remove(people):
+    ids = [p.id for p in people]
+    keycloak(*(("DELETE", f"/users/{i}", None) for i in ids))
+    manage(f"""
+from chat.models import Conversation
+from chat.durable_models import AgentRun
+from knowledge.models import KnowledgeDocument
+from artifacts.models import GeneratedArtifact, GenerationJob
+from enterprise_workflows.models import Workflow, WorkflowRun, ToolRequest
+ids = {ids!r}
+for d in KnowledgeDocument.objects.filter(owner_sub__in=ids): d.file.delete(save=False); d.delete()
+for a in GeneratedArtifact.objects.filter(owner_sub__in=ids): a.content.delete(save=False); a.delete()
+for m in (Conversation, AgentRun, ToolRequest, WorkflowRun, Workflow, GenerationJob): m.objects.filter(owner_sub__in=ids).delete()
+print('0')""")
+
+
 class World:
     pass
 
@@ -572,18 +588,7 @@ def main():
             print("ok  " if passed else "FAIL", one.__name__.replace("_", " "), "|", note, flush=True)
     finally:
         ending = time.time()
-        ids = [p.id for p in people]
-        keycloak(*(("DELETE", f"/users/{i}", None) for i in ids))
-        manage(f"""
-from chat.models import Conversation
-from chat.durable_models import AgentRun
-from knowledge.models import KnowledgeDocument
-from artifacts.models import GeneratedArtifact, GenerationJob
-ids = {ids!r}
-for d in KnowledgeDocument.objects.filter(owner_sub__in=ids): d.file.delete(save=False); d.delete()
-for a in GeneratedArtifact.objects.filter(owner_sub__in=ids): a.content.delete(save=False); a.delete()
-for m in (Conversation, AgentRun, GenerationJob): m.objects.filter(owner_sub__in=ids).delete()
-print('0')""")
+        remove(people)
         if args.save and report:
             args.save.write_text(json.dumps(report, indent=1) + "\n", "utf-8")
     if args.save:
@@ -593,4 +598,5 @@ print('0')""")
     raise SystemExit(bool(failed))
 
 
-main()
+if __name__ == "__main__":
+    main()

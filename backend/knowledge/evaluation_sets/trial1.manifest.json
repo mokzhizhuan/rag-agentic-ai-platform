@@ -1,0 +1,32 @@
+{
+ "set": "trial1",
+ "sha256": "1f27bbbc17d1f241a260e792d4ab4743680faefd4065fd333e4445200b63bd76",
+ "sealed": "2026-12-27, before any answer to it was collected. The fixes of the same day come from the company documents and invoices in docs/trial, not from this set",
+ "cases": 40,
+ "per_language": {
+  "total": 10,
+  "paraphrase": 3,
+  "cross_language": 2,
+  "linked": 2,
+  "lookup beside a near match": 1,
+  "unanswerable": 2
+ },
+ "authorship": "Questions, documents and labels in all four languages were written by the AI agent that also writes the code. They are synthetic, not translations checked by a speaker.",
+ "human_verification": "none so far",
+ "config": {
+  "defaults": "all RAG_RESEARCH_ settings unset",
+  "profiles": [
+   "standard",
+   "research"
+  ],
+  "embedding_model": "granite-embedding:278m",
+  "chat_model": "llama3.2"
+ },
+ "scoring": [
+  "Correct: every expected value appears in the answer with digit boundaries.",
+  "Correct refusal: the answer is a refusal and holds no value of another person.",
+  "Citation supported: the cited document is one the question needs.",
+  "Operational error: anything that is neither an answer nor a refusal. Reported per language and never counted as a refusal."
+ ],
+ "separation": "Reported on its own. Never added to the numbers of holdout2 to holdout7."
+}

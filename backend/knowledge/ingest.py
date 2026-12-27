@@ -5,7 +5,7 @@ from pypdf import PdfReader
 from .embeddings import embed, config
 from .models import KnowledgeChunk
 from . import document_layout
-from .structured_ingestion import extract_structured
+from .structured_ingestion import column_names, extract_structured, with_columns
 from django.db import transaction
 from .advanced_chunking import STRATEGIES, MAX_UNITS, advanced_chunks, sentence_units
 from ai_frameworks.langchain_splitter import (
@@ -30,6 +30,30 @@ def extract(filename, binary):
     if suffix in ('.txt','.md'):
         return [(None,binary.decode('utf-8-sig'))]
     raise ValueError('Unsupported document format')
+
+
+MAX_ROWS = 300
+
+
+def docx_pages(binary):
+    """[(page, text, metadata)]: the text, then each table row together with its column names."""
+    doc, rows = WordDocument(BytesIO(binary)), []
+    parts = [p.text for p in doc.paragraphs]
+    for number, table in enumerate(doc.tables, 1):
+        cells = [[c.text for c in row.cells] for row in table.rows]
+        names = column_names(cells[0]) if cells else None
+        if names and len(rows) + len(cells) <= MAX_ROWS:
+            rows += [(None, document_layout.row_text(names, row), {"source": dict(kind="table_row", table=number, row=n, **with_columns(names, row))})
+                     for n, row in enumerate(cells[1:], 2) if any(v.strip() for v in row)]
+        else:
+            parts += [' | '.join(row) for row in cells]
+    return [page for page in [(None, '\n'.join(parts), {}), *rows] if page[1].strip()]
+
+
+def row_pages(filename, binary):
+    """Spreadsheet rows together with their column names, so that a number can be told from its neighbour."""
+    named = lambda source: source.get("headers") and document_layout.row_text(source["headers"], source["cells"])
+    return [(page, named(metadata["source"]) or text, metadata) for page, text, metadata in extract_structured(filename, binary)]
 
 
 def extract_pages(filename, binary):
@@ -82,7 +106,7 @@ def ingest_document(doc, binary):
     suffix = Path(doc.filename).suffix.lower()
     structured = suffix in (".csv", ".xlsx") or (strategy != "standard" and suffix in (".pdf", ".docx"))
     layout = strategy == "standard" and suffix in (".pdf", *document_layout.PICTURES)
-    pages = extract_structured(doc.filename, binary) if structured else extract_pages(doc.filename, binary) if layout else [(page, text, {}) for page, text in extract(doc.filename, binary)]
+    pages = row_pages(doc.filename, binary) if structured else extract_pages(doc.filename, binary) if layout else docx_pages(binary) if suffix == ".docx" else [(page, text, {}) for page, text in extract(doc.filename, binary)]
     # PDF icons and emoji can be extracted as NUL, which PostgreSQL text rejects.
     pages = [(page, text.replace('\x00', ''), source) for page, text, source in pages]
     if strategy != "standard":

@@ -1,6 +1,7 @@
 """Bounded structured extraction. Locations refer to extracted blocks, not byte offsets."""
 import csv
 import json
+from datetime import datetime, time
 from io import BytesIO, StringIO
 from pathlib import Path
 from zipfile import ZipFile
@@ -37,7 +38,12 @@ def with_columns(headers, row):
     """Location details that let one cell be read together with its column."""
     if not headers or not any(v not in (None, '') for v in row):
         return {}
-    return dict(headers=headers, cells=['' if v is None else ' '.join(str(v).split())[:200] for v in row])
+    return dict(headers=headers, cells=['' if v is None else ' '.join(cell_text(v).split())[:200] for v in row])
+
+
+def cell_text(value):
+    """A date without a time is written as a date."""
+    return str(value.date() if isinstance(value, datetime) and value.time() == time() else value)
 
 
 def extract_structured(filename, binary):
@@ -61,7 +67,7 @@ def extract_structured(filename, binary):
         if len(row) > MAX_COLUMNS:
             raise ValueError('Spreadsheet column limit exceeded')
         # JSON distinguishes empty cells and preserves column positions and formulas as text.
-        return json.dumps([None if v is None else str(v) for v in row], ensure_ascii=False)
+        return json.dumps([None if v is None else cell_text(v) for v in row], ensure_ascii=False)
 
     if suffix == '.csv':
         headers = None

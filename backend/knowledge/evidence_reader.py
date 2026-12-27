@@ -175,7 +175,7 @@ class Reader:
             pool = read(self.rows.values())  # Following a name may have found more.
             found = [c for c in found if not answer_planner.unexplained(need, c, pool)]
         wrong = answer_planner.contradicts if evidence_routing.enabled() else answer_planner.other_day
-        found = [c for c in found if not wrong(need, c)]
+        found = [c for c in found if not wrong(need, c) and not answer_planner.other_column(need, c)]
         order = lambda pair: -pair[0] - SAME_LANGUAGE * (answer_planner.script(pair[1][-1].text) == answer_planner.script(target)) - FITTING * answer_planner.fits(need, pair[1][-1])
         return need, sorted(zip(self.similar([(target, words(c)) for c in found]), found), key=order)
 
@@ -250,11 +250,9 @@ class Reader:
         best, route, asked = evidence_routing.choose(shown, lambda n: put(n, 0), lambda n: put(n, 1), lambda options: self.compare(question, options))
         emit("ai.route", reason=route, count=asked, model=evidence_routing.policy()["judge_model"])
         if best is not None:
-            # Two versions differ in their dates, also when a month is written as a word.
-            undated = lambda s: evidence_time.plain(s.own)
             chain = options[best][1]  # A version nobody was asked about still counts.
             versions = [[*chain[:-1], s] for s in answer_planner.statements(self.rows.values(), loose=True) if s.text != chain[-1].text]
-            return dict(answer_planner.newest(need, chain, versions, undated), judged=True, route=route)
+            return dict(answer_planner.newest(need, chain, versions), judged=True, route=route)
         if route == "unchecked":
             return dict(use=[], older=[], status="unchecked", judged=True, route=route)
         return dict(self.unsettled(found), route=route)

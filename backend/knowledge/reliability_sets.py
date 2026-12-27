@@ -20,9 +20,10 @@ SEALS = {
     "holdout5": "074539d411956403b1d388babe3079642f76809ce2ec54be628e6bd859de85b5",  # Measured once for three versions; nothing was tuned on it. Details: holdout5.manifest.json.
     "holdout6": "fb7f11774016245f18032316668aab9b90a529dce7613b5e13a37828cecdcbbf",  # Measured once for three versions; nothing was tuned on it.
     "holdout7": "85029625c4afed1f21c5622b68519dd3408a69a627e74c72f1bb5b91432a130a",  # Sealed before the last development cycle began. Details: holdout7.manifest.json.
+    "trial1": "1f27bbbc17d1f241a260e792d4ab4743680faefd4065fd333e4445200b63bd76",  # The languages part of the trial. Measured once, never pooled with the other sets. Details: trial1.manifest.json.
 }
 SEALED = "holdout7"  # The set that still counts as unseen.
-NAMES = ("regression", "development", "development2", "development3", "development4", "development5", "development6", "public1", "known_failures", "holdout", "holdout2", "holdout3", "holdout4", "holdout5", "holdout6", "holdout7")
+NAMES = ("regression", "development", "development2", "development3", "development4", "development5", "development6", "public1", "known_failures", "trial1", "holdout", "holdout2", "holdout3", "holdout4", "holdout5", "holdout6", "holdout7")
 Case = original.Case
 
 
