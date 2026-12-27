@@ -6,6 +6,7 @@ import time
 import requests
 from .prompt_security import native_messages, exact_route
 from core.ai_resources import enabled as resources_enabled, local_call, local_post
+from core.operational_log import emit
 from config.secret_manager import get_openai_api_key
 from config.text_providers import HOSTED_TEXT_PROVIDERS, hosted_text_key
 
@@ -153,26 +154,37 @@ def _stream_once(question, passages, history, provider_override=None, system_ove
                 'keep_alive': os.getenv('OLLAMA_KEEP_ALIVE', '15m'),
                 'options': {'temperature': 0.2, 'num_predict': output_tokens if output_tokens is not None else int(os.getenv('OLLAMA_MAX_TOKENS', '180'))},
             }
-            with local_call():
-                with local_post(requests.post, base + '/api/chat', json=payload, stream=True, timeout=(15, 240)) as response:
-                    response.raise_for_status()
-                    done = False
-                    for raw in _response_lines(response, require_complete):
-                        if not raw:
-                            continue
-                        item = json.loads(raw)
-                        if 'error' in item:
-                            raise ChatProviderError('Ollama returned a generation error')
-                        token = (item.get('message') or {}).get('content') or ''
-                        if token:
-                            yield token
-                        if item.get('done'):
-                            if require_complete and item.get('done_reason') != 'stop':
-                                raise ChatCompletionError('Ollama did not finish normally')
-                            done = True
-                            break
-                    if (resources_enabled() or require_complete) and not done:
-                        raise ChatCompletionError('Ollama stream ended before completion') if require_complete else ChatProviderError('Ollama stream ended before completion')
+            asked, parts, result = time.monotonic(), {}, 'error'
+            try:
+                with local_call():
+                    parts['queue_ms'] = round((time.monotonic() - asked) * 1000)
+                    with local_post(requests.post, base + '/api/chat', json=payload, stream=True, timeout=(15, 240)) as response:
+                        response.raise_for_status()
+                        done = False
+                        for raw in _response_lines(response, require_complete):
+                            if not raw:
+                                continue
+                            item = json.loads(raw)
+                            if 'error' in item:
+                                raise ChatProviderError('Ollama returned a generation error')
+                            token = (item.get('message') or {}).get('content') or ''
+                            if token:
+                                yield token
+                            if item.get('done'):
+                                if require_complete and item.get('done_reason') != 'stop':
+                                    raise ChatCompletionError('Ollama did not finish normally')
+                                done, result = True, 'answered'
+                                # Loading the model, reading the prompt and writing, as measured by Ollama.
+                                parts.update({name: round(item[key] / scale) for name, key, scale in (('load_ms', 'load_duration', 1e6), ('read_ms', 'prompt_eval_duration', 1e6), ('write_ms', 'eval_duration', 1e6),
+                                              ('read_tokens', 'prompt_eval_count', 1), ('tokens', 'eval_count', 1)) if type(item.get(key)) in (int, float)})
+                                break
+                        if (resources_enabled() or require_complete) and not done:
+                            raise ChatCompletionError('Ollama stream ended before completion') if require_complete else ChatProviderError('Ollama stream ended before completion')
+            except GeneratorExit:
+                result = 'cancelled'
+                raise
+            finally:
+                emit('ai.answer', result=result, model=model, duration_ms=round((time.monotonic() - asked) * 1000), **parts)
         else:
             hosted = HOSTED_TEXT_PROVIDERS.get(provider)
             label = hosted.label if hosted else 'OpenAI'

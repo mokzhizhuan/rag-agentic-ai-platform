@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 _context = ContextVar('operational_id', default=None)
 logger = logging.getLogger('rag.operations')
-EVENTS = {'ai.run', 'ai.route', 'ai.model', 'http.completed', 'http.stream.closed', 'ai.failure', 'worker.tick', 'tool.completed'}
+EVENTS = {'ai.answer', 'ai.run', 'ai.route', 'ai.model', 'http.completed', 'http.stream.closed', 'ai.failure', 'worker.tick', 'tool.completed'}
 FAILURES = {'admission', 'connect_timeout', 'uncertain_timeout', 'connection', 'upstream_unavailable', 'upstream_rejected', 'other'}
 
 
@@ -24,7 +24,7 @@ def emit(event, **fields):
         return
     data = {'timestamp': datetime.now(timezone.utc).isoformat(), 'event': event,
             'correlation_id': _context.get()}
-    for key in ('status', 'duration_ms', 'queue_ms', 'tokens', 'cost_micros', 'count'):
+    for key in ('status', 'duration_ms', 'queue_ms', 'load_ms', 'read_ms', 'read_tokens', 'write_ms', 'tokens', 'cost_micros', 'count'):
         value = fields.get(key)
         if type(value) in (int, float) and 0 <= value < 10**10:
             data[key] = value
