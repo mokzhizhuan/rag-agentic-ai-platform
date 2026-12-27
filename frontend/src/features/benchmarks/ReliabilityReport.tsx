@@ -41,7 +41,7 @@ const checks: Record<string, string> = {
 };
 
 const sets: Record<string, string> = {
-    holdout7: 'Sealed questions, not used while building', holdout6: 'Sixth sealed set, measured once', holdout5: 'Fifth sealed set, measured once', holdout4: 'Fourth sealed set, measured once', holdout3: 'Third sealed set, measured once', holdout2: 'Second sealed set, measured once', holdout: 'First sealed set, opened and then used', regression: 'Original questions, used while building', development: 'Development questions', development2: 'Second development set', development3: 'Third development set', development4: 'Fourth development set', development5: 'Fifth development set', development6: 'Sixth development set', public1: 'Public documents',
+    holdout7: 'Sealed questions, not used while building', holdout6: 'Sixth sealed set, measured once', holdout5: 'Fifth sealed set, measured once', holdout4: 'Fourth sealed set, measured once', holdout3: 'Third sealed set, measured once', holdout2: 'Second sealed set, measured once', holdout: 'First sealed set, opened and then used', regression: 'Original questions, used while building', development: 'Development questions', development2: 'Second development set', development3: 'Third development set', development4: 'Fourth development set', development5: 'Fifth development set', development6: 'Sixth development set', public1: 'Public documents', known_failures: 'Known failures',
 };
 const stageNames: Record<string, string> = {
     queue: 'Waiting for the model', embedding: 'Understanding the question', retrieval: 'Searching', reranking: 'Ranking', graph: 'Following links', reading: 'Reading sources',

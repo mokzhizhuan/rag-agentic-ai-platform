@@ -51,7 +51,7 @@ def version_data(v):
 
 
 def workflow_data(w):
-    return dict(id=str(w.pk), name=w.name, versions=[version_data(v) for v in w.versions.order_by('-number')[:20]])
+    return dict(id=str(w.pk), name=w.name, versions=[version_data(v) for v in sorted(w.versions.all(), key=lambda v: -v.number)[:20]])
 
 
 def workflow_capacity(sub):
@@ -188,7 +188,7 @@ def endpoint(methods):
 @endpoint(['GET','POST'])
 def definitions(request, sub):
     if request.method == 'GET':
-        return Response({'workflows': [workflow_data(w) for w in Workflow.objects.filter(owner_sub=sub).order_by('-created_at')[:50]], 'templates': TEMPLATES, 'governed_tools': governed_tools.catalog(), 'artifact_exports': artifact_workflow.catalog()})
+        return Response({'workflows': [workflow_data(w) for w in Workflow.objects.filter(owner_sub=sub).prefetch_related('versions').order_by('-created_at')[:50]], 'templates': TEMPLATES, 'governed_tools': governed_tools.catalog(), 'artifact_exports': artifact_workflow.catalog()})
     try:
         if type(request.data) is not dict or set(request.data) != {'name','definition'}: raise ValueError()
         name = safe_text(request.data['name'], 100, multiline=False)

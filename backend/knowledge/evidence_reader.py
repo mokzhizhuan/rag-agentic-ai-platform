@@ -174,8 +174,8 @@ class Reader:
         if wide():
             pool = read(self.rows.values())  # Following a name may have found more.
             found = [c for c in found if not answer_planner.unexplained(need, c, pool)]
-        if evidence_routing.enabled():
-            found = [c for c in found if not answer_planner.contradicts(need, c)]
+        wrong = answer_planner.contradicts if evidence_routing.enabled() else answer_planner.other_day
+        found = [c for c in found if not wrong(need, c)]
         order = lambda pair: -pair[0] - SAME_LANGUAGE * (answer_planner.script(pair[1][-1].text) == answer_planner.script(target)) - FITTING * answer_planner.fits(need, pair[1][-1])
         return need, sorted(zip(self.similar([(target, words(c)) for c in found]), found), key=order)
 

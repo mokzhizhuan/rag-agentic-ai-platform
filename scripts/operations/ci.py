@@ -123,6 +123,7 @@ def main():
             suite('release-tooling',[sys.executable,'-B','-m','unittest','discover','-s','scripts/release','-p','test_*.py'],'python',120)
             # Runs on the runner itself: the backend image has no Docker.
             suite('staging-compose',[sys.executable,'-B','-m','unittest','discover','-s','scripts/operations','-p','staging_compose_test.py'],'python',120)
+            suite('backup',[sys.executable,'-B','-m','unittest','discover','-s','scripts/operations','-p','backup_test.py'],'python',120)
             # PyYAML is already installed in the backend image; mount the synthetic checkout,
             # with no network and no secret mounts in this separate validation process.
             image=run(['docker','compose','images','-q','backend'],capture=True,timeout=30).strip()

@@ -75,7 +75,7 @@ def conversation_detail(request,pk):
         except ThreadBusy as exc:
             return Response({'detail':str(exc)},status=409)
         return Response(status=204)
-    return Response({'conversation':serialize_conversation(c),'messages':[serialize_message(m) for m in answer_access.messages(request.user.sub,c.messages.all()[:200])]})
+    return Response({'conversation':serialize_conversation(c),'messages':[serialize_message(m) for m in answer_access.messages(request.user.sub,c.messages.order_by('-id')[:200])[::-1]]})
 
 @api_view(['GET', 'DELETE'])
 @permission_classes([IsAuthenticated])

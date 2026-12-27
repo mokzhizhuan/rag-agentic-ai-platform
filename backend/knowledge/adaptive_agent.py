@@ -14,7 +14,7 @@ from hashlib import sha256
 from time import monotonic
 from typing import TypedDict
 
-from core.ai_resources import queued
+from core.ai_resources import count_waiting
 
 from . import claim_check, conflicts, query_planner
 from .chat_grounding import fallback_excerpts
@@ -227,7 +227,7 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
     if not isinstance(owner_sub, str) or not owner_sub.strip():
         raise ValueError("Owner required")
     ids, deadline = list(document_ids), monotonic() + timeout
-    spent, began, waited = {}, monotonic(), queued.get()
+    spent, began, waited = {}, monotonic(), count_waiting()
 
     def spend(name, milliseconds):
         spent[name] = spent.get(name, 0.0) + milliseconds
@@ -521,5 +521,5 @@ def iterate(question, owner_sub, *, document_ids, generate=None, cancelled=lambd
         result.update(support=support, questions=state["queries"], conflicts=state["conflicts"], unanswered=state["unanswered"],
                       verification=state["verification"], reasons=state["reasons"] if state["status"] != "answered" or state["unanswered"] else [],
                       older=state["older"], timings={k: round(v, 2) for k, v in dict(
-                          spent, queue=queued.get() - waited, total=(monotonic() - began) * 1000).items()})
+                          spent, queue=waited[0], total=(monotonic() - began) * 1000).items()})
     yield "result", result

@@ -81,9 +81,21 @@ class Breaker:
 
 
 _state = Breaker()
-queued = ContextVar('ai_queue_ms', default=0.0)  # Time this request has waited for the local model, in total.
+_waiting = ContextVar('ai_queue_ms', default=None)  # A list, so the steps of a run, which get copies of the context, add to the same number.
 _mutex = threading.Lock()
 _held = ContextVar('ai_turn_held', default=False)  # This request already has the turn; its calls do not queue again.
+
+
+def count_waiting():
+    """From here on, collect how long this request waits for the local model: [milliseconds]."""
+    total = [0.0]
+    _waiting.set(total)
+    return total
+
+
+def _waited(since):
+    if (total := _waiting.get()) is not None:
+        total[0] += (time.monotonic() - since) * 1000
 
 
 def _enter(cfg):
@@ -146,7 +158,7 @@ def local_call(provider='ollama'):
     # Acquire the cross-process lock before updating the process-local breaker.
     asked = time.monotonic()
     with nullcontext() if _held.get() else inference_slot(cfg):
-        queued.set(queued.get() + (time.monotonic() - asked) * 1000)
+        _waited(asked)
         probe = _enter(cfg)
         outcome = 'other'
         try:
@@ -214,7 +226,7 @@ def short_call(provider='ollama'):
         return
     asked = time.monotonic()
     with nullcontext() if _held.get() else _short():
-        queued.set(queued.get() + (time.monotonic() - asked) * 1000)
+        _waited(asked)
         yield
 
 
@@ -235,7 +247,7 @@ def one_turn():
         return
     asked = time.monotonic()
     with inference_slot(settings()) if enabled() else _short():
-        queued.set(queued.get() + (time.monotonic() - asked) * 1000)
+        _waited(asked)
         token = _held.set(True)
         try:
             yield
