@@ -34,6 +34,9 @@ class StagingComposeTests(unittest.TestCase):
         self.assertIn("rag-user", manifest["interfaces"]["roles"])
         self.assertTrue(all(manifest["release_blockers"].values()))
         self.assertEqual(set(config['services']), {'gateway', 'db', 'keycloak', 'migrate', 'backend', 'celery-worker', 'redis-cache', 'redis-broker', 'ollama'})
+        self.assertIn('OLLAMA_EMBED_MAPPED=1', self.staging.advice(config)[0])
+        followed = copy.deepcopy(config); followed['services']['backend']['environment']['OLLAMA_EMBED_MAPPED'] = '1'
+        self.assertEqual(self.staging.advice(followed), [])
         for name, change, words in (
                 ('db', dict(ports=[{'published': '5432'}]), 'publishes'), ('backend', dict(privileged=True), 'access to the host'),
                 ('celery-worker', dict(volumes=['/var/run/docker.sock']), 'control Docker'), ('backend', dict(cap_drop=None), 'privileges'),

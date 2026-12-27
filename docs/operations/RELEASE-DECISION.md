@@ -2,26 +2,27 @@
 
 Each use has its own gate. A passed gate says nothing about the ones below it.
 
-## The compact route: hold
+## The two Research experiments: hold
 
-Measured once on a sixth sealed set, against the shipped version and the evidence route. Details: [Measured reliability](../MEASURED-RELIABILITY.md).
+Measured twice, on the sixth and seventh sealed sets, against the shipped version. Details: [Measured reliability](../MEASURED-RELIABILITY.md).
 
-| Gate, fixed before the run | Result | |
+| Gate, fixed before each run | Compact, sets 6 and 7 | Evidence route, sets 6 and 7 |
 |---|---|---|
-| 103 of 128 correct | 83 | **Missed** |
-| 36 of 48 reworded | 18 | **Missed** |
-| 41 of 48 linked, and no fewer than the route (42) | 38 | **Missed** |
-| 31 of 32 refusals, and no fewer than the route (29) | 31 | Passed |
-| Standard and Research together in 3.5 GB for Ollama, no swap, nothing killed | 144 of 144 completed, 3,376 of 3,584 MiB | Passed in the container |
-| The same on a whole server with 8 GB | Not measured: the computer has 16 GB | **Open** |
-| Research for four people at most 10% slower than the route | 21–27% faster | Passed |
-| Standard at most 10% slower than shipped | Four people: 3% and 15% slower; without the queue far slower | **Not shown** |
-| Reviewed answers without unsupported statements | No person has reviewed any | **Open** |
+| 103 of 128 correct | 83 and 92, **missed** | 93 and 99, **missed** |
+| 36 of 48 reworded | 18 and 23, **missed** | 21 and 25, **missed** |
+| 41 of 48 linked | 38 and 38, **missed** | 42 and 43, passed |
+| 31 of 32 refusals | 31 and 32, passed | 29 and 32, missed once |
+| Fits a small server beside Standard | 336 of 336 requests with the shipped version, whole stack inside 7.4 GB, passed there | 5.9 GB for models, **no** |
+| A real server with 4 processors and 8 GB | **Open** | Not planned |
+| Standard at most 10% slower | Passed in each run with Standard alone. One of seven runs beside Research was slower, right after a restart | Not measured there |
+| No access to other people's data, nothing charged twice | Passed in the end-to-end run and the regression | Passed in the regression |
+| Reviewed answers without unsupported statements | **Open**: no person has reviewed any | **Open** |
 
-- `RAG_RESEARCH_COMPACT` stays `0`. Research stays opt-in, Standard stays the default.
-- **Local demo**: fine to switch on and show. **Private staging**: no, the quality gates were missed. **Public production**: no.
-- **Recommended for staging on its own: `OLLAMA_EMBED_MAPPED=1`.** In 4 of 6 fresh starts the shipped setup could not load the chat model in 3.5 GB, and every Standard answer failed. With this setting 3 of 3 worked. It is off until someone decides to switch it on.
-- The largest open issue: 30 of 48 reworded questions are still missed. The small judge does not see that "phone-free area" answers "Can I ring my mum here?". A dozen wordings of the question to it changed little, so the next step is a better judge that fits in 1 GB, not more tuning.
+- `RAG_RESEARCH_COMPACT` and `RAG_RESEARCH_ROUTING` stay `0`. Research stays opt-in, Standard stays the default.
+- **Local demo**: fine to switch on and show.
+- **Private staging**: the experiments, no. The shipped version may go ahead after the open checks below. **Set `OLLAMA_EMBED_MAPPED=1`**: without it the chat model failed to start in 4 of 6 tries in one test and in none of 6 in another. It stays off by default until someone decides.
+- **Public production**: no.
+- The largest open issue: 55 of 96 reworded questions are still missed by compact, 50 by the route. About 40 variants did not change that. It needs a better judge that fits in 1 GB, not more tuning. Until there is one, major work on answers is frozen: [Maintenance handoff](../MAINTENANCE.md).
 
 ## The evidence route: hold
 
@@ -62,7 +63,7 @@ The table below is about the parts released earlier.
 ## Open before private staging
 
 - [ ] Start the stack on the real server and repeat the checks in [Staging server](STAGING-SERVER.md), including IPv4, IPv6, UDP and the certificate for the real name.
-- [ ] Decide about `OLLAMA_EMBED_MAPPED=1` (above) and start the stack three times after indexing documents.
+- [ ] Decide about `OLLAMA_EMBED_MAPPED=1` (above) and start the real server three times after indexing documents.
 - [ ] Add swap and watch memory for a day, including one 20-page scan. In a short test the services used about 5 GB, and the language model 3.3 of its 3.5 GB.
 - [ ] Make an encrypted backup on the server and restore it into a separate, empty installation.
 - [ ] Confirm the provider's firewall. This repository changes no firewall and keeps your SSH rules.

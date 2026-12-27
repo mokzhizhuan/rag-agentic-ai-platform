@@ -86,6 +86,15 @@ def problems(config):
     return found
 
 
+def advice(config):
+    """What is allowed and still likely to go wrong."""
+    services = config["services"]
+    small = int(services.get("ollama", {}).get("mem_limit") or 0) < 4 * 1024 ** 3
+    mapped = any("1" in ((s.get("environment") or {}).get("OLLAMA_EMBED_MAPPED"), (s.get("environment") or {}).get("RAG_RESEARCH_COMPACT")) for s in services.values())
+    # Measured: 60 to 180 MB were left. In one of two tests the chat model could not be loaded in 4 of 6 starts, and Standard answers failed.
+    return ["Advice: set OLLAMA_EMBED_MAPPED=1 in .env.staging. With less than 4 GB for Ollama the chat model may not start without it."] if small and not mapped else []
+
+
 def rendered():
     result = subprocess.run(["docker", "compose", *FILES, "config", "--format", "json"], capture_output=True, text=True, cwd=ROOT)
     if result.returncode:
@@ -135,7 +144,9 @@ def main():
         return setup(args.host)
     if args.action == "manifest":
         return print(json.dumps(manifest(rendered()), indent=2))
-    found = problems(rendered())
+    config = rendered()
+    found = problems(config)
+    print(*advice(config), sep="\n", end="\n" if advice(config) else "")
     print("\n".join(found) or "The configuration follows the rules for a public server. Nothing was started.")
     raise SystemExit(bool(found))
 

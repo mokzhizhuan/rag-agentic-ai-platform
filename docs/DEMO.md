@@ -50,10 +50,29 @@ docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.sta
 
 On Windows, use `--env-file .env.network -f compose.self-hosted.yml` instead.
 
+## Start over
+
+Only the two demo people are touched. As `alice`, delete the demo documents under **Knowledge Library** and the conversations under **AI Assistant**, then upload the files again. To remove everything of both people, disable or delete `alice` and `bob` at `https://<address>/auth/admin/` after deleting their documents in the app. Do not remove Docker volumes: they hold everybody's data.
+
+## If something fails during the interview
+
+1. **Before the day**, record the seven steps once with the screen recorder of your computer (Windows: `Win`+`Alt`+`R`), at 1080p, without a sign-in or a password in the picture. Keep the file on the laptop, not only online.
+2. Take one screenshot per step as a second fallback.
+3. If an answer takes longer than 20 seconds, say that the model is being loaded and go on with the measured table; come back to it.
+4. If the stack does not start, show the recording and say so. Do not present it as live.
+
+Each expected answer in the table was produced by the real models with `RAG_RESEARCH_COMPACT=1`. The end-to-end script repeats the reworded question, the linked answer, the refusal, the isolation between people and the deletion:
+
+```bash
+python3 scripts/operations/end_to_end.py --url https://<address> --disposable -- docker compose --env-file .env.staging -f compose.self-hosted.yml -f compose.staging.yml
+```
+
+It is for a disposable stack only: it stops services and kills the worker.
+
 ## Say these limits before being asked
 
 - The questions are synthetic and written by the same AI agent as the code. No person has reviewed the answers.
-- On 160 new sealed questions the compact route answered 65% correctly, the earlier route 73%, the shipped version 49%, and the goal was 80%. Both routes are off by default because they missed it. Details: [Measured reliability](MEASURED-RELIABILITY.md).
+- On two sealed sets, 256 answerable questions together, the compact route answered 68% correctly, the evidence route 75%, the shipped version 49%, and the goal was 80%. Both routes are off by default because they missed it. Details: [Measured reliability](MEASURED-RELIABILITY.md).
 - One local model judges the evidence for everyone, so four people at once can wait about 11 seconds, or 5 to 6 with the compact route.
 - Research answers facts by quoting. It does not summarise well with a small local model.
 - Charts and photos are not interpreted, only text and ruled tables.
