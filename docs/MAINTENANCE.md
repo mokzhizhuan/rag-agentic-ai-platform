@@ -12,7 +12,7 @@ Major features are frozen. This lists what is known to be wrong or unproven, and
 | Medium | Written answers are slow on the small profile: about 12 seconds for one person, 50 for four | `end_to_end.py --load 1 2 4 --mode standard` | Reading the prompt is most of it. A faster processor or a graphics card helps; a shorter prompt made answers worse | Operator |
 | Low | Without the shared queue (`RAG_AI_RESOURCES=0`) the compact route slows Standard badly | `research_load.py --mode mixed` | Keep `RAG_AI_RESOURCES=1`, as the self-hosted stack does | Operator |
 | Low | The list of connected sources needs 4 database queries per source, 22 ms for five | `core.list_queries_test` shows how to count | Leave it: the operator sets up only a few sources | |
-| Unknown | Container images were not scanned for known problems | [Dependencies](DEPENDENCIES.md) | Scan with an approved tool before a public server | Security reviewer |
+| Medium | Known problems in the base images: 8 critical and 369 high, most in services nobody reaches from outside | [Dependencies](DEPENDENCIES.md#container-images) | Next Keycloak 26.8 release, rebuild monthly, judge the rest before a public server | Security reviewer |
 
 ### Fixed on 27 December 2026
 
