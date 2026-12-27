@@ -172,3 +172,16 @@ class TurnTests(TransactionTestCase):
         with patch.dict("os.environ", RAG_AI_RESOURCES="0"), ai_resources.one_turn(), ai_resources.short_call():
             self.assertTrue(ai_resources._short.busy)
         self.assertFalse(ai_resources._short.busy)
+
+
+class NearMissTests(SimpleTestCase):
+    def test_the_default_mode_never_offers_another_day_or_a_similar_name_to_the_judge(self):
+        """Known failures of the shipped mode: the model said yes to these, so they must not reach it."""
+        for question, text, offered in (("星期天学生也是半价吗？", "工作日学生半价。", 0), ("日曜日も学生は半額ですか？", "平日は学生が半額です。", 0), ("일요일에도 학생은 반값인가요?", "평일에는 학생이 반값입니다.", 0), ("Do students pay half on Sundays?", "On weekdays students pay half.", 0),
+                                        ("紫荆厅可以坐多少人？", "紫藤厅可以坐40人。", 0), ("萩の間には何人入れますか？", "藤の間には40人が入れます。", 0), ("느티나무실에는 몇 명이 들어갈 수 있나요?", "등나무실에는 40명이 들어갈 수 있습니다.", 0),
+                                        ("紫藤厅可以坐多少人？", "紫藤厅可以坐40人。", 1), ("藤の間には何人入れますか？", "藤の間には40人が入れます。", 1), ("등나무실에는 몇 명이 들어갈 수 있나요?", "등나무실에는 40명이 들어갈 수 있습니다.", 1), ("星期三学生也是半价吗？", "工作日学生半价。", 1)):
+            with patch.object(evidence_reader, "apply_document_scope"):
+                reader = evidence_reader.Reader("a", [1])
+            reader.rows = {1: row(1, text)}
+            with patch.dict("os.environ", {"RAG_RESEARCH_COMPACT": "0", "RAG_RESEARCH_ROUTING": "0"}), patch.object(reader, "exact"), patch.object(reader, "similar", lambda pairs: [.9] * len(pairs)), patch.object(reader, "related", return_value=[]):
+                self.assertEqual(len(reader.candidates(question)[1]), offered, question)

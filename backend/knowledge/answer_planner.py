@@ -795,6 +795,12 @@ def everyday(need):
     return replace(need, names=[n for n in need.names if n.rstrip("s") not in _DAYS])
 
 
+def other_day(need, chain):
+    """A rule for weekdays says nothing about the weekend."""
+    question, stated = fold(need.text), " ".join(s.folded for s in chain)
+    return bool(_WEEKEND.search(question) and not _WEEKDAY.search(question) and _WEEKDAY.search(stated) and not _WEEKEND.search(stated))
+
+
 def contradicts(need, chain):
     """Why a chain cannot answer, whatever a model says about it, or an empty string.
 
@@ -811,8 +817,7 @@ def contradicts(need, chain):
         return "other_unit"  # 14 kilometres is not how long a crossing takes.
     if need.kind == "date" and last.period.published and not last.period.start and _BEGINS.search(question):
         return "publication_date"
-    stated = " ".join(s.folded for s in chain)
-    if _WEEKEND.search(question) and not _WEEKDAY.search(question) and _WEEKDAY.search(stated) and not _WEEKEND.search(stated):
+    if other_day(need, chain):
         return "other_day"
     subject = first.subject
     if subject and not first.header and subject not in question and not first.codes & need.codes:
@@ -852,9 +857,15 @@ def chains(need, pool, starts, expand=lambda text: []):
 
 def _another(statement, question):
     """Whether the question names a different thing of the same kind: 白桦病区 for 银杏病区, or "트럭 수선화" for "트럭 금잔화"."""
-    subject = statement.subject
+    subject, follow = statement.subject, r"(?=[にはへでが])"
+    if m := re.match(r"[一-鿿]{1,4}(の[一-鿿])" + follow, statement.folded):  # 萩の間 is not 藤の間, and 昼の部 is not 夜の部.
+        if m[0] not in question and re.search("[一-鿿]" + m[1] + follow, question):
+            return True
     if not subject or subject in question or statement.codes & codes(question):
         return False
+    if re.fullmatch(r"[一-鿿]{3,4}", subject):  # 紫荆厅 is not 紫藤厅: the same start and kind of place, another name between them.
+        if re.search(re.escape(subject[0]) + rf"[一-鿿]{{{len(subject) - 2}}}" + re.escape(subject[-1]), question):
+            return True
     follows = lambda text: (text.lstrip() if re.match(r"\s", text) else text)[:1]
     ends = lambda text: "particle" if _PARTICLES.match(" " + text) or re.match(r"[은는이가을를의에와과はがをのにでと的在是有]", text) else follows(text)
     for size in range(len(subject) - 2, 1, -1):  # The same start, then a name of the same length in the same place.
