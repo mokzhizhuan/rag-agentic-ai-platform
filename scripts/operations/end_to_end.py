@@ -140,6 +140,16 @@ class Person:
         return events, time.time() - began
 
 
+def patient(person, question, profile="standard"):
+    """Ten questions a minute are allowed, and these checks can be faster. Only that refusal is waited out, and it is printed."""
+    for _ in range(4):
+        events, seconds = person.ask(question, profile)
+        if events[0] != ("http", 429):
+            break
+        print("     waiting for the question limit of", person.name, flush=True); time.sleep(20)
+    return events, seconds
+
+
 def last(events, name):
     return next((d for n, d in reversed(events) if n == name), None)
 
@@ -280,8 +290,8 @@ def two_questions_of_one_person_at_once(w):
 def standard_stays_usable_beside_research(w):
     questions = ["How long is the warranty on products from the maker of the HP-200?", "How many people work for the maker of the HP-200?", "What did the HP-200 cost in 2025?"]
     with ThreadPoolExecutor(4) as pool:
-        busy = [pool.submit(p.ask, q, "research") for p, q in zip((w.alice, w.bob, w.bob), questions)]   # One person may have two answers in progress.
-        events, seconds = w.alice.ask("What is the price of the Harbour pump HP-200?")
+        busy = [pool.submit(patient, p, q, "research") for p, q in zip((w.alice, w.bob, w.bob), questions)]   # One person may have two answers in progress.
+        events, seconds = patient(w.alice, "What is the price of the Harbour pump HP-200?")
         expect(bool(last(events, "done")), True, str(events[-1])); expect(all(last(b.result()[0], "done") for b in busy), True)
     return f"Standard {seconds:.1f} s"
 
