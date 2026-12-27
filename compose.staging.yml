@@ -103,7 +103,9 @@ services:
     <<: *limits
     # The image has no other account. It holds only public model files and is never published.
     mem_limit: 3584m
-    cpus: 3.0
+    # All four processors: reading the prompt is most of the waiting, and with three it took a third longer.
+    # The other services keep their fair share; their response times did not change in the measurement.
+    cpus: 4.0
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 30s
